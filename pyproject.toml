@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Application of the major-minor-mean-field-game framework for control of water distribution systems with active consumers."
 readme = "README.md"
 authors = [
-    { name = "Kevin Logan", email = "kevin.logan@tu-darmstadt.de" }
+    { name = "Kevin Logan", email = "kevin.logan@tu-darmstadt.de" },
     { name = "Daniele Inturri", email = "daniele.inturri@stud.tu-darmstadt.de" }
 ]
 keywords = ["FST", "water distribution systems", "multi-agent systems", "mean-field games"]
