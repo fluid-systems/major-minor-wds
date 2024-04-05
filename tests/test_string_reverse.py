@@ -1,5 +1,5 @@
 import pytest
-from major-minor-wds.module import reverse_string
+from major_minor_wds.module import reverse_string
 
 test_strings = [("hello", "olleh"), ("racecar", "racecar"), ("Racecar", "racecaR")]
 
