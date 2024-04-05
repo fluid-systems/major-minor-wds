@@ -3,14 +3,15 @@ requires = ["setuptools", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "python_project_template"
+name = "major-minor-wds"
 dynamic = ["version"]
-description = "This project does this and that."
+description = "Application of the major-minor-mean-field-game framework for control of water distribution systems with active consumers."
 readme = "README.md"
 authors = [
-    { name = "Some Author", email = "some.author@tu-darmstadt.de" }
+    { name = "Kevin Logan", email = "kevin.logan@tu-darmstadt.de" }
+    { name = "Daniele Inturri", email = "daniele.inturri@stud.tu-darmstadt.de" }
 ]
-keywords = ["FST", "engineering"]
+keywords = ["FST", "water distribution systems", "multi-agent systems", "mean-field games"]
 license = {file = "LICENSE"}
 classifiers = [
     "License :: OSI Approved :: MIT License",
@@ -42,8 +43,8 @@ test = [
 doc = ["sphinx>=5.1.1", "sphinx-rtd-theme>=1.0.0", "sphinx-autoapi",]
 
 [project.urls]
-repository = "https://git.rwth-aachen.de/path-to-project"
-documentation = "https://path-to-project.readthedocs.io/en/latest/"
+repository = "https://git.rwth-aachen.de/fst-tuda/projects/emergencity/major-minor-wds.git"
+documentation = "https://git.rwth-aachen.de/fst-tuda/projects/emergencity/major-minor-wds.readthedocs.io/en/latest/"
 
 [tool.setuptools.dynamic]
 version = {attr = "python_project_template.__version__"} # this is the module; must contain an __init__.py file with __version__ in the header
