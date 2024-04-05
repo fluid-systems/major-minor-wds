@@ -1,5 +1,5 @@
-"""Template project."""
+"""Major Minor Mean Field Games in Water Distribution Systems"""
 
-__author__ = "Some Author"
-__email__ = "some.author@tu-darmstadt.de"
+__author__ = "Daniele Inturri"
+__email__ = "daniele.inturri@stud.tu-darmstadt.de"
 __version__ = "0.0.0"
