@@ -1,89 +1,83 @@
-[build-system]
-requires = ["setuptools", "wheel"]
-build-backend = "setuptools.build_meta"
-
-[project]
+[tool.poetry]
 name = "major-minor-wds"
-dynamic = ["version"]
+version = "0.1.0"
 description = "Application of the major-minor-mean-field-game framework for control of water distribution systems with active consumers."
-readme = "README.md"
 authors = [
-    { name = "Kevin Logan", email = "kevin.logan@tu-darmstadt.de" },
-    { name = "Daniele Inturri", email = "daniele.inturri@stud.tu-darmstadt.de" }
+    "Daniele Inturri <daniele.inturri@stud.tu-darmstadt.de>",
+    "Kevin Logan <kevin.logan@tu-darmstadt.de>",
 ]
-keywords = ["FST", "water distribution systems", "multi-agent systems", "mean-field games"]
-license = {file = "LICENSE"}
-classifiers = [
-    "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3 :: Only",
+readme = "README.md"
+packages = [{ include = "major_minor_wds", from = "src" }]
+keywords = [
+    "FST",
+    "water distribution systems",
+    "multi-agent systems",
+    "mean-field games",
 ]
-dependencies = [
-"numpy",
-"pandas",
-"matplotlib",
-]
-requires-python = ">=3.9"
-
-[project.optional-dependencies]
-dev = [
-    "black>=22.8.0",
-    "isort>=5.8.0",
-    "pylint>=2.15.3"
-    ]
-test = [
-    "pytest>=7.1.2",
-    "pytest-cov>=3.0.0",
-    "mypy>=0.971",
-    "pandas-stubs>=1.4.3.220822",
-    "types-tqdm>=4.64.5",
-    "types-pytz>=2022.2.1.0"
-    ]
-doc = ["sphinx>=5.1.1", "sphinx-rtd-theme>=1.0.0", "sphinx-autoapi",]
-
-[project.urls]
 repository = "https://git.rwth-aachen.de/fst-tuda/projects/emergencity/major-minor-wds.git"
 documentation = "https://git.rwth-aachen.de/fst-tuda/projects/emergencity/major-minor-wds.readthedocs.io/en/latest/"
 
-[tool.setuptools.dynamic]
-version = {attr = "python_project_template.__version__"} # this is the module; must contain an __init__.py file with __version__ in the header
 
-[tool.setuptools.packages.find]
-where = ["."]
+[tool.poetry.dependencies]
+python = "3.11.6"
 
+
+[tool.poetry.group.dev.dependencies]
+ruff = "^0.3.5"
+
+
+[tool.poetry.group.tests.dependencies]
+pytest = "^8.1.1"
 
 [tool.mypy]
 strict = true
 show_error_codes = true
-[[tool.mypy.overrides]]
-module = [
-    "matplotlib",
-    "matplotlib.axes",
-    "matplotlib.pyplot",
-    "OMPython"
-]
-ignore_missing_imports = true
 
-[tool.black]
-line_length = 120
+[tool.ruff]
+line-length = 88
+select = [
+    "E",
+    "F",
+    "I",
+    "N",
+    "UP",
+    "YTT",
+    "BLE",
+    "B",
+    "A",
+    "COM",
+    "C4",
+    "T10",
+    "FA",
+    "ISC",
+    "ICN",
+    "PIE",
+    "PYI",
+    "RSE",
+    "RET505",
+    "RET506",
+    "RET507",
+    "RET508",
+    "SIM",
+    "PTH",
+    "ERA",
+    "PD",
+    "PGH",
+    "FLY",
+    "NPY",
+    "PERF",
+    "RUF",
+]
+ignore = ["COM812", "ISC001", "E501"]
+target-version = "py311"
 
 [tool.isort]
 atomic = true
 profile = "black"
-line_length = 120
+line_length = 88
 skip_gitignore = true
 
-[tool.pylint.main]
-fail-under = 9.9
 
-[tool.pylint.design]
-max-args = 9
-max-attributes = 13
-max-locals = 16
-
-[tool.pylint.format]
-max-line-length = 120
-[tool.pylint."messages control"]
-disable = ["attribute-defined-outside-init"]
-
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
