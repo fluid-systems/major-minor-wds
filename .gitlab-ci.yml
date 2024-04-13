@@ -42,7 +42,8 @@ lint:
   script:
     - ruff check src
 
-unit-test:
+test:
+  stage: Test
   extends: .venv_setup
   script:
     - pytest --cov=src/ --junitxml=report.xml
