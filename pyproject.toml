@@ -35,7 +35,7 @@ show_error_codes = true
 
 [tool.ruff]
 line-length = 88
-select = [
+lint.select = [
     "E",
     "F",
     "I",
@@ -68,7 +68,7 @@ select = [
     "PERF",
     "RUF",
 ]
-ignore = ["COM812", "ISC001", "E501"]
+lint.ignore = ["COM812", "ISC001", "E501"]
 target-version = "py311"
 
 [tool.isort]

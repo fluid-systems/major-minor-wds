@@ -22,35 +22,33 @@ cache:
   paths:
     - .cache/pip
     - venv/
+stages:
+  - Static Analysis
+  - Test
 
-before_script:
-  - python --version # For debugging
-  - pip install virtualenv
-  - virtualenv venv
-  - source venv/bin/activate
-  - pip install -r requirements.txt
+.venv_setup:
+  before_script:
+    - python --version # For debugging
+    - pip install --upgrade pip
+    - pip install virtualenv
+    - virtualenv venv
+    - source venv/bin/activate
+    - pip install poetry
+    - poetry install
 
 lint:
-  tags:
-    - env:docker
+  extends: .venv_setup
+  stage: Static Analysis
   script:
-    #-  python setup.py test
-    #- pip install flake8  # you can also use tox
-    - pwd
-    - ls -lh
-    - flake8 . --filename=*.py --exclude=venv/ --max-line-length=88
-# pages:
-#   stage: deploy
-#   script:
-#   - sphinx-build -b html docs/ public
-#   artifacts:
-#     paths:
-#     - public
-#   rules:
-#     - if: $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH
+    - ruff check src
 
 unit-test:
-  tags:
-    - env:docker
+  extends: .venv_setup
   script:
-    - pytest
+    - pytest --cov=src/ --junitxml=report.xml
+  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
+  artifacts:
+    reports:
+      junit: report.xml
+    when: always
+
