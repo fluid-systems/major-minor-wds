@@ -16,4 +16,3 @@ SMART:
 ### Proposal
 
 <!-- How are we going to solve the task? Try to include the user journey! https://about.gitlab.com/handbook/journeys/#user-journey -->
-

@@ -52,4 +52,3 @@ test:
     reports:
       junit: report.xml
     when: always
-
