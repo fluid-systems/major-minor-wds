@@ -146,7 +146,7 @@ axs[1].set_ylabel("DRUCKERHÖHUNG $h$ in $m$")
 axs[1].set_xlabel("ZEIT in $h$")
 axs[1].set_xlim(0, t + 1)
 plt.tight_layout()
-plt.savefig(PLOTS_DIR / "pump_data")
+# plt.savefig(PLOTS_DIR / "pump_data")
 plt.show()
 
 # Plot pump status and speed
@@ -176,7 +176,7 @@ axs[1].set_xlabel("TIME in $h$")
 axs[1].set_ylim(0, 1.1)
 axs[1].set_xlim(0, t + 1)
 plt.tight_layout()
-plt.savefig(PLOTS_DIR / "pump_status")
+# plt.savefig(PLOTS_DIR / "pump_status")
 plt.show()
 
 # Plot tank level and pressure
@@ -209,7 +209,7 @@ axs[1].set_xlabel("TIME in $h$")
 # axs[1].set_ylim(0, 1.1)
 axs[1].set_xlim(0, t + 1)
 plt.tight_layout()
-plt.savefig(PLOTS_DIR / "network_pressure")
+# plt.savefig(PLOTS_DIR / "network_pressure")
 plt.show()
 
 # Plot demand
@@ -227,5 +227,5 @@ plt.plot(
     wntr.metrics.hydraulic.expected_demand(wn).sum(axis=1),
 )
 plt.tight_layout()
-plt.savefig(PLOTS_DIR / "water_supply")
+# plt.savefig(PLOTS_DIR / "water_supply")
 plt.show()

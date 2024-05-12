@@ -66,6 +66,8 @@ class WaterNetworkEnv:
             )
         return cls(wn, Results())
 
+    def get_obervation(self) -> Any: ...
+
     def plot_network(self) -> None:
         wntr.graphics.plot_network(
             self.wn, title="Network", node_labels=True, link_labels=True
@@ -93,9 +95,14 @@ class WaterNetworkEnv:
         pump.pump_curve_name = str(pump_curve)
         # pump.initial_status = 1
 
-    def set_tank_status(
-        self, tank: wntr.network.elements.Tank, status: Literal[0, 1]
+    def set_tank_state(
+        self, tank: wntr.network.elements.Tank, state: Literal[0, 1]
     ) -> None: ...
+
+    def get_tank_state(self, tank: wntr.network.elements.Tank) -> float:
+        return self.results.network_results[-1].node["tank_level"][tank.name].iloc[-1]
+
+    def get_pump_state(self, pump: wntr.network.elements.HeadPump) -> float: ...
 
     def do_step(self) -> None:
         self.wn.options.hydraulic.required_pressure = 3  # 0.1 m
