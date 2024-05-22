@@ -30,7 +30,8 @@ if __name__ == "__main__":
         wn_env.apply_actions(None, None)
         wn_env.do_step()
         total_power.append(wn_env.compute_total_power_consumption())
-        print(wn_env.sum_of_differences_between_demand_and_desired_demand())
+        print(wn_env.compute_total_power_consumption())
+        print(wn_env.sum_of_differences_between_demand_and_expected_demand())
 
 # # Plot pump head and flow
 # fig, axs = plt.subplots(1, 2)
@@ -123,23 +124,23 @@ if __name__ == "__main__":
 # plt.show()
 
 # # Plot tank level and pressure
-# fig, axs = plt.subplots(1, 2)
+fig, axs = plt.subplots(1, 2)
 
-# axs[0].plot(
-#     [
-#         x.node["pressure"][wn_env.tank.name].index[-1] / 3600
-#         for x in wn_env.results.network_results
-#     ],
-#     [
-#         x.node["pressure"][wn_env.tank.name].iloc[-1]
-#         for x in wn_env.results.network_results
-#     ],
-# )
-# axs[0].set_ylabel("TANK LEVEL in $m$")
-# axs[0].set_xlabel("TIME in $h$")
-# # axs[0].set_ylim(0, 1.1)
-# axs[0].set_xlim(0, wn_env.time + 1)
-
+axs[0].plot(
+    [
+        x.node["pressure"][wn_env.tank.name].index[-1] / 3600
+        for x in wn_env.results.network_results
+    ],
+    [
+        x.node["pressure"][wn_env.tank.name].iloc[-1]
+        for x in wn_env.results.network_results
+    ],
+)
+axs[0].set_ylabel("TANK LEVEL in $m$")
+axs[0].set_xlabel("TIME in $h$")
+# axs[0].set_ylim(0, 1.1)
+axs[0].set_xlim(0, wn_env.time + 1)
+plt.show()
 
 # axs[1].scatter(
 #     [
@@ -215,13 +216,12 @@ for junction in wn_env.junctions:
     )
 plt.plot(
     [x.node["demand"]["10"].index[-1] / 3600 for x in wn_env.results.network_results],
-    [demand["10"].to_numpy()[0] for demand in wn_env.results.desired_demand],
+    [demand["10"].to_numpy()[0] for demand in wn_env.results.expected_demand],
     label="Desired Demand",
 )
 plt.xlabel("Time (h)")
 plt.ylabel("Demand (m^3/s)")
 plt.legend()
-plt.tight_layout()
 plt.show()
 
 fig = plt.figure()
@@ -231,5 +231,4 @@ plt.plot(
 )
 plt.xlabel("Time (h)")
 plt.ylabel("Total Power Consumption (W)")
-plt.tight_layout()
 plt.show()

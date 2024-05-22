@@ -14,7 +14,7 @@ class Results:
     network_results: list[wntr.sim.SimulationResults] = dataclasses.field(
         default_factory=list
     )
-    desired_demand: list[pd.DataFrame] = dataclasses.field(default_factory=list)
+    expected_demand: list[pd.DataFrame] = dataclasses.field(default_factory=list)
 
     @property
     def current_results(self) -> wntr.sim.SimulationResults:
@@ -33,8 +33,8 @@ class Results:
         return self.current_results.node["demand"]
 
     @property
-    def current_desired_demand(self) -> pd.DataFrame:
-        return self.desired_demand[-1]
+    def current_expected_demand(self) -> pd.DataFrame:
+        return self.expected_demand[-1]
 
     def add(self, network_result: wntr.sim.SimulationResults) -> None:
         self.network_results.append(network_result)
@@ -55,11 +55,11 @@ class WaterNetworkEnv:
 
     @property
     def pumps(self) -> list[wntr.network.elements.HeadPump]:
-        return [pump[1] for pump in self.pumps()]
+        return [pump[1] for pump in self.wn.pumps()]
 
     @property
     def tanks(self) -> list[wntr.network.Tank]:
-        return [tank[1] for tank in self.tanks()]
+        return [tank[1] for tank in self.wn.tanks()]
 
     @property
     def pump(self) -> wntr.network.elements.HeadPump:
@@ -103,42 +103,58 @@ class WaterNetworkEnv:
             wntr.graphics.plot_pump_curve(self.pump, ax=ax)
         plt.show()
 
-    def set_desired_demand(
-        self, junction: wntr.network.Junction, desired_demand: float
+    def set_expected_demand(
+        self, junction: wntr.network.Junction, expected_demand: float
     ) -> None:
         junction.demand_timeseries_list.clear()
         junction.demand_timeseries_list.append(
             wntr.network.elements.TimeSeries(
-                base=desired_demand, model=wntr.network.elements.Registry(self.wn)
+                base=expected_demand, model=wntr.network.elements.Registry(self.wn)
             )
         )
 
-    def set_desired_demands(
-        self, junctions: list[wntr.network.Junction], desired_demands: list[float]
+    def set_expected_demands(
+        self, junctions: list[wntr.network.Junction], expected_demands: list[float]
     ) -> None:
-        desired_demand_df = pd.DataFrame(
+        expected_demand_df = pd.DataFrame(
             data=np.zeros((1, len(junctions))),
             columns=[junction.name for junction in junctions],
             index=pd.Index([self.time * 3600]),
         )
-        for junction, desired_demand in zip(junctions, desired_demands, strict=False):
-            self.set_desired_demand(junction, desired_demand)
-            desired_demand_df[junction.name] = desired_demand
-        self.results.desired_demand.append(desired_demand_df)
+        for junction, expected_demand in zip(junctions, expected_demands, strict=False):
+            self.set_expected_demand(junction, expected_demand)
+            expected_demand_df[junction.name] = expected_demand
+        self.results.expected_demand.append(expected_demand_df)
 
     def set_pump_speed(
         self, pump: wntr.network.elements.HeadPump, pump_curve: int
     ) -> None:
         pump.pump_curve_name = str(pump_curve)
 
+    def set_pump_status(
+        self, pump: wntr.network.elements.HeadPump, status: Literal[0, 1]
+    ) -> None:
+        open_pump = wntr.network.controls.ControlAction(pump, "status", 1)
+        close_pump = wntr.network.controls.ControlAction(pump, "status", 0)
+        if status == 0:
+            close_pump.run_control_action()
+            return
+        open_pump.run_control_action()
+
     def set_tank_status(
         self, tank: wntr.network.elements.Tank, status: Literal[0, 1]
     ) -> None:
-        ...
+        # TODO this does not work. Valve needed
+        open_tank = wntr.network.controls.ControlAction(tank, "status", 1)
+        close_tank = wntr.network.controls.ControlAction(tank, "status", 0)
+        if status == 0:
+            close_tank.run_control_action()
+            return
+        open_tank.run_control_action()
 
     def do_step(self) -> None:
-        self.wn.options.hydraulic.required_pressure = 3  # 0.1 m
-        self.wn.options.hydraulic.minimum_pressure = 0  # 0 m
+        self.wn.options.hydraulic.required_pressure = 30  # 5 m
+        self.wn.options.hydraulic.minimum_pressure = 5  # 0 m
         self.wn.options.hydraulic.pressure_exponent = 0.5
 
         self.wn.options.time.duration = self.time * 3600  #
@@ -162,17 +178,17 @@ class WaterNetworkEnv:
 
     def apply_actions(self, major_actions, minor_actions) -> None:
         curve_name = 1  # self.time % 9 + 1
+        self.set_pump_status(self.pump, 1)
+        self.tank.init_level = 0
         self.set_pump_speed(self.pump, curve_name)
-        tank_status = self.time % 2
-        self.set_tank_status(self.tanks[0], tank_status)
-        demand = 0.025  # (self.time % 10 + 1) / 100
-        self.set_desired_demands(self.junctions, [demand] * len(self.junctions))
+        demand = 0.00006  #
+        self.set_expected_demands(self.junctions, [demand] * len(self.junctions))
 
-    def compute_difference_between_demand_and_desired_demand(self) -> pd.DataFrame:
+    def compute_difference_between_demand_and_expected_demand(self) -> pd.DataFrame:
         return (
             self.results.current_demand[self.wn.junction_name_list]
-            - self.results.current_desired_demand
+            - self.results.current_expected_demand
         )
 
-    def sum_of_differences_between_demand_and_desired_demand(self) -> float:
-        return self.compute_difference_between_demand_and_desired_demand().sum().sum()
+    def sum_of_differences_between_demand_and_expected_demand(self) -> float:
+        return self.compute_difference_between_demand_and_expected_demand().sum().sum()
