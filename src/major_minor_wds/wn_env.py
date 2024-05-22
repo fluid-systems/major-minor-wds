@@ -69,6 +69,10 @@ class WaterNetworkEnv:
     def tank(self) -> wntr.network.elements.Tank:
         return self.wn.get_node(self.wn.tank_name_list[0])
 
+    @property
+    def tank_pipe(self) -> wntr.network.elements.Pipe:
+        return self.wn.get_link("110")
+
     @classmethod
     def from_file(cls, wn_path: pl.Path) -> Self:
         wn = wntr.network.WaterNetworkModel(wn_path)
@@ -142,11 +146,10 @@ class WaterNetworkEnv:
         open_pump.run_control_action()
 
     def set_tank_status(
-        self, tank: wntr.network.elements.Tank, status: Literal[0, 1]
+        self, tank_pipe: wntr.network.Pipe, status: Literal[0, 1]
     ) -> None:
-        # TODO this does not work. Valve needed
-        open_tank = wntr.network.controls.ControlAction(tank, "status", 1)
-        close_tank = wntr.network.controls.ControlAction(tank, "status", 0)
+        open_tank = wntr.network.controls.ControlAction(tank_pipe, "status", 1)
+        close_tank = wntr.network.controls.ControlAction(tank_pipe, "status", 0)
         if status == 0:
             close_tank.run_control_action()
             return
@@ -177,12 +180,16 @@ class WaterNetworkEnv:
         )
 
     def apply_actions(self, major_actions, minor_actions) -> None:
-        curve_name = 1  # self.time % 9 + 1
+        curve_name = self.time % 9 + 1
         self.set_pump_status(self.pump, 1)
         self.tank.init_level = 0
         self.set_pump_speed(self.pump, curve_name)
         demand = 0.00006  #
         self.set_expected_demands(self.junctions, [demand] * len(self.junctions))
+        tank_pipe_status = 0
+        if self.time % 4 == 0:
+            tank_pipe_status = 0 if self.tank_pipe.status == 1 else 1
+        self.set_tank_status(self.tank_pipe, tank_pipe_status)
 
     def compute_difference_between_demand_and_expected_demand(self) -> pd.DataFrame:
         return (

@@ -124,7 +124,7 @@ if __name__ == "__main__":
 # plt.show()
 
 # # Plot tank level and pressure
-fig, axs = plt.subplots(1, 2)
+fig, axs = plt.subplots(2, 1)
 
 axs[0].plot(
     [
@@ -140,6 +140,14 @@ axs[0].set_ylabel("TANK LEVEL in $m$")
 axs[0].set_xlabel("TIME in $h$")
 # axs[0].set_ylim(0, 1.1)
 axs[0].set_xlim(0, wn_env.time + 1)
+
+axs[1].plot(
+    [x.node["demand"]["10"].index[-1] / 3600 for x in wn_env.results.network_results],
+    total_power,
+)
+axs[1].set_xlabel("Time (h)")
+axs[1].set_ylabel("Total Power Consumption (W)")
+axs[1].set_xlim(0, wn_env.time + 1)
 plt.show()
 
 # axs[1].scatter(
@@ -222,13 +230,4 @@ plt.plot(
 plt.xlabel("Time (h)")
 plt.ylabel("Demand (m^3/s)")
 plt.legend()
-plt.show()
-
-fig = plt.figure()
-plt.plot(
-    [x.node["demand"]["10"].index[-1] / 3600 for x in wn_env.results.network_results],
-    total_power,
-)
-plt.xlabel("Time (h)")
-plt.ylabel("Total Power Consumption (W)")
 plt.show()
