@@ -26,9 +26,9 @@ if __name__ == "__main__":
     # wn_env.plot_network()
     # wn_env.plot_pump_curve()
     total_power = []
+    wn_env.reset()
     for _ in range(48):
-        wn_env.apply_actions(None, None)
-        wn_env.do_step()
+        wn_env.step([0.0006] * 9, [1, 1])
         total_power.append(wn_env.compute_total_power_consumption())
         print(wn_env.compute_total_power_consumption())
         print(wn_env.sum_of_differences_between_demand_and_expected_demand())
@@ -230,4 +230,20 @@ plt.plot(
 plt.xlabel("Time (h)")
 plt.ylabel("Demand (m^3/s)")
 plt.legend()
+plt.show()
+
+# plot pump operation point
+fig, ax = plt.subplots()
+dh = wn_env.wn.get_node("9").head - wn_env.wn.get_node("10").elevation
+plt.scatter(
+    [x.link["flowrate"]["9"].iloc[0] for x in wn_env.results.network_results],
+    [
+        (x.node["pressure"]["10"].to_numpy() - x.node["pressure"]["9"].to_numpy())[0]
+        - dh
+        for x in wn_env.results.network_results
+    ],
+)
+for i in range(1, 10):
+    wn_env.pump.pump_curve_name = str(i)
+    wntr.graphics.plot_pump_curve(wn_env.pump, ax=ax)
 plt.show()
