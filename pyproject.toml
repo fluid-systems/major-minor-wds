@@ -22,6 +22,7 @@ documentation = "https://git.rwth-aachen.de/fst-tuda/projects/emergencity/major-
 python = "3.11.6"
 wntr = "^1.1.0"
 numpy = "^1.26.4"
+gym = "^0.26.2"
 
 
 [tool.poetry.group.dev.dependencies]
