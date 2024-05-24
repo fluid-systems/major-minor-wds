@@ -26,9 +26,9 @@ if __name__ == "__main__":
     # wn_env.plot_network()
     # wn_env.plot_pump_curve()
     total_power = []
-    wn_env.reset()
     for _ in range(48):
-        wn_env.step([0.0006] * 9, [1, 1])
+        obs, r = wn_env.step(np.full((9,), 0.02), [1, 1])
+        print(f"Reward: {r} ")
         total_power.append(wn_env.compute_total_power_consumption())
         print(wn_env.compute_total_power_consumption())
         print(wn_env.sum_of_differences_between_demand_and_expected_demand())
@@ -39,11 +39,11 @@ if __name__ == "__main__":
 # axs[0].scatter(
 #     [
 #         x.link["flowrate"][wn_env.pump.name].index[-1] / 3600
-#         for x in wn_env.results.network_results
+#         for x in wn_env.recorder.network_results
 #     ],
 #     [
 #         x.link["flowrate"][wn_env.pump.name].iloc[-1]
-#         for x in wn_env.results.network_results
+#         for x in wn_env.recorder.network_results
 #     ],
 # )
 # axs[0].set_ylabel("VOLUMENSTROM $Q$ in $m^3/s$")
@@ -53,18 +53,18 @@ if __name__ == "__main__":
 # axs[1].scatter(
 #     [
 #         x.link["flowrate"][wn_env.pump.name].index[-1] / 3600
-#         for x in wn_env.results.network_results
+#         for x in wn_env.recorder.network_results
 #     ],
 #     np.subtract(
 #         [
 #             x.node["head"][wn_env.wn.get_link(wn_env.pump.name).end_node_name].iloc[-1]
-#             for x in wn_env.results.network_results
+#             for x in wn_env.recorder.network_results
 #         ],
 #         [
 #             x.node["head"][wn_env.wn.get_link(wn_env.pump.name).start_node_name].iloc[
 #                 -1
 #             ]
-#             for x in wn_env.results.network_results
+#             for x in wn_env.recorder.network_results
 #         ],
 #     ),
 # )
@@ -81,11 +81,11 @@ if __name__ == "__main__":
 # axs[0].plot(
 #     [
 #         x.link["status"][wn_env.pump.name].index[-1] / 3600
-#         for x in wn_env.results.network_results
+#         for x in wn_env.recorder.network_results
 #     ],
 #     [
 #         x.link["status"][wn_env.pump.name].iloc[-1]
-#         for x in wn_env.results.network_results
+#         for x in wn_env.recorder.network_results
 #     ],
 # )
 # axs[0].set_ylabel("PUMP STATUS on/off")
@@ -97,7 +97,7 @@ if __name__ == "__main__":
 #     axs[1].scatter(
 #         [
 #             x.link["flowrate"][wn_env.pump.name].index[-1] / 3600
-#             for x in wn_env.results.network_results
+#             for x in wn_env.recorder.network_results
 #         ],
 #         [1 - (x - 1) / 10 for x in list(map(int, []))],
 #     )
@@ -105,13 +105,13 @@ if __name__ == "__main__":
 #     axs[1].scatter(
 #         [
 #             x.link["flowrate"][wn_env.pump.name].index[-1] / 3600
-#             for x in wn_env.results.network_results
+#             for x in wn_env.recorder.network_results
 #         ],
 #         ["1"]
 #         * len(
 #             [
 #                 x.link["flowrate"][wn_env.pump.name].index[-1] / 3600
-#                 for x in wn_env.results.network_results
+#                 for x in wn_env.recorder.network_results
 #             ]
 #         ),
 #     )
@@ -129,11 +129,11 @@ fig, axs = plt.subplots(2, 1)
 axs[0].plot(
     [
         x.node["pressure"][wn_env.tank.name].index[-1] / 3600
-        for x in wn_env.results.network_results
+        for x in wn_env.recorder.network_results
     ],
     [
         x.node["pressure"][wn_env.tank.name].iloc[-1]
-        for x in wn_env.results.network_results
+        for x in wn_env.recorder.network_results
     ],
 )
 axs[0].set_ylabel("TANK LEVEL in $m$")
@@ -142,7 +142,7 @@ axs[0].set_xlabel("TIME in $h$")
 axs[0].set_xlim(0, wn_env.time + 1)
 
 axs[1].plot(
-    [x.node["demand"]["10"].index[-1] / 3600 for x in wn_env.results.network_results],
+    [x.node["demand"]["10"].index[-1] / 3600 for x in wn_env.recorder.network_results],
     total_power,
 )
 axs[1].set_xlabel("Time (h)")
@@ -153,23 +153,23 @@ plt.show()
 # axs[1].scatter(
 #     [
 #         x.node["pressure"][wn_env.pump.name].index[-1] / 3600
-#         for x in wn_env.results.network_results
+#         for x in wn_env.recorder.network_results
 #     ],
 #     [
 #         min(x.node["pressure"].loc[:, x.node["pressure"].columns != "9"].iloc[-1])
-#         for x in wn_env.results.network_results
+#         for x in wn_env.recorder.network_results
 #     ],
 # )
 # axs[1].plot(
 #     [
 #         x.node["pressure"][wn_env.pump.name].index[-1] / 3600
-#         for x in wn_env.results.network_results
+#         for x in wn_env.recorder.network_results
 #     ],
 #     [wn_env.wn.options.hydraulic.required_pressure]
 #     * len(
 #         [
 #             x.node["pressure"][wn_env.pump.name].index[-1] / 3600
-#             for x in wn_env.results.network_results
+#             for x in wn_env.recorder.network_results
 #         ]
 #     ),
 # )
@@ -186,11 +186,11 @@ plt.show()
 # plt.scatter(
 #     [
 #         x.node["demand"][wn_env.pump.name].index[-1] / 3600
-#         for x in wn_env.results.network_results
+#         for x in wn_env.recorder.network_results
 #     ],
 #     [
 #         x.node["demand"][wn_env.pump.name].iloc[-1]
-#         for x in wn_env.results.network_results
+#         for x in wn_env.recorder.network_results
 #     ],
 #     facecolors="white",
 # )
@@ -214,17 +214,17 @@ for junction in wn_env.junctions:
     plt.plot(
         [
             x.node["demand"][junction.name].index[-1] / 3600
-            for x in wn_env.results.network_results
+            for x in wn_env.recorder.network_results
         ],
         [
             x.node["demand"][junction.name].to_numpy()[0]
-            for x in wn_env.results.network_results
+            for x in wn_env.recorder.network_results
         ],
         label=junction.name,
     )
 plt.plot(
-    [x.node["demand"]["10"].index[-1] / 3600 for x in wn_env.results.network_results],
-    [demand["10"].to_numpy()[0] for demand in wn_env.results.expected_demand],
+    [x.node["demand"]["10"].index[-1] / 3600 for x in wn_env.recorder.network_results],
+    [demand["10"].to_numpy()[0] for demand in wn_env.recorder.expected_demand],
     label="Desired Demand",
 )
 plt.xlabel("Time (h)")
@@ -236,11 +236,11 @@ plt.show()
 fig, ax = plt.subplots()
 dh = wn_env.wn.get_node("9").head - wn_env.wn.get_node("10").elevation
 plt.scatter(
-    [x.link["flowrate"]["9"].iloc[0] for x in wn_env.results.network_results],
+    [x.link["flowrate"]["9"].iloc[0] for x in wn_env.recorder.network_results],
     [
         (x.node["pressure"]["10"].to_numpy() - x.node["pressure"]["9"].to_numpy())[0]
         - dh
-        for x in wn_env.results.network_results
+        for x in wn_env.recorder.network_results
     ],
 )
 for i in range(1, 10):

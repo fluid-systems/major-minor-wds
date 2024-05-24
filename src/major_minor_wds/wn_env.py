@@ -10,7 +10,7 @@ import wntr.metrics.economic
 
 
 @dataclasses.dataclass
-class Results:
+class Recorder:
     network_results: list[wntr.sim.SimulationResults] = dataclasses.field(
         default_factory=list
     )
@@ -19,35 +19,56 @@ class Results:
         default_factory=list
     )
 
-    @property
-    def current_results(self) -> wntr.sim.SimulationResults:
-        return self.network_results[-1]
+    def get_demands(self, time: int) -> pd.DataFrame:
+        return self.network_results[time].node["demand"]
 
-    @property
-    def current_flow_rate(self) -> pd.DataFrame:
-        return self.current_results.link["flowrate"]
+    def get_demand(self, node_name: str, time: int) -> pd.DataFrame:
+        return self.get_demands(time)[node_name].iloc[-1]
 
-    @property
-    def current_pressure(self) -> pd.DataFrame:
-        return self.current_results.node["pressure"]
+    def get_expected_demands(self, time: int) -> pd.DataFrame:
+        return self.expected_demand[time]
 
-    @property
-    def current_demand(self) -> pd.DataFrame:
-        return self.current_results.node["demand"]
+    def get_expected_demand(self, node_name: str, time: int) -> float:
+        return self.get_expected_demands(time)[node_name].iloc[-1]
 
-    @property
-    def current_expected_demand(self) -> pd.DataFrame:
-        return self.expected_demand[-1]
+    def get_flow_rates(self, time: int) -> pd.DataFrame:
+        return self.network_results[time].link["flowrate"]
+
+    def get_flow_rate(self, link_name: str, time: int) -> float:
+        return self.get_flow_rates(time)[link_name].iloc[-1]
+
+    def get_heads(self, time: int) -> pd.DataFrame:
+        return self.network_results[time].node["head"]
+
+    def get_head(self, node_name: str, time: int) -> float:
+        return self.get_heads(time)[node_name].iloc[-1]
 
     def add(self, network_result: wntr.sim.SimulationResults) -> None:
         self.network_results.append(network_result)
+
+    def get_total_water_consumption_of_junction(
+        self, junction: wntr.network.Junction, time: int
+    ) -> float:
+        return self.water_consumption_of_junctions[time][junction.name]
+
+    def get_tank_level(self, tank: wntr.network.Tank, time: int) -> float:
+        return self.get_head(tank.name, time) - tank.elevation
+
+    def get_operation_point_of_pump(
+        self, pump: wntr.network.elements.HeadPump, time: int
+    ) -> tuple[float, float]:
+        flow_rate = self.get_flow_rate(pump.name, time)
+        head_start_node = self.get_head(pump.start_node_name, time)
+        head_end_node = self.get_head(pump.end_node_name, time)
+        delta_head = head_end_node - head_start_node
+        return flow_rate, delta_head
 
 
 @dataclasses.dataclass
 class WaterNetworkEnv:
     wn: wntr.network.WaterNetworkModel
-    results: Results
-    time: int = 0
+    recorder: Recorder
+    time: int = -1
 
     @classmethod
     def from_file(cls, wn_path: pl.Path) -> Self:
@@ -72,7 +93,7 @@ class WaterNetworkEnv:
             {junction[0]: 0 for junction in wn.junctions()}
         ]
         return cls(
-            wn, Results(water_consumption_of_junctions=water_consumption_of_junctions)
+            wn, Recorder(water_consumption_of_junctions=water_consumption_of_junctions)
         )
 
     @property
@@ -99,52 +120,41 @@ class WaterNetworkEnv:
     def tank_pipe(self) -> wntr.network.elements.Pipe:
         return self.wn.get_link("110")
 
-    @property
-    def last_minor_states(self) -> np.ndarray:
-        ...
+    def reset(self) -> None:
+        self.time = 0
+        self.recorder.add(self.perform_simulation_step())
 
-    @property
-    def last_major_states(self) -> np.ndarray:
-        ...
+    def get_initial_minor_states(self) -> np.ndarray:
+        return np.zeros((len(self.junctions), 3))
 
-    @property
-    def current_minor_states(self) -> np.ndarray:
+    def get_initial_major_states(self) -> np.ndarray:
+        return np.array([0.0, 0.0, self.tank.level])
+
+    def get_minor_states(self, time: int | None = None) -> np.ndarray:
+        if time is None:
+            time = self.time
         return np.array(
             [
                 [
-                    self.get_current_demand_of_junction(junction),
-                    self.get_current_total_water_consumption_of_junction(junction),
-                    self.time % 24,
+                    self.recorder.get_demand(junction.name, time),
+                    self.recorder.get_total_water_consumption_of_junction(
+                        junction, time
+                    ),
+                    time % 24,
                 ]
                 for junction in self.junctions
             ]
         )
 
-    @property
-    def current_major_states(self) -> np.ndarray:
+    def get_major_states(self, time: int | None = None) -> np.ndarray:
+        if time is None:
+            time = self.time
         return np.array(
             [
-                *self.get_current_operation_point_of_pump(self.pump),
-                self.tank.level,
+                *self.recorder.get_operation_point_of_pump(self.pump, time),
+                self.recorder.get_tank_level(self.tank, time),
             ]
         )
-
-    def get_current_demand_of_junction(self, junction: wntr.network.Junction) -> float:
-        return self.results.current_demand[junction.name].iloc[-1]
-
-    def get_current_total_water_consumption_of_junction(
-        self, junction: wntr.network.Junction
-    ) -> float:
-        return self.results.water_consumption_of_junctions[-1][junction.name]
-
-    def get_current_operation_point_of_pump(
-        self, pump: wntr.network.elements.HeadPump
-    ) -> tuple[float, float]:
-        flow_rate = self.results.current_flow_rate[pump.name].iloc[-1]
-        pump_start_node: wntr.network.Node = pump.start_node
-        pump_end_node: wntr.network.Node = pump.end_node
-        delta_head = pump_end_node.head - pump_start_node.head
-        return flow_rate, delta_head
 
     def plot_network(self) -> None:
         wntr.graphics.plot_network(
@@ -180,7 +190,7 @@ class WaterNetworkEnv:
         for junction, expected_demand in zip(junctions, expected_demands, strict=False):
             self.set_expected_demand(junction, expected_demand)
             expected_demand_df[junction.name] = expected_demand
-        self.results.expected_demand.append(expected_demand_df)
+        self.recorder.expected_demand.append(expected_demand_df)
 
     def set_pump_speed(
         self, pump: wntr.network.elements.HeadPump, pump_curve: int
@@ -207,17 +217,42 @@ class WaterNetworkEnv:
             return
         open_tank.run_control_action()
 
-    def reset(self) -> None:
-        self.time = 0
-        # TODO reset to initial setting
+    def step(self, actions_minor: np.ndarray, actions_major: np.ndarray) -> None:
+        """Performs a step in the water network environment.
 
-    def step(self, actions_minor, actions_major) -> None:
+        Args:
+            actions_minor (np.ndarray): Holds the values for the desired/expected
+                demands of the minor agents/junctions.
+            actions_major (np.ndarray): Hold the value for the pump curve and the status
+                of the tank.
+
+        Returns:
+            _type_: _description_
+        """
+        self.time += 1
         self.apply_actions(actions_minor, actions_major)
         self.perform_simulation_step()
-        reward = self.get_reward(
-            self.last_minor_states, self.last_major_states, actions_minor, actions_major
+        minor_states_t = (
+            self.get_minor_states(self.time - 1)
+            if self.time > 0
+            else self.get_initial_minor_states()
         )
-        return self.get_observation()
+        minor_states_t_1 = self.get_minor_states()
+        major_states_t = (
+            self.get_major_states(self.time - 1)
+            if self.time > 0
+            else self.get_initial_major_states()
+        )
+        major_states_t_1 = self.get_major_states()
+        reward = self.get_reward(
+            minor_states_t,
+            minor_states_t_1,
+            major_states_t,
+            major_states_t_1,
+            actions_minor,
+            actions_major,
+        )
+        return self.get_observation(), reward
         return (
             self.get_observation(),
             reward,
@@ -226,11 +261,11 @@ class WaterNetworkEnv:
         )
 
     def record_total_water_consumption(self) -> None:
-        self.results.water_consumption_of_junctions.append(
+        self.recorder.water_consumption_of_junctions.append(
             {
-                junction.name: self.results.water_consumption_of_junctions[
-                    self.time - 1
-                ][junction.name]
+                junction.name: self.recorder.water_consumption_of_junctions[self.time][
+                    junction.name
+                ]
                 + self.compute_water_consumption_of_junction(junction)
                 for junction in self.junctions
             }
@@ -240,14 +275,27 @@ class WaterNetworkEnv:
         self, junction: wntr.network.Junction
     ) -> float:
         return (
-            self.results.get_current_demand_of_junction(junction)
+            self.recorder.get_demand(junction.name, self.time)
             * self.wn.options.time.hydraulic_timestep
         )
 
     def get_reward(
-        self, last_minor_states, last_major_states, actions_minor, actions_major
+        self,
+        minor_states_t: np.ndarray,
+        minor_states_t_1: np.ndarray,
+        major_states_t: np.ndarray,
+        major_states_t_1: np.ndarray,
+        actions_minor_t: np.ndarray,
+        actions_major_t: np.ndarray,
     ) -> float:
-        return 0
+        demand_cost = self.compute_demand_cost(actions_minor_t, minor_states_t_1)
+
+        return demand_cost
+
+    def compute_demand_cost(
+        self, actions_minor_t: np.ndarray, minor_states_t_1: np.ndarray
+    ) -> float:
+        return min(round((minor_states_t_1[:, 0] - actions_minor_t).sum(), 10), 0)
 
     def perform_simulation_step(self) -> None:
         self.wn.options.hydraulic.required_pressure = 30
@@ -262,19 +310,24 @@ class WaterNetworkEnv:
         network_setup = wntr.sim.WNTRSimulator(self.wn)
         network_results = network_setup.run_sim()
         self.record_results(network_results)
-        self.time += 1
 
     def record_results(self, network_results) -> None:
-        self.results.add(network_results)
+        self.recorder.add(network_results)
         self.record_total_water_consumption()
 
-    def get_observation(self):
-        return self.current_minor_states, self.current_major_states
+    def get_observation(self, time: int | None = None) -> tuple[np.ndarray, np.ndarray]:
+        if time is None:
+            time = self.time
+        return self.get_major_states(time), self.get_minor_states(time)
 
-    def compute_total_power_consumption(self) -> float:
+    def compute_total_power_consumption(self, time: int | None = None) -> float:
+        if time is None:
+            time = self.time
         return (
             wntr.metrics.economic.pump_power(
-                self.results.current_flow_rate, self.results.current_pressure, self.wn
+                self.recorder.get_flow_rates(self.time),
+                self.recorder.get_heads(self.time),
+                self.wn,
             )
             .sum()
             .sum()
@@ -286,10 +339,14 @@ class WaterNetworkEnv:
         self.set_tank_status(self.tank_pipe, tank_status)
         self.set_expected_demands(self.junctions, minor_actions)
 
-    def compute_difference_between_demand_and_expected_demand(self) -> pd.DataFrame:
+    def compute_difference_between_demand_and_expected_demand(
+        self, time: int | None = None
+    ) -> pd.DataFrame:
+        if time is None:
+            time = self.time
         return (
-            self.results.current_demand[self.wn.junction_name_list]
-            - self.results.current_expected_demand
+            self.recorder.get_demands(time)[self.wn.junction_name_list]
+            - self.recorder.get_expected_demands(time)[self.wn.junction_name_list]
         )
 
     def sum_of_differences_between_demand_and_expected_demand(self) -> float:
