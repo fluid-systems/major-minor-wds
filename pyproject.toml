@@ -19,16 +19,10 @@ documentation = "https://git.rwth-aachen.de/fst-tuda/projects/emergencity/major-
 
 
 [tool.poetry.dependencies]
-python = "3.11.6"
+python = "3.8.7"
+marllib = {path = "MARLlib", develop = true}
 wntr = "^1.1.0"
-numpy = "^1.26.4"
-gym = "^0.26.2"
-
-
-[tool.poetry.group.dev.dependencies]
-ruff = "^0.3.5"
-pre-commit = "^3.7.0"
-
+protobuf = "3.20.2"
 
 [tool.poetry.group.tests.dependencies]
 pytest = "^8.1.1"

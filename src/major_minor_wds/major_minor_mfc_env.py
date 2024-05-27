@@ -16,13 +16,12 @@ class MajorMinorMFCEnv(gym.Env):
 
     def step(self, action: Any) -> tuple[Any, float, bool, bool, dict]:
         actions_minor, actions_major = self.sample_actions(action)
-        # TODO move reward function to this class. Makes more sense?!
         xs, reward, dones, _ = self.wn_env.step(actions_minor, actions_major)
         return self.get_observation(), reward, dones["__all__"], {}
 
     def get_observation(self) -> tuple[np.ndarray, np.ndarray]:
         xs, y = self.wn_env.get_observation()
-        obs_agents = self.get_histogram_from(xs)
+        obs_agents = self.get_histogram(xs)
         if self.obs_time:
             obs_time = np.tile(
                 self.get_time_obs(), (self.num_states,) * self.x_dims + (1,)

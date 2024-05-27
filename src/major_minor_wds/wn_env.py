@@ -1,6 +1,6 @@
 import dataclasses
 import pathlib as pl
-from typing import Literal, Self
+from typing import Literal
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -71,7 +71,7 @@ class WaterNetworkEnv:
     time: int = -1
 
     @classmethod
-    def from_file(cls, wn_path: pl.Path) -> Self:
+    def from_file(cls, wn_path: pl.Path):
         wn = wntr.network.WaterNetworkModel(wn_path)
         for name in wn.control_name_list:
             wn.remove_control(name)
