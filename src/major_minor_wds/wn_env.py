@@ -187,7 +187,7 @@ class WaterNetworkEnv:
             columns=[junction.name for junction in junctions],
             index=pd.Index([self.time * 3600]),
         )
-        for junction, expected_demand in zip(junctions, expected_demands, strict=False):
+        for junction, expected_demand in zip(junctions, expected_demands, strict=True):
             self.set_expected_demand(junction, expected_demand)
             expected_demand_df[junction.name] = expected_demand
         self.recorder.expected_demand.append(expected_demand_df)
