@@ -120,9 +120,16 @@ class WaterNetworkEnv:
     def tank_pipe(self) -> wntr.network.elements.Pipe:
         return self.wn.get_link("110")
 
-    def reset(self) -> None:
-        self.time = 0
-        self.recorder.add(self.perform_simulation_step())
+    def reset(self) -> tuple[np.ndarray, np.ndarray]:
+        self.time = -1
+        water_consumption_of_junctions = [
+            {junction[0]: 0 for junction in self.wn.junctions()}
+        ]
+        self.recorder = Recorder(
+            water_consumption_of_junctions=water_consumption_of_junctions
+        )
+        self.wn.reset_initial_values()
+        return self.get_initial_minor_states(), self.get_initial_major_states()
 
     def get_initial_minor_states(self) -> np.ndarray:
         return np.zeros((len(self.junctions), 3))
