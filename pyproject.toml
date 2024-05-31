@@ -24,6 +24,7 @@ torch = "^2.3.0"
 ray = { version = "2.20.0", extras = ["rllib"] }
 wntr = "^1.1.0"
 setuptools = "^70.0.0"
+gym = "^0.26.2"
 
 
 [tool.poetry.group.tests.dependencies]
