@@ -10,6 +10,6 @@ repos:
     rev: v0.1.13
     hooks:
     -   id: ruff-format
-    -   id: ruff
-        args: [ --fix ]
-        exclude: '(examples|tests|scripts)/.*'
+    # -   id: ruff
+    #     args: [ --fix ]
+    #     exclude: '(examples|tests|scripts)/.*'

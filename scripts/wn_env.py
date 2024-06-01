@@ -76,10 +76,13 @@ def plot_results(wn_env: WaterNetworkEnv):
     # plot pump operation point
     fig, ax = plt.subplots()
     plt.scatter(
-        [x.link["flowrate"]["9"].iloc[0] for x in wn_env.recorder.network_results],
         [
-            (x.node["head"]["10"].to_numpy() - x.node["head"]["9"].to_numpy())[0]
-            for x in wn_env.recorder.network_results
+            wn_env.recorder.get_operation_point_of_pump(wn_env.pump, i)[0]
+            for i in range(wn_env.time)
+        ],
+        [
+            wn_env.recorder.get_operation_point_of_pump(wn_env.pump, i)[1]
+            for i in range(wn_env.time)
         ],
     )
     for i in range(1, 10):
@@ -93,6 +96,7 @@ if __name__ == "__main__":
     # wn_env.plot_network()
     # wn_env.plot_pump_curve()
     total_power = []
+
     for _ in range(24):
         obs, r = wn_env.step(np.full((9,), 0.02), [1, 1])
         print(f"Reward: {r} ")
