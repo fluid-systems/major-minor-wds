@@ -34,6 +34,8 @@ class WaterNetworkM3FCEnv(gym.Env):
         self.major_action_space = Tuple([Discrete(pump_curves), Discrete(2)])
         self.action_space = self.major_action_space
 
+        self.actions_minor: np.ndarray | None = None
+
         self.mean_field_space = Box(0, 1, shape=(actual_demand_bins,))
 
         self.major_observation_space = Tuple(
@@ -67,14 +69,18 @@ class WaterNetworkM3FCEnv(gym.Env):
         MultiAgentDict, MultiAgentDict, MultiAgentDict, MultiAgentDict, MultiAgentDict
     ]:
         actions_major = self._extract_actions_major(action_dict)
-        actions_minor = self._sample_minor_action_from_distribution(self.wn_env.time)
-        self.wn_env.step(actions_minor, actions_major)
+        if self.wn_env.time % self.minor_time_step == 0:
+            self.actions_minor = self._sample_minor_action_from_distribution(
+                self.wn_env.time // self.minor_time_step
+            )
+        actions_minor = self.actions_minor
+        self.wn_env.step(actions_minor, actions_major, self.major_time_step)
         obs = self._get_obversations()
         reward = self._get_reward(
-            minor_states_t=self.wn_env.get_demand_state(self.wn_env.time - 1),
-            minor_states_t_1=self.wn_env.get_demand_state(self.wn_env.time),
-            major_states_t=self.wn_env.get_major_states(self.wn_env.time - 1),
-            major_states_t_1=self.wn_env.get_major_states(self.wn_env.time),
+            minor_states_t=self.wn_env.get_demand_state(self.wn_env.log_step - 1),
+            minor_states_t_1=self.wn_env.get_demand_state(self.wn_env.log_step),
+            major_states_t=self.wn_env.get_major_states(self.wn_env.log_step - 1),
+            major_states_t_1=self.wn_env.get_major_states(self.wn_env.log_step),
             actions_minor_t=actions_minor,
             actions_major_t=actions_major,
         )
@@ -94,9 +100,10 @@ class WaterNetworkM3FCEnv(gym.Env):
     def _sample_minor_action_from_distribution(self, time: int) -> np.ndarray:
         normal_water_demand = np.sin(np.pi / 24 * time) * self.max_demand / 2
         desired_demand = np.zeros((self.num_agents,))
+        generator = np.random.default_rng()
         for i in range(self.num_agents):
             desired_demand[i] = min(
-                max(0, np.random.normal(normal_water_demand, self.max_demand / 10)),
+                max(0, generator.normal(normal_water_demand, self.max_demand / 10)),
                 self.max_demand,
             )
         return desired_demand

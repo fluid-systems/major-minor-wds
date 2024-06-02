@@ -34,16 +34,16 @@ def plot_results(wn_env: WaterNetworkEnv):
     axs[0].set_xlabel("TIME in $h$")
     axs[0].set_xlim(0, wn_env.time + 1)
 
-    axs[1].plot(
-        [
-            x.node["demand"]["10"].index[-1] / 3600
-            for x in wn_env.recorder.network_results
-        ],
-        total_power,
-    )
-    axs[1].set_xlabel("Time (h)")
-    axs[1].set_ylabel("Total Power Consumption (W)")
-    axs[1].set_xlim(0, wn_env.time + 1)
+    # axs[1].plot(
+    #     [
+    #         x.node["demand"]["10"].index[-1] / 3600
+    #         for x in wn_env.recorder.network_results
+    #     ],
+    #     total_power,
+    # )
+    # axs[1].set_xlabel("Time (h)")
+    # axs[1].set_ylabel("Total Power Consumption (W)")
+    # axs[1].set_xlim(0, wn_env.time + 1)
     plt.show()
 
     # Plot desired demand and actual demand
@@ -78,11 +78,11 @@ def plot_results(wn_env: WaterNetworkEnv):
     plt.scatter(
         [
             wn_env.recorder.get_operation_point_of_pump(wn_env.pump, i)[0]
-            for i in range(wn_env.time)
+            for i in range(wn_env.log_step)
         ],
         [
             wn_env.recorder.get_operation_point_of_pump(wn_env.pump, i)[1]
-            for i in range(wn_env.time)
+            for i in range(wn_env.log_step)
         ],
     )
     for i in range(1, 10):

@@ -20,6 +20,7 @@ class Recorder:
     )
 
     def get_demands(self, log_step: int) -> pd.DataFrame:
+        assert log_step >= 0
         return self.network_results[log_step].node["demand"]
 
     def get_demand(self, node_name: str, log_step: int) -> pd.DataFrame:
@@ -77,16 +78,16 @@ class WaterNetworkEnv:
         for name in wn.control_name_list:
             wn.remove_control(name)
         pump: wntr.network.elements.HeadPump = wn.get_link(wn.pump_name_list[0])
-        curve1 = pump.get_pump_curve()
-        curve1_points = curve1.points[0]
-        for i in range(1, 9):
+        base_curve = pump.get_pump_curve()
+        base_curve = base_curve.points[0]
+        for name, i in enumerate(range(-4, 5), start=1):
             wn.add_curve(
-                name=str(i + 1),
+                name=str(name),
                 curve_type="HEAD",
                 xy_tuples_list=[
                     (
-                        curve1_points[0] * (1 - i / 10),
-                        curve1_points[1] * (1 - i / 10) ** 2,
+                        base_curve[0] * (1 + i / 5),
+                        base_curve[1] * (1 + i / 5) ** 2,
                     )
                 ],
             )
@@ -211,12 +212,17 @@ class WaterNetworkEnv:
     def get_demand_state(self, log_step: int | None = None) -> np.ndarray:
         if log_step is None:
             log_step = self.log_step
+        if log_step < 0:
+            return self.get_initial_demand_state()
         return np.array(
             [
                 self.recorder.get_demand(junction.name, log_step)
                 for junction in self.junctions
             ]
         )
+
+    def get_initial_demand_state(self) -> np.ndarray:
+        return np.full((len(self.junctions), 1), 0)
 
     def get_major_states(self, log_step: int | None = None) -> np.ndarray:
         if log_step is None:
@@ -236,7 +242,7 @@ class WaterNetworkEnv:
 
     def plot_pump_curve(self) -> None:
         fig, ax = plt.subplots()
-        for i in range(1, 10):
+        for i in list(range(len(list(self.wn.curves.pump_curves())), 0, -1)):
             self.pump.pump_curve_name = str(i)
             wntr.graphics.plot_pump_curve(self.pump, ax=ax)
         plt.show()
@@ -290,7 +296,10 @@ class WaterNetworkEnv:
         open_tank.run_control_action()
 
     def step(
-        self, actions_minor: np.ndarray, actions_major: np.ndarray, time_step: int
+        self,
+        actions_minor: np.ndarray,
+        actions_major: np.ndarray,
+        time_step: int | None = None,
     ) -> None:
         """Performs a step in the water network environment.
 
@@ -303,17 +312,19 @@ class WaterNetworkEnv:
         Returns:
             _type_: _description_
         """
+        if time_step is None:
+            time_step = 3600
         self.log_step += 1
         self.apply_actions(actions_minor, actions_major)
-        self.perform_simulation_step()
-        self.time += 1
+        self.perform_simulation_step(time_step)
+        self.time += time_step
 
     def record_total_water_consumption(self) -> None:
         self.recorder.water_consumption_of_junctions.append(
             {
-                junction.name: self.recorder.water_consumption_of_junctions[self.time][
-                    junction.name
-                ]
+                junction.name: self.recorder.water_consumption_of_junctions[
+                    self.log_step
+                ][junction.name]
                 + self.compute_water_consumption_of_junction(junction)
                 for junction in self.junctions
             }
@@ -323,7 +334,7 @@ class WaterNetworkEnv:
         self, junction: wntr.network.Junction
     ) -> float:
         return (
-            self.recorder.get_demand(junction.name, self.time)
+            self.recorder.get_demand(junction.name, self.log_step)
             * self.wn.options.time.hydraulic_timestep
         )
 
@@ -345,14 +356,12 @@ class WaterNetworkEnv:
     ) -> float:
         return min(round((minor_states_t_1[:, 0] - actions_minor_t).sum(), 10), 0)
 
-    def perform_simulation_step(self, time_step: int | None = None) -> None:
-        if time_step is None:
-            time_step = 3600
+    def perform_simulation_step(self, time_step: int) -> None:
         self.wn.options.hydraulic.required_pressure = 30
         self.wn.options.hydraulic.minimum_pressure = 5
         self.wn.options.hydraulic.pressure_exponent = 0.5
 
-        self.wn.options.time.duration = self.time * time_step
+        self.wn.options.time.duration = self.log_step * time_step
         self.wn.options.time.hydraulic_timestep = time_step
         self.wn.options.time.report_timestep = time_step
 
