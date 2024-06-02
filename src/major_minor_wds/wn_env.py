@@ -66,6 +66,28 @@ class Recorder:
 
 
 @dataclasses.dataclass
+class PumpCurve:
+    q: float
+    h: float
+
+    @property
+    def zero_head_flow_rate(self) -> float:
+        a = (4.0 / 3.0) * self.h
+        b = (1.0 / 3.0) * (self.h / (self.q**2))
+        c = 2
+        return (a / b) ** (1 / c)
+
+    @property
+    def zero_flow_head(self) -> float:
+        return (4.0 / 3.0) * self.h
+
+
+@dataclasses.dataclass
+class PumpCurves:
+    pump_curves: list[PumpCurve]
+
+
+@dataclasses.dataclass
 class WaterNetworkEnv:
     wn: wntr.network.WaterNetworkModel
     recorder: Recorder
@@ -86,8 +108,8 @@ class WaterNetworkEnv:
                 curve_type="HEAD",
                 xy_tuples_list=[
                     (
-                        base_curve[0] * (1 + i / 5),
-                        base_curve[1] * (1 + i / 5) ** 2,
+                        base_curve[0] * (1 + i / 10),
+                        base_curve[1] * (1 + i / 10),
                     )
                 ],
             )
@@ -123,10 +145,10 @@ class WaterNetworkEnv:
         return self.wn.get_link("110")
 
     def get_max_pump_curve(self) -> wntr.network.elements.Curve:
-        return list(self.wn.curves.pump_curves())[0][-1]
+        return list(self.wn.curves.pump_curves())[-1][-1]
 
     def get_min_pump_curve(self) -> wntr.network.elements.Curve:
-        return list(self.wn.curves.pump_curves())[-1][-1]
+        return list(self.wn.curves.pump_curves())[0][-1]
 
     def get_min_flow_rate(self) -> float:
         min_pump_curve = self.get_min_pump_curve()
@@ -227,6 +249,8 @@ class WaterNetworkEnv:
     def get_major_states(self, log_step: int | None = None) -> np.ndarray:
         if log_step is None:
             log_step = self.log_step
+        if log_step < 0:
+            return self.get_initial_major_states()
         return np.array(
             [
                 *self.recorder.get_operation_point_of_pump(self.pump, log_step),

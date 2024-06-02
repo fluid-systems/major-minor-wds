@@ -12,15 +12,16 @@ from major_minor_wds.wn_env import WaterNetworkEnv
 class WaterNetworkM3FCEnv(gym.Env):
     def __init__(
         self,
-        wn_env: WaterNetworkEnv,
-        actual_demand_bins: int = 11,
-        max_demand: float = 0.05,
-        pump_curves: int = 10,
-        major_time_step: int = 360,  # in seconds
-        minor_time_step: int = 3600,  # in seconds
-        stop_time: int = 24 * 3600,  # in seconds
+        env_config,
     ):
-        self.wn_env = wn_env
+        actual_demand_bins = 11
+        max_demand = 0.05
+        pump_curves = 10
+        major_time_step = 360  # in seconds
+        minor_time_step = 3600  # in seconds
+        stop_time = 24 * 3600  # in seconds
+        self.wn_env: WaterNetworkEnv = env_config["wn_env"]
+
         self.max_time = stop_time
         self.major_time_step = major_time_step
         self.minor_time_step = minor_time_step
@@ -61,7 +62,7 @@ class WaterNetworkM3FCEnv(gym.Env):
         self, *, seed: int | None = None, options: MultiAgentDict | None = None
     ) -> tuple[MultiAgentDict, MultiAgentDict]:
         super().reset(seed=seed, options=options)
-        return self.wn_env.reset()
+        return self.observation_space.sample(), {}
 
     def step(
         self, action_dict: MultiAgentDict | None = None
@@ -119,7 +120,7 @@ class WaterNetworkM3FCEnv(gym.Env):
     def _get_discretized_minor_states(self) -> np.ndarray:
         minor_states = self.wn_env.get_demand_state()
         discretized_minor_states = np.array(
-            np.digitize(minor_states, self.bins_demand),
+            np.digitize(minor_states, self.bins_demand, right=True),
         )
         return discretized_minor_states
 
