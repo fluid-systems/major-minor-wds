@@ -1,7 +1,6 @@
-import gym
+import gymnasium as gym
 import numpy as np
-from gym.core import RenderFrame
-from gym.spaces import Box, Discrete, Tuple
+from gymnasium.spaces import Box, Discrete, Tuple
 from ray.rllib.utils.typing import (
     MultiAgentDict,
 )
@@ -39,20 +38,22 @@ class WaterNetworkM3FCEnv(gym.Env):
 
         self.mean_field_space = Box(0, 1, shape=(actual_demand_bins,))
 
-        self.major_observation_space = Tuple(
-            [
-                Box(
-                    self.wn_env.get_min_flow_rate(),
-                    self.wn_env.get_max_flow_rate(),
-                    shape=(1,),
-                ),
-                Box(self.wn_env.get_min_head(), self.wn_env.get_max_head(), shape=(1,)),
-                Box(
-                    self.wn_env.get_min_tank_level(),
-                    self.wn_env.get_max_tank_level(),
-                    shape=(1,),
-                ),
-            ]
+        self.major_observation_space = Box(
+            low=np.array(
+                [
+                    -10,
+                    -10,
+                    self.wn_env.get_min_tank_level() - 10,
+                ]
+            ),
+            high=np.array(
+                [
+                    200,
+                    200,
+                    self.wn_env.get_max_tank_level() + 10,
+                ]
+            ),
+            shape=(3,),
         )
         self.observation_space = Tuple(
             [self.mean_field_space, self.major_observation_space]
@@ -62,6 +63,7 @@ class WaterNetworkM3FCEnv(gym.Env):
         self, *, seed: int | None = None, options: MultiAgentDict | None = None
     ) -> tuple[MultiAgentDict, MultiAgentDict]:
         super().reset(seed=seed, options=options)
+        self.wn_env.reset()
         return self.observation_space.sample(), {}
 
     def step(
@@ -85,9 +87,8 @@ class WaterNetworkM3FCEnv(gym.Env):
             actions_minor_t=actions_minor,
             actions_major_t=actions_major,
         )
-        terminated = {}
-        terminated["__all__"] = self.wn_env.time >= self.max_time
-        return obs, reward, terminated, {}, {}
+        terminated = self.wn_env.time >= self.max_time
+        return obs, reward, terminated, False, {}
 
     def _get_obversations(self) -> tuple[np.ndarray, np.ndarray]:
         return self._get_mean_field(), self._get_major_observation()
@@ -124,7 +125,7 @@ class WaterNetworkM3FCEnv(gym.Env):
         )
         return discretized_minor_states
 
-    def render(self) -> RenderFrame | list[RenderFrame] | None:
+    def render(self):
         return super().render()
 
     def _get_reward(

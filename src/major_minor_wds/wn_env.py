@@ -102,7 +102,7 @@ class WaterNetworkEnv:
         pump: wntr.network.elements.HeadPump = wn.get_link(wn.pump_name_list[0])
         base_curve = pump.get_pump_curve()
         base_curve = base_curve.points[0]
-        for name, i in enumerate(range(-4, 5), start=1):
+        for name, i in enumerate(range(-4, 6)):
             wn.add_curve(
                 name=str(name),
                 curve_type="HEAD",
