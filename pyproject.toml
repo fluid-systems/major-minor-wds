@@ -20,10 +20,11 @@ documentation = "https://git.rwth-aachen.de/fst-tuda/projects/emergencity/major-
 
 [tool.poetry.dependencies]
 python = "3.11.6"
-torch = "^2.3.0"
 ray = { version = "2.20.0", extras = ["rllib"] }
 wntr = "^1.1.0"
 setuptools = "^70.0.0"
+tensorboard = "^2.16.2"
+torch = "2.2.2"
 
 
 [tool.poetry.group.tests.dependencies]

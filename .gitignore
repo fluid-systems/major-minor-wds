@@ -160,3 +160,5 @@ t.py
 
 /MARLlib
 /exp_results
+/.results
+/results

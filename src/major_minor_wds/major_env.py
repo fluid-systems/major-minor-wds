@@ -87,8 +87,9 @@ class WaterNetworkM3FCEnv(gym.Env):
             actions_minor_t=actions_minor,
             actions_major_t=actions_major,
         )
-        terminated = self.wn_env.time >= self.max_time
-        return obs, reward, terminated, False, {}
+        terminated = truncated = self.wn_env.time >= self.max_time
+        print(terminated, truncated)
+        return obs, reward, terminated, truncated, {}
 
     def _get_obversations(self) -> tuple[np.ndarray, np.ndarray]:
         return self._get_mean_field(), self._get_major_observation()
