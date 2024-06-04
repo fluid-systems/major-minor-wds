@@ -41,8 +41,8 @@ class WaterNetworkM3FCEnv(gym.Env):
         self.major_observation_space = Box(
             low=np.array(
                 [
-                    -10,
-                    -10,
+                    -1,
+                    -1,
                     self.wn_env.get_min_tank_level() - 10,
                 ]
             ),
@@ -95,7 +95,10 @@ class WaterNetworkM3FCEnv(gym.Env):
         return self._get_mean_field(), self._get_major_observation()
 
     def _get_major_observation(self) -> np.ndarray:
-        return self.wn_env.get_major_states()
+        flow_rate, head, tank_level = self.wn_env.get_major_states()
+        flow_rate = max(-1, flow_rate)
+        head = max(-1, head)
+        return np.array([flow_rate, head, tank_level])
 
     def _extract_actions_major(self, action_dict: MultiAgentDict) -> tuple:
         return action_dict
@@ -147,5 +150,7 @@ class WaterNetworkM3FCEnv(gym.Env):
             -self.wn_env.compute_total_power_consumption()
             / self.wn_env.get_max_power_consumption()
         )
-        print(f"{demand_cost = }, {power_consumption = }")
-        return demand_cost + power_consumption
+        flow_rate, head, _ = major_states_t_1
+        unfeasible_simulation = -float(flow_rate < 0 or head < 0)
+        print(f"{demand_cost = }, {power_consumption = }, {unfeasible_simulation = }")
+        return demand_cost + power_consumption + unfeasible_simulation
