@@ -2,7 +2,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 pump_points = [
-    (0.02, 3.45),
     (0.05, 21.56),
     (0.07, 42.26),
     (0.08, 55.20),
@@ -50,16 +49,29 @@ def plot_curves(
     pump_points: list[tuple[float, float]], q_peb_global: float, n_max_global: float
 ) -> None:
     fig, ax = plt.subplots()
-    for q, h in pump_points:
-        ax.plot(*compute_curve(q, h), label=f"({q}, {h})")
-        ax.plot(q, h, "o")
+    colors = [
+        "red",
+        "blue",
+        "green",
+        "orange",
+        "purple",
+        "brown",
+        "pink",
+        "gray",
+        "cyan",
+        "magenta",
+    ]
+    for i, (q, h) in enumerate(pump_points):
+        color = colors[i % len(colors)]
+        ax.plot(*compute_curve(q, h), label=f"({q}, {h})", color=color)
+        ax.plot(q, h, "o", color=color)
         ax2 = ax.twinx()
         ax2.set_ylim(0, 1)
+        n_max = round(get_n_max(q, q_peb_global, n_max_global), 3)
         ax2.plot(
-            *compute_efficiency_curve(
-                q, get_n_max(q, q_peb_global, n_max_global), compute_q_max(q, h)
-            ),
+            *compute_efficiency_curve(q, n_max, compute_q_max(q, h)),
             "--",
+            color=color,
         )
     ax.legend()
     ax.grid(True, which="both", linestyle=":", linewidth=0.5)
