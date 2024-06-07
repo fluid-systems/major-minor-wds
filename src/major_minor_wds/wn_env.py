@@ -19,6 +19,7 @@ class Recorder:
         default_factory=list
     )
     pump_curve: list[str] = dataclasses.field(default_factory=list)
+    timestamps: list[int] = dataclasses.field(default_factory=list)
 
     def get_demands(self, log_step: int) -> pd.DataFrame:
         assert log_step >= 0
@@ -372,6 +373,7 @@ class WaterNetworkEnv:
         self.recorder.add(network_results)
         self.record_total_water_consumption()
         self.recorder.pump_curve.append(self.pump.pump_curve_name)
+        self.recorder.timestamps.append(self.time)
 
     def get_observation(
         self, log_step: int | None = None

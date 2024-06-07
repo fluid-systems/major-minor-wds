@@ -16,27 +16,52 @@ CHECKPOINT_DIR = ROOT_DIR / "results"
 logging.basicConfig(level=logging.DEBUG)
 
 if __name__ == "__main__":
-    wn_env = WaterNetworkEnv.from_file(DATA_DIR / "networks/Net1.inp")
-    env = WaterNetworkM3FCEnv({"wn_env": wn_env})
+    pump_points = [
+        (0.05, 21.56),
+        (0.07, 42.26),
+        (0.08, 55.20),
+        (0.09, 69.85),
+        (0.095, 77.83),
+        (0.1, 86.24),
+        (0.105, 95.08),
+        (0.11, 104.35),
+        (0.115, 114.05),
+        (0.12, 124.18),
+    ]
 
     def env_creator(env_config):
         return WaterNetworkM3FCEnv(env_config)
 
     register_env("WaterNetworkM3FCEnv", env_creator)
 
+    stop_time = 24 * 3600  # one epoch is 24 hours
+    major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
+    minor_time_step = 3600  # minor agents are updated every hour
+    batch_size_per_episode = stop_time / major_time_step  # 240 steps per episode
     env_config = {
-        "wn_env": wn_env,
+        "wn_env": {
+            "class": WaterNetworkEnv,
+            "network_file": DATA_DIR / "networks/Net1.inp",
+            "pump_curves": pump_points,
+            "q_bep_global": 0.095,
+            "n_bep_global": 0.9,
+            "major_time_step": major_time_step,
+            "minor_time_step": minor_time_step,
+            "stop_time": stop_time,
+        },
     }
 
+    train_batch_size = int(batch_size_per_episode * 20)
+    sgd_minibatch_size = int(train_batch_size / 10)
     config = (
         PPOConfig()
         .environment(env="WaterNetworkM3FCEnv", env_config=env_config)
         .framework("torch")
         .env_runners(num_env_runners=0)
         .training(
-            train_batch_size=4000,
-            sgd_minibatch_size=128,
-            num_sgd_iter=30,
+            train_batch_size=train_batch_size,
+            sgd_minibatch_size=sgd_minibatch_size,
+            num_sgd_iter=20,
             lr=0.0003,
             clip_param=0.2,
         )
@@ -48,7 +73,7 @@ if __name__ == "__main__":
         "PPO",
         param_space=config.to_dict(),
         run_config=air.RunConfig(
-            stop={"training_iteration": 10},
+            stop={"training_iteration": 100},
             checkpoint_config=air.CheckpointConfig(
                 checkpoint_at_end=True,
                 checkpoint_frequency=1,
