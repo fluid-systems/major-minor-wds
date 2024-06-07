@@ -1,7 +1,6 @@
-import gym
+import gymnasium as gym
 import numpy as np
-from gym.core import RenderFrame
-from gym.spaces import Box, Discrete, Tuple
+from gymnasium.spaces import Box, Discrete, Tuple
 from ray.rllib.utils.typing import (
     MultiAgentDict,
 )
@@ -145,5 +144,5 @@ class WaterNetworkM3FCEnv(gym.Env):
         actions_minor[:] = self.bins_demand[actions_idxs]
         return actions_minor
 
-    def render(self) -> RenderFrame | list[RenderFrame] | None:
+    def render(self):
         return super().render()

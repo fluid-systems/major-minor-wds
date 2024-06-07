@@ -1,6 +1,6 @@
 from typing import Any, List, Tuple
 
-import gym
+import gymnasium as gym
 
 
 class MajorMinorMFCEnv(gym.Env):
@@ -14,7 +14,8 @@ class MajorMinorMFCEnv(gym.Env):
         xs, reward, dones, _ = self.env_marl.step(action_minor, action_major)
         return self.get_observation(), reward, dones["__all__"], {}
 
-    def get_observation(self) -> Any: ...
+    def get_observation(self) -> Any:
+        ...
 
     def sample_action(self, action: Any) -> tuple[Any, Any]:
         return action[0], action[1]

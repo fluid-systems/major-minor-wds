@@ -39,16 +39,14 @@ if __name__ == "__main__":
     minor_time_step = 3600  # minor agents are updated every hour
     batch_size_per_episode = stop_time / major_time_step  # 240 steps per episode
     env_config = {
-        "wn_env": {
-            "class": WaterNetworkEnv,
-            "network_file": DATA_DIR / "networks/Net1.inp",
-            "pump_curves": pump_points,
-            "q_bep_global": 0.095,
-            "n_bep_global": 0.9,
-            "major_time_step": major_time_step,
-            "minor_time_step": minor_time_step,
-            "stop_time": stop_time,
-        },
+        "class": WaterNetworkEnv,
+        "network_file": DATA_DIR / "networks/Net1.inp",
+        "pump_curves": pump_points,
+        "q_bep_global": 0.095,
+        "n_bep_global": 0.9,
+        "major_time_step": major_time_step,
+        "minor_time_step": minor_time_step,
+        "stop_time": stop_time,
     }
 
     train_batch_size = int(batch_size_per_episode * 20)

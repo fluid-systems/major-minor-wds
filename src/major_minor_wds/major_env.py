@@ -16,11 +16,11 @@ class WaterNetworkM3FCEnv(gym.Env):
         self,
         env_config: dict[str, Any],
     ):
-        wn_env_class: WaterNetworkEnv = env_config["wn_env"]["class"]
-        network_file: pl.Path = env_config["wn_env"]["network_file"]
-        pump_curves: list[tuple[float, float]] = env_config["wn_env"]["pump_curves"]
-        q_bep_global: float = env_config["wn_env"]["q_bep_global"]
-        n_bep_global: float = env_config["wn_env"]["n_bep_global"]
+        wn_env_class: WaterNetworkEnv = env_config["class"]
+        network_file: pl.Path = env_config["network_file"]
+        pump_curves: list[tuple[float, float]] = env_config["pump_curves"]
+        q_bep_global: float = env_config["q_bep_global"]
+        n_bep_global: float = env_config["n_bep_global"]
         self.wn_env = wn_env_class.from_file(
             network_file, pump_curves, q_bep_global, n_bep_global
         )
@@ -40,6 +40,7 @@ class WaterNetworkM3FCEnv(gym.Env):
 
         self.actions_minor: np.ndarray | None = None
 
+        # TODO check dimensions: Should be self.actual_demand_bins+1
         self.mean_field_space = Box(0, 1, shape=(self.actual_demand_bins,))
 
         self.major_observation_space = Box(
@@ -110,7 +111,7 @@ class WaterNetworkM3FCEnv(gym.Env):
         return action_dict
 
     def _sample_minor_action_from_distribution(self, time: int) -> np.ndarray:
-        normal_water_demand = np.sin(np.pi / 24 * time) * self.max_demand / 2
+        normal_water_demand = np.sin(np.pi / 24 * time) * self.max_demand
         desired_demand = np.zeros((self.num_agents,))
         generator = np.random.default_rng()
         for i in range(self.num_agents):
@@ -124,14 +125,14 @@ class WaterNetworkM3FCEnv(gym.Env):
         discretized_minor_states = self._get_discretized_minor_states()
         mean_field = np.zeros(self.mean_field_space.shape)
         for i in range(self.num_agents):
-            mean_field[discretized_minor_states[i]] += 1
+            mean_field[discretized_minor_states[i] - 1] += 1
         mean_field /= self.num_agents
         return mean_field
 
     def _get_discretized_minor_states(self) -> np.ndarray:
         minor_states = self.wn_env.get_demand_state()
         discretized_minor_states = np.array(
-            np.digitize(minor_states, self.bins_demand, right=True),
+            np.digitize(minor_states, self.bins_demand, right=False),
         )
         return discretized_minor_states
 

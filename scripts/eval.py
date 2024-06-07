@@ -40,16 +40,15 @@ stop_time = 24 * 3600  # one epoch is 24 hours
 major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
 minor_time_step = 3600  # minor agents are updated every hour
 env_config = {
-    "wn_env": {
-        "class": WaterNetworkEnv,
-        "network_file": DATA_DIR / "networks/Net1.inp",
-        "pump_curves": pump_points,
-        "q_bep_global": 0.095,
-        "n_bep_global": 0.9,
-        "major_time_step": major_time_step,
-        "minor_time_step": minor_time_step,
-        "stop_time": stop_time,
-    },
+    "class": WaterNetworkEnv,
+    "network_file": DATA_DIR / "networks/Net1.inp",
+    "pump_curves": pump_points,
+    "q_bep_global": 0.095,
+    "n_bep_global": 0.9,
+    "major_time_step": major_time_step,
+    "minor_time_step": minor_time_step,
+    "stop_time": stop_time,
+    "max_demand": 0.01,
 }
 env = WaterNetworkM3FCEnv(env_config)
 
@@ -67,3 +66,4 @@ plotter = ResultPlotter(env.wn_env)
 plotter.plot_tank_level()
 plotter.plot_pump_efficiency()
 plotter.plot_pump_curves_with_op()
+plotter.plot_efficiency_curves_with_op()

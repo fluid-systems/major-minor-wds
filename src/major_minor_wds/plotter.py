@@ -1,10 +1,9 @@
 import dataclasses
 
-
-import numpy as np
 import matplotlib.pyplot as plt
-import wntr
+import numpy as np
 import wn_env
+import wntr
 
 
 @dataclasses.dataclass
@@ -56,4 +55,35 @@ class ResultPlotter:
         for pump_curve_name in self.wn_env.pump_curves.pump_curves:
             self.wn_env.pump.pump_curve_name = str(pump_curve_name)
             wntr.graphics.plot_pump_curve(self.wn_env.pump, ax=ax)
+        plt.xlabel("FLOW RATE in $m^3/s$")
+        plt.ylabel("HEAD in $m$")
         plt.show()
+
+    def plot_efficiency_curves_with_op(self) -> None:
+        fig = plt.figure()
+        timestamps = np.array(self.wn_env.recorder.timestamps) / 3600
+        flow_rates = [
+            self.wn_env.recorder.get_flow_rate(self.wn_env.pump.name, i)
+            for i in range(len(timestamps))
+        ]
+        pump_curves = self.wn_env.recorder.pump_curve
+        pump_efficiency = [
+            self.wn_env.get_pump_efficiency(pump_curve_name, q)
+            for pump_curve_name, q in zip(pump_curves, flow_rates, strict=True)
+        ]
+        plt.scatter(flow_rates, pump_efficiency)
+        for pump_curve in self.wn_env.pump_curves.pump_curves.values():
+            q, n = self._compute_efficiency_curve(
+                pump_curve.q_bep, pump_curve.n_max, pump_curve.zero_head_flow_rate
+            )
+            plt.plot(q, n)
+        plt.xlabel("FLOW RATE in $m^3/s$")
+        plt.ylabel("PUMP EFFICIENCY")
+        plt.show()
+
+    def _compute_efficiency_curve(
+        self, q_bep: float, n_max: float, q_max: float
+    ) -> tuple:
+        q = np.linspace(0, q_max, 50)
+        n = n_max / q_bep * (2 - q / q_bep) * q
+        return q, n
