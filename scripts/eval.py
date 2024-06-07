@@ -7,6 +7,7 @@ from major_minor_wds.major_env import WaterNetworkM3FCEnv
 from major_minor_wds.plotter import ResultPlotter
 from major_minor_wds.wn_env import WaterNetworkEnv
 from ray.rllib.algorithms import ppo
+from ray.tune.analysis import ExperimentAnalysis
 from ray.rllib.policy.policy import Policy
 from ray.tune.logger import pretty_print
 from ray.tune.registry import register_env
@@ -26,16 +27,13 @@ pump_points = [
     (0.115, 114.05),
     (0.12, 124.18),
 ]
-checkpoint_dir = (
-    RESULT_DIR
-    / "PPO_2024-06-07_11-51-43"
-    / "PPO_WaterNetworkM3FCEnv_8bfcd_00000_0_2024-06-07_11-51-43"
-    / "checkpoint_000099"
-    / "policies"
-    / "default_policy"
-)
-assert checkpoint_dir.exists(), "Checkpoint directory does not exist"
-my_restored_policy = Policy.from_checkpoint(checkpoint_dir)
+checkpoint_dir = RESULT_DIR / "PPO_2024-06-07_17-45-54"
+experiment = ExperimentAnalysis(checkpoint_dir)
+best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
+best_checkpoint = pl.Path(best_trial.checkpoint.path) / "policies" / "default_policy"
+Policy.from_checkpoint(best_checkpoint)
+assert best_checkpoint.exists(), "Checkpoint directory does not exist"
+restored_policy = Policy.from_checkpoint(best_checkpoint)
 stop_time = 24 * 3600  # one epoch is 24 hours
 major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
 minor_time_step = 3600  # minor agents are updated every hour
@@ -57,7 +55,7 @@ done = False
 cumulative_reward = 0
 while not done:
     obs = np.hstack([obs[0], obs[1]])
-    action = my_restored_policy.compute_single_action(obs)
+    action = restored_policy.compute_single_action(obs)
     obs, reward, done, _, info = env.step(action[0])
     cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")

@@ -47,6 +47,7 @@ if __name__ == "__main__":
         "major_time_step": major_time_step,
         "minor_time_step": minor_time_step,
         "stop_time": stop_time,
+        "max_demand": 0.01,
     }
 
     train_batch_size = int(batch_size_per_episode * 20)

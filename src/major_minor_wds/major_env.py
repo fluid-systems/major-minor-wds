@@ -35,7 +35,9 @@ class WaterNetworkM3FCEnv(gym.Env):
         self.actual_demand_bins = self.desired_demand_bins
         self.bins_demand = np.linspace(0, self.max_demand, self.actual_demand_bins)
 
-        self.major_action_space = Tuple([Discrete(len(pump_curves)), Discrete(2)])
+        # first element pump curve/status. Curve 0 is the off curve
+        # second element is the tank status -> open or closed
+        self.major_action_space = Tuple([Discrete(len(pump_curves) + 1), Discrete(2)])
         self.action_space = self.major_action_space
 
         self.actions_minor: np.ndarray | None = None
@@ -49,7 +51,7 @@ class WaterNetworkM3FCEnv(gym.Env):
                     -1,
                     -1,
                     0,
-                    self.wn_env.get_min_tank_level() - 10,
+                    0,
                 ]
             ),
             high=np.array(
@@ -57,7 +59,7 @@ class WaterNetworkM3FCEnv(gym.Env):
                     200,
                     200,
                     1,
-                    self.wn_env.get_max_tank_level() + 10,
+                    1,
                 ]
             ),
             shape=(4,),
@@ -102,10 +104,10 @@ class WaterNetworkM3FCEnv(gym.Env):
         return self._get_mean_field(), self._get_major_observation()
 
     def _get_major_observation(self) -> np.ndarray:
-        flow_rate, head, n, tank_level = self.wn_env.get_major_states()
+        flow_rate, head, n, tank_filled_ratio = self.wn_env.get_major_states()
         flow_rate = max(-1, flow_rate)
         head = max(-1, head)
-        return np.array([flow_rate, head, n, tank_level])
+        return np.array([flow_rate, head, n, tank_filled_ratio])
 
     def _extract_actions_major(self, action_dict: MultiAgentDict) -> tuple:
         return action_dict
@@ -165,6 +167,9 @@ class WaterNetworkM3FCEnv(gym.Env):
             -(self.wn_env.pump_curves.n_max_global - n)
             / self.wn_env.pump_curves.n_max_global
         )
+        # if pump is turned off the efficiency cost is 0
+        if np.isclose(flow_rate, 0, 1e-6) and np.isclose(head, 0, 1e-6):
+            efficiency_cost = 0
         reward = (
             2 * demand_cost
             # + power_consumption

@@ -111,7 +111,7 @@ class PumpCurves:
                     h,
                     cls.get_n_max(q, q_peb_global, n_max_global),
                 )
-                for i, (q, h) in enumerate(bep_points_sorted)
+                for i, (q, h) in enumerate(bep_points_sorted, start=1)
             },
             n_max_global=n_max_global,
         )
@@ -190,6 +190,12 @@ class WaterNetworkEnv:
     def get_max_tank_level(self) -> float:
         return self.tank.max_level
 
+    def get_tank_filled_ratio(self, tank_level: float) -> float:
+        filled_ratio = (tank_level - self.tank.min_level) / (
+            self.tank.max_level - self.tank.min_level
+        )
+        return max(0, min(1, filled_ratio))
+
     def reset(self) -> tuple[np.ndarray, np.ndarray]:
         self.log_step = -1
         self.time = 0
@@ -206,7 +212,7 @@ class WaterNetworkEnv:
         return np.zeros((len(self.junctions), 3))
 
     def get_initial_major_states(self) -> np.ndarray:
-        return np.array([0.0, 0.0, self.tank.level])
+        return np.array([0.0, 0.0, self.get_tank_filled_ratio(self.tank.level)])
 
     def get_minor_states(self, log_step: int | None = None) -> np.ndarray:
         if log_step is None:
@@ -246,8 +252,9 @@ class WaterNetworkEnv:
             return self.get_initial_major_states()
         q, h = self.recorder.get_operation_point_of_pump(self.pump, log_step)
         tank_level = self.recorder.get_tank_level(self.tank, log_step)
+        tank_filled_ratio = self.get_tank_filled_ratio(tank_level)
         n = self.get_pump_efficiency(self.pump.pump_curve_name, q)
-        return np.array([q, h, n, tank_level])
+        return np.array([q, h, n, tank_filled_ratio])
 
     def plot_network(self) -> None:
         wntr.graphics.plot_network(
@@ -288,6 +295,10 @@ class WaterNetworkEnv:
     def set_pump_speed(
         self, pump: wntr.network.elements.HeadPump, pump_curve: int
     ) -> None:
+        if pump_curve == 0:
+            self.set_pump_status(pump, 0)
+            return
+        self.set_pump_status(pump, 1)
         pump.pump_curve_name = str(pump_curve)
 
     def set_pump_status(
