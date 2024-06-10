@@ -18,11 +18,11 @@ THRESHOLD_MAX = 42.672
 
 def plot_results(wn_env: WaterNetworkEnv):
     # # Plot tank level and pressure
-    fig, axs = plt.subplots(2, 1)
+    fig = plt.figure()
 
-    axs[0].plot(
+    plt.plot(
         [
-            x.node["pressure"][wn_env.tank.name].index[-1] / 3600
+            x.node["pressure"][wn_env.tank.name].index[-1]
             for x in wn_env.recorder.network_results
         ],
         [
@@ -30,9 +30,9 @@ def plot_results(wn_env: WaterNetworkEnv):
             for x in wn_env.recorder.network_results
         ],
     )
-    axs[0].set_ylabel("TANK LEVEL in $m$")
-    axs[0].set_xlabel("TIME in $h$")
-    axs[0].set_xlim(0, wn_env.time + 1)
+    plt.ylabel("TANK LEVEL in $m$")
+    plt.xlabel("TIME in $h$")
+    plt.xlim(0, wn_env.time + 1)
 
     # axs[1].plot(
     #     [
