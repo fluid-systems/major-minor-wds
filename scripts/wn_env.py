@@ -94,7 +94,7 @@ def plot_results(wn_env: WaterNetworkEnv):
 if __name__ == "__main__":
     wn_env = WaterNetworkEnv.from_file(NETWORK_PATH)
     # wn_env.plot_network()
-    # wn_env.plot_pump_curve()
+    wn_env.plot_pump_curve()
     total_power = []
 
     for _ in range(24):

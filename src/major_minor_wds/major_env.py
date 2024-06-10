@@ -1,3 +1,6 @@
+import pathlib as pl
+from typing import Any
+
 import gymnasium as gym
 import numpy as np
 from gymnasium.spaces import Box, Discrete, Tuple
@@ -11,49 +14,55 @@ from major_minor_wds.wn_env import WaterNetworkEnv
 class WaterNetworkM3FCEnv(gym.Env):
     def __init__(
         self,
-        env_config,
+        env_config: dict[str, Any],
     ):
-        actual_demand_bins = 11
-        max_demand = 0.05
-        pump_curves = 10
-        major_time_step = 360  # in seconds
-        minor_time_step = 3600  # in seconds
-        stop_time = 24 * 3600  # in seconds
-        self.wn_env: WaterNetworkEnv = env_config["wn_env"]
-
-        self.max_time = stop_time
-        self.major_time_step = major_time_step
-        self.minor_time_step = minor_time_step
+        wn_env_class: WaterNetworkEnv = env_config["class"]
+        network_file: pl.Path = env_config["network_file"]
+        pump_curves: list[tuple[float, float]] = env_config["pump_curves"]
+        q_bep_global: float = env_config["q_bep_global"]
+        n_bep_global: float = env_config["n_bep_global"]
+        self.wn_env = wn_env_class.from_file(
+            network_file, pump_curves, q_bep_global, n_bep_global
+        )
+        self.major_time_step = env_config.get("major_time_step", 360)
+        self.minor_time_step = env_config.get("minor_time_step", 3600)
+        self.stop_time = env_config.get("stop_time", 24 * 3600)
+        self.desired_demand_bins = env_config.get("desired_demand_bins", 11)
+        self.max_demand = env_config.get("max_demand", 0.01)
 
         self.num_agents = len(self.wn_env.junctions)
 
-        self.desired_demand_bins = actual_demand_bins
-        self.max_demand = max_demand
-        self.bins_demand = np.linspace(0, max_demand, actual_demand_bins)
+        self.actual_demand_bins = self.desired_demand_bins
+        self.bins_demand = np.linspace(0, self.max_demand, self.actual_demand_bins)
 
-        self.major_action_space = Tuple([Discrete(pump_curves), Discrete(2)])
+        # first element pump curve/status. Curve 0 is the off curve
+        # second element is the tank status -> open or closed
+        self.major_action_space = Tuple([Discrete(len(pump_curves) + 1), Discrete(2)])
         self.action_space = self.major_action_space
 
         self.actions_minor: np.ndarray | None = None
 
-        self.mean_field_space = Box(0, 1, shape=(actual_demand_bins,))
+        # TODO check dimensions: Should be self.actual_demand_bins+1
+        self.mean_field_space = Box(0, 1, shape=(self.actual_demand_bins,))
 
         self.major_observation_space = Box(
             low=np.array(
                 [
-                    -10,
-                    -10,
-                    self.wn_env.get_min_tank_level() - 10,
+                    -1,
+                    -1,
+                    0,
+                    0,
                 ]
             ),
             high=np.array(
                 [
                     200,
                     200,
-                    self.wn_env.get_max_tank_level() + 10,
+                    1,
+                    1,
                 ]
             ),
-            shape=(3,),
+            shape=(4,),
         )
         self.observation_space = Tuple(
             [self.mean_field_space, self.major_observation_space]
@@ -87,7 +96,7 @@ class WaterNetworkM3FCEnv(gym.Env):
             actions_minor_t=actions_minor,
             actions_major_t=actions_major,
         )
-        terminated = truncated = self.wn_env.time >= self.max_time
+        terminated = truncated = self.wn_env.time >= self.stop_time
         print(terminated, truncated)
         return obs, reward, terminated, truncated, {}
 
@@ -95,13 +104,16 @@ class WaterNetworkM3FCEnv(gym.Env):
         return self._get_mean_field(), self._get_major_observation()
 
     def _get_major_observation(self) -> np.ndarray:
-        return self.wn_env.get_major_states()
+        flow_rate, head, n, tank_filled_ratio = self.wn_env.get_major_states()
+        flow_rate = max(-1, flow_rate)
+        head = max(-1, head)
+        return np.array([flow_rate, head, n, tank_filled_ratio])
 
     def _extract_actions_major(self, action_dict: MultiAgentDict) -> tuple:
         return action_dict
 
     def _sample_minor_action_from_distribution(self, time: int) -> np.ndarray:
-        normal_water_demand = np.sin(np.pi / 24 * time) * self.max_demand / 2
+        normal_water_demand = np.sin(np.pi / 24 * time) * self.max_demand
         desired_demand = np.zeros((self.num_agents,))
         generator = np.random.default_rng()
         for i in range(self.num_agents):
@@ -115,19 +127,19 @@ class WaterNetworkM3FCEnv(gym.Env):
         discretized_minor_states = self._get_discretized_minor_states()
         mean_field = np.zeros(self.mean_field_space.shape)
         for i in range(self.num_agents):
-            mean_field[discretized_minor_states[i]] += 1
+            mean_field[discretized_minor_states[i] - 1] += 1
         mean_field /= self.num_agents
         return mean_field
 
     def _get_discretized_minor_states(self) -> np.ndarray:
         minor_states = self.wn_env.get_demand_state()
         discretized_minor_states = np.array(
-            np.digitize(minor_states, self.bins_demand, right=True),
+            np.digitize(minor_states, self.bins_demand, right=False),
         )
         return discretized_minor_states
 
-    def render(self):
-        return super().render()
+    def render(self) -> None:
+        pass
 
     def _get_reward(
         self,
@@ -143,9 +155,28 @@ class WaterNetworkM3FCEnv(gym.Env):
             min(round((minor_states_t_1 - actions_minor_t).sum(), 10), 0)
             / max_demand_cost
         )
-        power_consumption = (
-            -self.wn_env.compute_total_power_consumption()
-            / self.wn_env.get_max_power_consumption()
+        # power_consumption = (
+        #     -self.wn_env.compute_total_power_consumption()
+        #     / self.wn_env.get_max_power_consumption()
+        # )
+        flow_rate, head, n, _ = major_states_t_1
+        unfeasible_simulation = -float(flow_rate < 0 or head < 0)
+        if unfeasible_simulation < 0:
+            efficiency_cost = -1
+        efficiency_cost = (
+            -(self.wn_env.pump_curves.n_max_global - n)
+            / self.wn_env.pump_curves.n_max_global
         )
-        print(f"{demand_cost = }, {power_consumption = }")
-        return demand_cost + power_consumption
+        # if pump is turned off the efficiency cost is 0
+        if np.isclose(flow_rate, 0, 1e-6) and np.isclose(head, 0, 1e-6):
+            efficiency_cost = 0
+        reward = (
+            2 * demand_cost
+            # + power_consumption
+            + 2 * unfeasible_simulation
+            + efficiency_cost
+        )
+        print(
+            f"{demand_cost = }, {efficiency_cost = }, {unfeasible_simulation = }, {reward = }"
+        )
+        return reward
