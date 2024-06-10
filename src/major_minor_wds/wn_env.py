@@ -20,8 +20,6 @@ class Recorder:
     )
     pump_curve: list[str] = dataclasses.field(default_factory=list)
     timestamps: list[int] = dataclasses.field(default_factory=list)
-    pump_curve: list[str] = dataclasses.field(default_factory=list)
-    timestamps: list[int] = dataclasses.field(default_factory=list)
 
     def get_demands(self, log_step: int) -> pd.DataFrame:
         assert log_step >= 0
@@ -85,12 +83,6 @@ class PumpCurve:
     @property
     def zero_flow_head(self) -> float:
         return (4.0 / 3.0) * self.h
-
-    def get_efficiency(self, q: float) -> float:
-        return self.n_max / self.q_bep * (2 - q / self.q_bep) * q
-
-    def get_max_power_consumption(self) -> float:
-        return 1000.0 * 9.81 * self.h_bep * self.q_bep / 0.05
 
     def get_efficiency(self, q: float) -> float:
         return self.n_max / self.q_bep * (2 - q / self.q_bep) * q
