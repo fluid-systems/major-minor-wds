@@ -54,7 +54,7 @@ class WaterNetworkM3FCEnv(gym.Env):
                     0,
                 ]
             ),
-            high=np.array(
+            high=np.array(  # TODO better upper bounds
                 [
                     200,
                     200,
@@ -73,6 +73,7 @@ class WaterNetworkM3FCEnv(gym.Env):
     ) -> tuple[MultiAgentDict, MultiAgentDict]:
         super().reset(seed=seed, options=options)
         self.wn_env.reset()
+        # TODO better initial state
         return self.observation_space.sample(), {}
 
     def step(
@@ -97,7 +98,6 @@ class WaterNetworkM3FCEnv(gym.Env):
             actions_major_t=actions_major,
         )
         terminated = truncated = self.wn_env.time >= self.stop_time
-        print(terminated, truncated)
         return obs, reward, terminated, truncated, {}
 
     def _get_obversations(self) -> tuple[np.ndarray, np.ndarray]:
@@ -155,28 +155,25 @@ class WaterNetworkM3FCEnv(gym.Env):
             min(round((minor_states_t_1 - actions_minor_t).sum(), 10), 0)
             / max_demand_cost
         )
-        # power_consumption = (
-        #     -self.wn_env.compute_total_power_consumption()
-        #     / self.wn_env.get_max_power_consumption()
-        # )
-        flow_rate, head, n, _ = major_states_t_1
+        flow_rate, head, n, tank_filled_ratio = major_states_t_1
         unfeasible_simulation = -float(flow_rate < 0 or head < 0)
+        efficiency_cost = self._get_efficiency_cost(unfeasible_simulation, flow_rate, n)
+        day_time = self.wn_env.get_formatted_datetime()
+        reward = 2 * demand_cost + 2 * unfeasible_simulation + efficiency_cost
+        print(
+            f"{day_time}: {demand_cost = }, {efficiency_cost = }, {unfeasible_simulation = }, {reward = }"
+        )
+        return reward
+
+    def _get_efficiency_cost(
+        self, unfeasible_simulation: float, flow_rate: float, n: float
+    ) -> float:
         if unfeasible_simulation < 0:
-            efficiency_cost = -1
-        efficiency_cost = (
+            return -1
+        # if pump is turned off the efficiency cost is 0
+        if np.isclose(flow_rate, 0, 1e-6):
+            return 0
+        return (
             -(self.wn_env.pump_curves.n_max_global - n)
             / self.wn_env.pump_curves.n_max_global
         )
-        # if pump is turned off the efficiency cost is 0
-        if np.isclose(flow_rate, 0, 1e-6) and np.isclose(head, 0, 1e-6):
-            efficiency_cost = 0
-        reward = (
-            2 * demand_cost
-            # + power_consumption
-            + 2 * unfeasible_simulation
-            + efficiency_cost
-        )
-        print(
-            f"{demand_cost = }, {efficiency_cost = }, {unfeasible_simulation = }, {reward = }"
-        )
-        return reward

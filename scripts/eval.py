@@ -3,14 +3,15 @@ import pathlib as pl
 import numpy as np
 import ray
 from gymnasium.utils.env_checker import check_env
+from ray.rllib.algorithms import ppo
+from ray.rllib.policy.policy import Policy
+from ray.tune.analysis import ExperimentAnalysis
+from ray.tune.logger import pretty_print
+from ray.tune.registry import register_env
+
 from major_minor_wds.major_env import WaterNetworkM3FCEnv
 from major_minor_wds.plotter import ResultPlotter
 from major_minor_wds.wn_env import WaterNetworkEnv
-from ray.rllib.algorithms import ppo
-from ray.tune.analysis import ExperimentAnalysis
-from ray.rllib.policy.policy import Policy
-from ray.tune.logger import pretty_print
-from ray.tune.registry import register_env
 
 ROOT_DIR = pl.Path(__file__).parents[1]
 DATA_DIR = ROOT_DIR / "data"
@@ -27,14 +28,13 @@ pump_points = [
     (0.115, 114.05),
     (0.12, 124.18),
 ]
-checkpoint_dir = RESULT_DIR / "PPO_2024-06-07_17-45-54"
+checkpoint_dir = RESULT_DIR / "PPO_2024-06-17_10-11-10"
 experiment = ExperimentAnalysis(checkpoint_dir)
 best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
 best_checkpoint = pl.Path(best_trial.checkpoint.path) / "policies" / "default_policy"
-Policy.from_checkpoint(best_checkpoint)
 assert best_checkpoint.exists(), "Checkpoint directory does not exist"
 restored_policy = Policy.from_checkpoint(best_checkpoint)
-stop_time = 24 * 3600  # one epoch is 24 hours
+stop_time = 24 * 3600 * 7  # one epoch is 24 hours
 major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
 minor_time_step = 3600  # minor agents are updated every hour
 env_config = {

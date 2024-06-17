@@ -2,8 +2,9 @@ import dataclasses
 
 import matplotlib.pyplot as plt
 import numpy as np
-import wn_env
 import wntr
+
+import major_minor_wds.wn_env as wn_env
 
 
 @dataclasses.dataclass

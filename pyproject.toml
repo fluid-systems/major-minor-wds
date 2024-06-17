@@ -20,7 +20,7 @@ documentation = "https://git.rwth-aachen.de/fst-tuda/projects/emergencity/major-
 
 [tool.poetry.dependencies]
 python = "3.11.6"
-ray = { version = "2.20.0", extras = ["rllib"] }
+ray = "2.20.0"
 wntr = "^1.1.0"
 setuptools = "^70.0.0"
 tensorboard = "^2.16.2"
@@ -40,6 +40,7 @@ strict = true
 show_error_codes = true
 
 [tool.ruff]
+src = ["src"]
 line-length = 88
 lint.select = [
     "E",

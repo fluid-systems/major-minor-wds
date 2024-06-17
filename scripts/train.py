@@ -2,16 +2,18 @@ import logging
 import pathlib as pl
 
 import ray
-from major_minor_wds.major_env import WaterNetworkM3FCEnv
-from major_minor_wds.wn_env import WaterNetworkEnv
 from ray import air, tune
 from ray.rllib.algorithms.ppo import PPOConfig
+from ray.rllib.policy.policy import Policy
+from ray.tune.analysis import ExperimentAnalysis
 from ray.tune.registry import register_env
+
+from major_minor_wds.major_env import WaterNetworkM3FCEnv
+from major_minor_wds.wn_env import WaterNetworkEnv
 
 ROOT_DIR = pl.Path(__file__).parents[1]
 DATA_DIR = ROOT_DIR / "data"
-CHECKPOINT_DIR = ROOT_DIR / "results"
-
+RESULT_DIR = ROOT_DIR / ".results"
 
 logging.basicConfig(level=logging.DEBUG)
 
@@ -34,10 +36,10 @@ if __name__ == "__main__":
 
     register_env("WaterNetworkM3FCEnv", env_creator)
 
-    stop_time = 24 * 3600  # one epoch is 24 hours
+    stop_time = 24 * 3600 * 7  # one episode is one week
     major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
     minor_time_step = 3600  # minor agents are updated every hour
-    batch_size_per_episode = stop_time / major_time_step  # 240 steps per episode
+    batch_size_per_episode = stop_time / major_time_step  # 1680 steps per episode
     env_config = {
         "class": WaterNetworkEnv,
         "network_file": DATA_DIR / "networks/Net1.inp",
@@ -52,21 +54,38 @@ if __name__ == "__main__":
 
     train_batch_size = int(batch_size_per_episode * 20)
     sgd_minibatch_size = int(train_batch_size / 10)
+    num_env_runners = 4
+    num_envs_per_env_runner = 1
     config = (
         PPOConfig()
         .environment(env="WaterNetworkM3FCEnv", env_config=env_config)
         .framework("torch")
-        .env_runners(num_env_runners=0)
+        .env_runners(
+            num_env_runners=num_env_runners,
+            num_envs_per_env_runner=num_envs_per_env_runner,
+            rollout_fragment_length="auto",
+            batch_mode="complete_episodes",
+        )
         .training(
             train_batch_size=train_batch_size,
             sgd_minibatch_size=sgd_minibatch_size,
             num_sgd_iter=20,
             lr=0.0003,
             clip_param=0.2,
+            entropy_coeff_schedule=[
+                [0, 0.01],
+                [672_000, 0.005],
+                [1_008_000, 0.005],
+                [1_344_000, 0],
+            ],
         )
     )
-
-    ray.init()
+    # algo = config.build()
+    # checkpoint_dir = RESULT_DIR / "PPO_2024-06-07_17-45-54"
+    # experiment = ExperimentAnalysis(checkpoint_dir)
+    # best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
+    # best_checkpoint = pl.Path(best_trial.checkpoint.path)
+    # algo.restore(best_trial.checkpoint.path)
 
     tuner = tune.Tuner(
         "PPO",
@@ -77,7 +96,7 @@ if __name__ == "__main__":
                 checkpoint_at_end=True,
                 checkpoint_frequency=1,
             ),
-            local_dir=ROOT_DIR / ".results",
+            local_dir=RESULT_DIR,
         ),
     )
 

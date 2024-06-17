@@ -1,5 +1,6 @@
 import dataclasses
 import pathlib as pl
+import datetime
 from typing import Literal
 
 import matplotlib.pyplot as plt
@@ -184,6 +185,26 @@ class WaterNetworkEnv:
     def tank_pipe(self) -> wntr.network.elements.Pipe:
         return self.wn.get_link("110")
 
+    @property
+    def is_end_of_day(self) -> bool:
+        return (self.time / 3600) % 24 == 0
+
+    def get_current_day(self) -> int:
+        # first day is day 1
+        return int(self.time / 3600 / 24) + 1
+
+    def get_current_datetime(self) -> datetime.datetime:
+        hours, minutes = divmod(self.time / 60, 60)
+        day, hours = divmod(hours, 24)
+        return datetime.datetime(2024, 1, int(day) + 1, int(hours), int(minutes))
+
+    def get_formatted_datetime(self) -> str:
+        return f"{self.get_current_datetime(): Day %d, Time: %H:%M}"
+
+    def get_current_day_time(self) -> datetime.time:
+        _datetime = self.get_current_datetime()
+        return _datetime.time()
+
     def get_min_tank_level(self) -> float:
         return self.tank.min_level
 
@@ -212,7 +233,7 @@ class WaterNetworkEnv:
         return np.zeros((len(self.junctions), 3))
 
     def get_initial_major_states(self) -> np.ndarray:
-        return np.array([0.0, 0.0, self.get_tank_filled_ratio(self.tank.level)])
+        return np.array([0.0, 0.0, 0.0, self.get_tank_filled_ratio(self.tank.level)])
 
     def get_minor_states(self, log_step: int | None = None) -> np.ndarray:
         if log_step is None:

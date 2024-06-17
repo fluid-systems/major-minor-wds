@@ -3,8 +3,9 @@ import pathlib as pl
 import matplotlib.pyplot as plt
 import numpy as np
 import wntr
-from major_minor_wds.wn_env import WaterNetworkEnv
+
 import major_minor_wds.plotter
+from major_minor_wds.wn_env import WaterNetworkEnv
 
 ROOT_DIR = pl.Path(__file__).parents[1]
 DATA_DIR = ROOT_DIR / "data"
