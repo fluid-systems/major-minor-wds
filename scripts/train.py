@@ -39,7 +39,7 @@ if __name__ == "__main__":
     stop_time = 24 * 3600 * 7  # one episode is one week
     major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
     minor_time_step = 3600  # minor agents are updated every hour
-    batch_size_per_episode = stop_time / major_time_step  # 1680 steps per episode
+    batch_size_per_episode = int(stop_time / major_time_step)  # 1680 steps per episode
     env_config = {
         "class": WaterNetworkEnv,
         "network_file": DATA_DIR / "networks/Net1.inp",
@@ -54,20 +54,21 @@ if __name__ == "__main__":
 
     train_batch_size = int(batch_size_per_episode * 20)
     sgd_minibatch_size = int(train_batch_size / 10)
-    num_env_runners = 0
+    num_env_runners = 5
     num_envs_per_env_runner = 1
     config = (
         PPOConfig()
         .environment(env="WaterNetworkM3FCEnv", env_config=env_config)
         .framework("torch")
+        .resources()
         .env_runners(
             num_env_runners=num_env_runners,
             num_envs_per_env_runner=num_envs_per_env_runner,
-            rollout_fragment_length="auto",
+            rollout_fragment_length=batch_size_per_episode,
             batch_mode="complete_episodes",
         )
         .training(
-            train_batch_size=train_batch_size,
+            train_batch_size_per_learner=train_batch_size,
             sgd_minibatch_size=sgd_minibatch_size,
             num_sgd_iter=20,
             lr=0.0003,
@@ -96,7 +97,7 @@ if __name__ == "__main__":
                 checkpoint_at_end=True,
                 checkpoint_frequency=1,
             ),
-            local_dir=RESULT_DIR,
+            storage_path=RESULT_DIR,
         ),
     )
 

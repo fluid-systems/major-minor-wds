@@ -1,8 +1,9 @@
 import pathlib as pl
-from typing import Any
+from typing import Any, SupportsFloat
 
 import gymnasium as gym
 import numpy as np
+from gymnasium.core import ActType, ObsType
 from gymnasium.spaces import Box, Discrete, Tuple
 from ray.rllib.utils.typing import (
     MultiAgentDict,
@@ -24,11 +25,11 @@ class WaterNetworkM3FCEnv(gym.Env):
         self.wn_env = wn_env_class.from_file(
             network_file, pump_curves, q_bep_global, n_bep_global
         )
-        self.major_time_step = env_config.get("major_time_step", 360)
-        self.minor_time_step = env_config.get("minor_time_step", 3600)
-        self.stop_time = env_config.get("stop_time", 24 * 3600)
-        self.desired_demand_bins = env_config.get("desired_demand_bins", 11)
-        self.max_demand = env_config.get("max_demand", 0.01)
+        self.major_time_step: int = env_config.get("major_time_step", 360)
+        self.minor_time_step: int = env_config.get("minor_time_step", 3600)
+        self.stop_time: int = env_config.get("stop_time", 24 * 3600)
+        self.desired_demand_bins: int = env_config.get("desired_demand_bins", 11)
+        self.max_demand: float = env_config.get("max_demand", 0.01)
 
         self.num_agents = len(self.wn_env.junctions)
 
@@ -69,18 +70,19 @@ class WaterNetworkM3FCEnv(gym.Env):
         )
 
     def reset(
-        self, *, seed: int | None = None, options: MultiAgentDict | None = None
-    ) -> tuple[MultiAgentDict, MultiAgentDict]:
+        self,
+        *,
+        seed: int | None = None,
+        options: dict[str, Any] | None = None,
+    ) -> tuple[ObsType, dict[str, Any]]:
         super().reset(seed=seed, options=options)
         self.wn_env.reset()
         # TODO better initial state
         return self.observation_space.sample(), {}
 
     def step(
-        self, action_dict: MultiAgentDict | None = None
-    ) -> tuple[
-        MultiAgentDict, MultiAgentDict, MultiAgentDict, MultiAgentDict, MultiAgentDict
-    ]:
+        self, action_dict: ActType
+    ) -> tuple[ObsType, SupportsFloat, bool, bool, dict[str, Any]]:
         actions_major = self._extract_actions_major(action_dict)
         if self.wn_env.get_current_day_time().minute == 0:
             self.actions_minor = self._sample_minor_action_from_distribution(
