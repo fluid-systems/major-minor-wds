@@ -33,8 +33,10 @@ if __name__ == "__main__":
     total_power = []
     stop_time = 24 * 3600
     while stop_time >= wn_env.time:
-        wn_env.step(np.full((9,), 0.01), [4, 1], 3600)
+        wn_env.step(np.full((9,), 0.01), [0, 1], 3600)
 
     plotter = major_minor_wds.plotter.ResultPlotter(wn_env)
+    plotter.plot_expected_demand("10")
     plotter.plot_tank_level()
     plotter.plot_efficiency_curves_with_op()
+    plotter.plot_pump_curves_with_op()

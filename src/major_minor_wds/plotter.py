@@ -1,4 +1,5 @@
 import dataclasses
+from collections.abc import Iterator
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -81,6 +82,42 @@ class ResultPlotter:
         plt.xlabel("FLOW RATE in $m^3/s$")
         plt.ylabel("PUMP EFFICIENCY")
         plt.show()
+
+    def plot_expected_demand(self, junctions: list[str] | str | None = None) -> None:
+        fig = plt.figure()
+
+        junctions = [junctions] if isinstance(junctions, str) else junctions
+        junctions = self.wn_env.junction_names if junctions is None else junctions
+
+        colors = self._get_colors(len(junctions))
+        for junction in junctions:
+            color = next(colors)
+            timestamps = (np.array(self.wn_env.recorder.timestamps) / 3600)[1:]
+            expected_demand = [
+                self.wn_env.recorder.get_expected_demand(junction, i)
+                for i in range(self.wn_env.log_step)
+            ]
+            actual_demand = [
+                self.wn_env.recorder.get_demand(junction, i)
+                for i in range(self.wn_env.log_step)
+            ]
+            plt.plot(timestamps, expected_demand, label=junction, c=color)
+            plt.plot(
+                timestamps,
+                actual_demand,
+                label=f"{junction} actual",
+                linestyle="--",
+                c=color,
+            )
+
+        plt.xlabel("TIME in $h$")
+        plt.ylabel("DEMAND in $m^3/s$")
+        plt.legend()
+        plt.show()
+
+    def _get_colors(self, num_colors: int) -> Iterator[tuple[float, float, float]]:
+        cmap = plt.get_cmap("tab10", num_colors)  # You can use 'tab20', 'viridis', etc.
+        yield from [cmap(i) for i in range(num_colors)]
 
     def _compute_efficiency_curve(
         self, q_bep: float, n_max: float, q_max: float

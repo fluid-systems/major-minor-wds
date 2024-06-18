@@ -26,7 +26,7 @@ class Recorder:
         assert log_step >= 0
         return self.network_results[log_step].node["demand"]
 
-    def get_demand(self, node_name: str, log_step: int) -> pd.DataFrame:
+    def get_demand(self, node_name: str, log_step: int) -> float:
         return self.get_demands(log_step)[node_name].iloc[-1]
 
     def get_expected_demands(self, log_step: int) -> pd.DataFrame:
@@ -164,6 +164,10 @@ class WaterNetworkEnv:
     @property
     def junctions(self) -> list[wntr.network.Junction]:
         return [junction[1] for junction in self.wn.junctions()]
+
+    @property
+    def junction_names(self) -> list[str]:
+        return [junction.name for junction in self.junctions]
 
     @property
     def pumps(self) -> list[wntr.network.elements.HeadPump]:

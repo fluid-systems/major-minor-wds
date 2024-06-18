@@ -54,7 +54,7 @@ if __name__ == "__main__":
 
     train_batch_size = int(batch_size_per_episode * 20)
     sgd_minibatch_size = int(train_batch_size / 10)
-    num_env_runners = 4
+    num_env_runners = 0
     num_envs_per_env_runner = 1
     config = (
         PPOConfig()

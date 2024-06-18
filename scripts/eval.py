@@ -28,7 +28,7 @@ pump_points = [
     (0.115, 114.05),
     (0.12, 124.18),
 ]
-checkpoint_dir = RESULT_DIR / "PPO_2024-06-17_10-11-10"
+checkpoint_dir = RESULT_DIR / "PPO_2024-06-17_17-34-01"
 experiment = ExperimentAnalysis(checkpoint_dir)
 best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
 best_checkpoint = pl.Path(best_trial.checkpoint.path) / "policies" / "default_policy"
@@ -65,3 +65,4 @@ plotter.plot_tank_level()
 plotter.plot_pump_efficiency()
 plotter.plot_pump_curves_with_op()
 plotter.plot_efficiency_curves_with_op()
+plotter.plot_expected_demand()

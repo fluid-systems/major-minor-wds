@@ -82,9 +82,9 @@ class WaterNetworkM3FCEnv(gym.Env):
         MultiAgentDict, MultiAgentDict, MultiAgentDict, MultiAgentDict, MultiAgentDict
     ]:
         actions_major = self._extract_actions_major(action_dict)
-        if self.wn_env.time % self.minor_time_step == 0:
+        if self.wn_env.get_current_day_time().minute == 0:
             self.actions_minor = self._sample_minor_action_from_distribution(
-                self.wn_env.time // self.minor_time_step
+                self.wn_env.get_current_day_time().hour
             )
         actions_minor = self.actions_minor
         self.wn_env.step(actions_minor, actions_major, self.major_time_step)
@@ -117,9 +117,8 @@ class WaterNetworkM3FCEnv(gym.Env):
         desired_demand = np.zeros((self.num_agents,))
         generator = np.random.default_rng()
         for i in range(self.num_agents):
-            desired_demand[i] = min(
-                max(0, generator.normal(normal_water_demand, self.max_demand / 10)),
-                self.max_demand,
+            desired_demand[i] = max(
+                0, generator.normal(normal_water_demand, self.max_demand / 10)
             )
         return desired_demand
 
