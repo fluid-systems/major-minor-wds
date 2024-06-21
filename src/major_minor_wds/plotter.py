@@ -1,5 +1,7 @@
 import dataclasses
+import inspect
 from collections.abc import Iterator
+from typing import Self
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -12,7 +14,18 @@ import major_minor_wds.wn_env as wn_env
 class ResultPlotter:
     wn_env: wn_env.WaterNetworkEnv
 
-    def plot_tank_level(self) -> None:
+    def plot_all(self) -> Self:
+        methods = [
+            method
+            for method in dir(self)
+            if method.startswith("plot_") and method != "plot_all"
+        ]
+        for method_name in methods:
+            method = getattr(self, method_name)
+            method()
+        return self
+
+    def plot_tank_level(self) -> Self:
         fig = plt.figure()
         timestamps = np.array(self.wn_env.recorder.timestamps) / 3600
         tank_level = [
@@ -24,8 +37,9 @@ class ResultPlotter:
         plt.xlabel("TIME in $h$")
         plt.xlim(0, self.wn_env.time / 3600 + 1)
         plt.show()
+        return self
 
-    def plot_pump_efficiency(self) -> None:
+    def plot_pump_efficiency(self) -> Self:
         fig = plt.figure()
         timestamps = np.array(self.wn_env.recorder.timestamps) / 3600
         flow_rates = [
@@ -41,8 +55,9 @@ class ResultPlotter:
         plt.xlabel("TIME in $h$")
         plt.ylabel("PUMP EFFICIENCY")
         plt.show()
+        return self
 
-    def plot_pump_curves_with_op(self) -> None:
+    def plot_pump_curves_with_op(self) -> Self:
         fig, ax = plt.subplots()
         plt.scatter(
             [
@@ -60,8 +75,9 @@ class ResultPlotter:
         plt.xlabel("FLOW RATE in $m^3/s$")
         plt.ylabel("HEAD in $m$")
         plt.show()
+        return self
 
-    def plot_efficiency_curves_with_op(self) -> None:
+    def plot_efficiency_curves_with_op(self) -> Self:
         fig = plt.figure()
         timestamps = np.array(self.wn_env.recorder.timestamps) / 3600
         flow_rates = [
@@ -82,8 +98,9 @@ class ResultPlotter:
         plt.xlabel("FLOW RATE in $m^3/s$")
         plt.ylabel("PUMP EFFICIENCY")
         plt.show()
+        return self
 
-    def plot_expected_demand(self, junctions: list[str] | str | None = None) -> None:
+    def plot_expected_demand(self, junctions: list[str] | str | None = None) -> Self:
         fig = plt.figure()
 
         junctions = [junctions] if isinstance(junctions, str) else junctions
@@ -114,6 +131,59 @@ class ResultPlotter:
         plt.ylabel("DEMAND in $m^3/s$")
         plt.legend()
         plt.show()
+        return self
+
+    def plot_water_usage(self, junctions: list[str] | str | None = None) -> Self:
+        fig = plt.figure()
+
+        junctions = [junctions] if isinstance(junctions, str) else junctions
+        junctions = self.wn_env.junction_names if junctions is None else junctions
+
+        colors = self._get_colors(len(junctions))
+        for junction in junctions:
+            color = next(colors)
+            plt.plot(
+                self.wn_env.recorder.hours_timestamps,
+                self.wn_env.recorder.water_consumption_of_junctions[junction][1:],
+                label=junction,
+                c=color,
+            )
+
+        plt.xlabel("TIME in $h$")
+        plt.ylabel("WATER USAGE in $m^3$")
+        plt.legend()
+        plt.show()
+        return self
+
+    def plot_weekly_water_usage(self, junctions: list[str] | str | None = None) -> Self:
+        ...
+
+    def plot_daily_water_usage(self, junctions: list[str] | str | None = None) -> Self:
+        fig = plt.figure()
+
+        junctions = [junctions] if isinstance(junctions, str) else junctions
+        junctions = self.wn_env.junction_names if junctions is None else junctions
+
+        colors = self._get_colors(len(junctions))
+        for junction in junctions:
+            junction = self.wn_env.get_junction_from_name(junction)
+            daily_water_usage = [
+                self.wn_env.get_water_used_of_junction(junction, log_step)
+                for log_step in range(self.wn_env.log_step + 1)
+            ]
+            color = next(colors)
+            plt.plot(
+                self.wn_env.recorder.hours_timestamps,
+                daily_water_usage,
+                label=junction,
+                c=color,
+            )
+
+        plt.xlabel("TIME in $h$")
+        plt.ylabel("WATER USAGE in $m^3$")
+        plt.legend()
+        plt.show()
+        return self
 
     def _get_colors(self, num_colors: int) -> Iterator[tuple[float, float, float]]:
         cmap = plt.get_cmap("tab10", num_colors)  # You can use 'tab20', 'viridis', etc.

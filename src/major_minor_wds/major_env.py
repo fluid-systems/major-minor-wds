@@ -17,6 +17,7 @@ class WaterNetworkM3FCEnv(gym.Env):
         self,
         env_config: dict[str, Any],
     ):
+        # env settings
         wn_env_class: WaterNetworkEnv = env_config["class"]
         network_file: pl.Path = env_config["network_file"]
         pump_curves: list[tuple[float, float]] = env_config["pump_curves"]
@@ -25,13 +26,17 @@ class WaterNetworkM3FCEnv(gym.Env):
         self.wn_env = wn_env_class.from_file(
             network_file, pump_curves, q_bep_global, n_bep_global
         )
+
+        # agent settings
         self.major_time_step: int = env_config.get("major_time_step", 360)
         self.minor_time_step: int = env_config.get("minor_time_step", 3600)
         self.stop_time: int = env_config.get("stop_time", 24 * 3600)
+        self.num_agents = len(self.wn_env.junctions)
+
         self.desired_demand_bins: int = env_config.get("desired_demand_bins", 11)
         self.max_demand: float = env_config.get("max_demand", 0.01)
-
-        self.num_agents = len(self.wn_env.junctions)
+        self.aggregate_demand: bool = env_config.get("aggregate_demand", False)
+        self.max_total_demand = self.max_demand * self.num_agents
 
         self.actual_demand_bins = self.desired_demand_bins
         self.bins_demand = np.linspace(0, self.max_demand, self.actual_demand_bins)
@@ -84,9 +89,9 @@ class WaterNetworkM3FCEnv(gym.Env):
         self, action_dict: ActType
     ) -> tuple[ObsType, SupportsFloat, bool, bool, dict[str, Any]]:
         actions_major = self._extract_actions_major(action_dict)
-        if self.wn_env.get_current_day_time().minute == 0:
+        if self.wn_env.get_day_time().minute == 0:
             self.actions_minor = self._sample_minor_action_from_distribution(
-                self.wn_env.get_current_day_time().hour
+                self.wn_env.get_day_time().hour
             )
         actions_minor = self.actions_minor
         self.wn_env.step(actions_minor, actions_major, self.major_time_step)
@@ -159,10 +164,34 @@ class WaterNetworkM3FCEnv(gym.Env):
         flow_rate, head, n, tank_filled_ratio = major_states_t_1
         unfeasible_simulation = -float(flow_rate < 0 or head < 0)
         efficiency_cost = self._get_efficiency_cost(unfeasible_simulation, flow_rate, n)
-        day_time = self.wn_env.get_formatted_datetime()
+        day_time_formatted = self.wn_env.get_formatted_datetime()
         reward = 2 * demand_cost + 2 * unfeasible_simulation + efficiency_cost
+        # give a reward so that the tank is not full during low demand -> pump can be shut off
+        # night time -> 21h -> 3h
+        day_time = self.wn_env.get_day_time()
+        tank_not_full_at_night_cost = 0
+        tank_full_and_pump_on_cost = 0
+        if day_time.hour >= 21 or day_time.hour < 3:
+            tank_not_full_at_night_cost = -tank_filled_ratio
+            tank_full_and_pump_on_cost = -float(
+                tank_filled_ratio >= 0.95 and efficiency_cost < 0
+            )
+        reward = (
+            2 * demand_cost
+            + 2 * unfeasible_simulation
+            + efficiency_cost
+            + tank_not_full_at_night_cost
+            + tank_full_and_pump_on_cost
+        )
+
         print(
-            f"{day_time}: {demand_cost = }, {efficiency_cost = }, {unfeasible_simulation = }, {reward = }"
+            f"{day_time_formatted}: "
+            f"{demand_cost = }, "
+            f"{efficiency_cost = }, "
+            f"{unfeasible_simulation = }, "
+            f"{tank_not_full_at_night_cost = }, "
+            f"{tank_full_and_pump_on_cost = }, "
+            f"{reward = }"
         )
         return reward
 

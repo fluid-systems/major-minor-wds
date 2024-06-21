@@ -36,10 +36,10 @@ if __name__ == "__main__":
 
     register_env("WaterNetworkM3FCEnv", env_creator)
 
-    stop_time = 24 * 3600 * 7  # one episode is one week
+    stop_time = 24 * 3600 * 2  # one episode is one week
     major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
     minor_time_step = 3600  # minor agents are updated every hour
-    batch_size_per_episode = int(stop_time / major_time_step)  # 1680 steps per episode
+    steps_per_episode = int(stop_time / major_time_step)  # 1680 steps per episode
     env_config = {
         "class": WaterNetworkEnv,
         "network_file": DATA_DIR / "networks/Net1.inp",
@@ -52,8 +52,8 @@ if __name__ == "__main__":
         "max_demand": 0.01,
     }
 
-    train_batch_size = int(batch_size_per_episode * 20)
-    sgd_minibatch_size = int(train_batch_size / 10)
+    train_batch_size = int(steps_per_episode * 20)
+    sgd_minibatch_size = int(train_batch_size / 5)
     num_env_runners = 5
     num_envs_per_env_runner = 1
     config = (
@@ -61,14 +61,18 @@ if __name__ == "__main__":
         .environment(env="WaterNetworkM3FCEnv", env_config=env_config)
         .framework("torch")
         .resources()
+        .fault_tolerance(ignore_env_runner_failures=True)
         .env_runners(
             num_env_runners=num_env_runners,
             num_envs_per_env_runner=num_envs_per_env_runner,
-            rollout_fragment_length=batch_size_per_episode,
+            rollout_fragment_length=int(
+                steps_per_episode
+            ),  # see https://github.com/ray-project/ray/issues/10179
             batch_mode="complete_episodes",
+            sample_timeout_s=100_000,
         )
         .training(
-            train_batch_size_per_learner=train_batch_size,
+            train_batch_size=train_batch_size,
             sgd_minibatch_size=sgd_minibatch_size,
             num_sgd_iter=20,
             lr=0.0003,
@@ -87,7 +91,8 @@ if __name__ == "__main__":
     # best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
     # best_checkpoint = pl.Path(best_trial.checkpoint.path)
     # algo.restore(best_trial.checkpoint.path)
-
+    context = ray.init()
+    print(context.dashboard_url)
     tuner = tune.Tuner(
         "PPO",
         param_space=config.to_dict(),

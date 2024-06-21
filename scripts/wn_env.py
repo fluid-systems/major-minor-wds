@@ -31,11 +31,16 @@ pump_points = [
 if __name__ == "__main__":
     wn_env = WaterNetworkEnv.from_file(NETWORK_PATH, pump_points)
     total_power = []
-    stop_time = 24 * 3600
+    stop_time = 24 * 3600 * 7
+    water_used = []
     while stop_time >= wn_env.time:
-        wn_env.step(np.full((9,), 0.01), [0, 1], 3600)
+        wn_env.step(np.full((9,), 0.01), [1, 1], 3600)
+        water_used.append(wn_env.get_water_used_state())
 
+    print("Plotting")
     plotter = major_minor_wds.plotter.ResultPlotter(wn_env)
+    plotter.plot_daily_water_usage()
+    plotter.plot_water_usage()
     plotter.plot_expected_demand("10")
     plotter.plot_tank_level()
     plotter.plot_efficiency_curves_with_op()
