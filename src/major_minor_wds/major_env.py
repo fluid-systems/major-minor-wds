@@ -86,9 +86,9 @@ class WaterNetworkM3FCEnv(gym.Env):
         return self.observation_space.sample(), {}
 
     def step(
-        self, action_dict: ActType
+        self, actions: ActType
     ) -> tuple[ObsType, SupportsFloat, bool, bool, dict[str, Any]]:
-        actions_major = self._extract_actions_major(action_dict)
+        actions_major = self._extract_actions_major(actions)
         if self.wn_env.get_day_time().minute == 0:
             self.actions_minor = self._sample_minor_action_from_distribution(
                 self.wn_env.get_day_time().hour
@@ -156,14 +156,18 @@ class WaterNetworkM3FCEnv(gym.Env):
         actions_minor_t: np.ndarray,
         actions_major_t: np.ndarray,
     ) -> float:
+        pump_curve, tank_status = actions_major_t
         max_demand_cost = self.max_demand * self.num_agents
         demand_cost = (
             min(round((minor_states_t_1 - actions_minor_t).sum(), 10), 0)
             / max_demand_cost
         )
         flow_rate, head, n, tank_filled_ratio = major_states_t_1
-        unfeasible_simulation = -float(flow_rate < 0 or head < 0)
-        efficiency_cost = self._get_efficiency_cost(unfeasible_simulation, flow_rate, n)
+        max_flow_rate = self.wn_env.get_max_flow_rate_of_pump(pump_curve)
+        unfeasible_simulation = -float(flow_rate > max_flow_rate)
+        efficiency_cost = self._get_efficiency_cost(
+            unfeasible_simulation, pump_curve, n
+        )
         day_time_formatted = self.wn_env.get_formatted_datetime()
         reward = 2 * demand_cost + 2 * unfeasible_simulation + efficiency_cost
         # give a reward so that the tank is not full during low demand -> pump can be shut off
@@ -177,32 +181,30 @@ class WaterNetworkM3FCEnv(gym.Env):
                 tank_filled_ratio >= 0.95 and efficiency_cost < 0
             )
         reward = (
-            2 * demand_cost
-            + 2 * unfeasible_simulation
-            + efficiency_cost
-            + tank_not_full_at_night_cost
-            + tank_full_and_pump_on_cost
+            2 * demand_cost + 2 * unfeasible_simulation + efficiency_cost
+            # + tank_not_full_at_night_cost
+            # + tank_full_and_pump_on_cost
         )
 
         print(
             f"{day_time_formatted}: "
-            f"{demand_cost = }, "
-            f"{efficiency_cost = }, "
-            f"{unfeasible_simulation = }, "
-            f"{tank_not_full_at_night_cost = }, "
-            f"{tank_full_and_pump_on_cost = }, "
-            f"{reward = }"
+            f"{demand_cost = :.3f}, "
+            f"{efficiency_cost = :.3f}, "
+            f"{unfeasible_simulation = :.3f}, "
+            # f"{tank_not_full_at_night_cost = :.3f}, "
+            # f"{tank_full_and_pump_on_cost = :.3f}, "
+            f"{reward = :.3f}"
         )
         return reward
 
     def _get_efficiency_cost(
-        self, unfeasible_simulation: float, flow_rate: float, n: float
+        self, unfeasible_simulation: float, pump_curve: int, n: float
     ) -> float:
+        # if pump is turned off the efficiency cost is 0
+        if pump_curve == 0:
+            return 0
         if unfeasible_simulation < 0:
             return -1
-        # if pump is turned off the efficiency cost is 0
-        if np.isclose(flow_rate, 0, 1e-6):
-            return 0
         return (
             -(self.wn_env.pump_curves.n_max_global - n)
             / self.wn_env.pump_curves.n_max_global

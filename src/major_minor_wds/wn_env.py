@@ -230,6 +230,12 @@ class WaterNetworkEnv:
     def get_max_tank_level(self) -> float:
         return self.tank.max_level
 
+    def get_max_flow_rate_of_pump(self, pump_curve_name: str | int) -> float:
+        pump_curve_name = str(pump_curve_name)
+        if pump_curve_name == "0":
+            return 0
+        return self.pump_curves.pump_curves[pump_curve_name].zero_head_flow_rate
+
     def get_tank_filled_ratio(self, tank_level: float) -> float:
         filled_ratio = (tank_level - self.tank.min_level) / (
             self.tank.max_level - self.tank.min_level
@@ -381,6 +387,8 @@ class WaterNetworkEnv:
         open_pump.run_control_action()
 
     def get_pump_efficiency(self, pump_curve_name: str, q: float) -> float:
+        if pump_curve_name == "0":
+            return 1.0
         pump_curve = self.pump_curves.pump_curves[pump_curve_name]
         efficiency = pump_curve.get_efficiency(q)
         return 0 if efficiency < 0 else efficiency
@@ -414,7 +422,9 @@ class WaterNetworkEnv:
             time_step = 3600
         self.log_step += 1
         self.apply_actions(actions_minor, actions_major)
-        self.perform_simulation_step(time_step)
+        network_results = self.perform_simulation_step(time_step)
+        pump_curve, tank_status = actions_major
+        self.record_results(network_results, pump_curve, tank_status)
         self.time += time_step
 
     def record_total_water_consumption(self) -> None:
@@ -432,7 +442,7 @@ class WaterNetworkEnv:
             * self.wn.options.time.hydraulic_timestep
         )
 
-    def perform_simulation_step(self, time_step: int) -> None:
+    def perform_simulation_step(self, time_step: int) -> wntr.sim.SimulationResults:
         self.wn.options.hydraulic.required_pressure = 30
         self.wn.options.hydraulic.minimum_pressure = 5
         self.wn.options.hydraulic.pressure_exponent = 0.5
@@ -443,13 +453,17 @@ class WaterNetworkEnv:
 
         self.wn.options.hydraulic.demand_model = "PDD"
         network_setup = wntr.sim.WNTRSimulator(self.wn)
-        network_results = network_setup.run_sim()
-        self.record_results(network_results)
+        return network_setup.run_sim()
 
-    def record_results(self, network_results) -> None:
+    def record_results(
+        self,
+        network_results: wntr.sim.SimulationResults,
+        pump_curve: int,
+        tank_status: int,
+    ) -> None:
         self.recorder.add(network_results)
         self.record_total_water_consumption()
-        self.recorder.pump_curve.append(self.pump.pump_curve_name)
+        self.recorder.pump_curve.append(str(pump_curve))
         self.recorder.timestamps.append(self.time)
 
     def get_observation(

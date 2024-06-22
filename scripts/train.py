@@ -91,8 +91,6 @@ if __name__ == "__main__":
     # best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
     # best_checkpoint = pl.Path(best_trial.checkpoint.path)
     # algo.restore(best_trial.checkpoint.path)
-    context = ray.init()
-    print(context.dashboard_url)
     tuner = tune.Tuner(
         "PPO",
         param_space=config.to_dict(),
