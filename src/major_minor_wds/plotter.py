@@ -108,9 +108,10 @@ class ResultPlotter:
             q, n = self._compute_efficiency_curve(
                 pump_curve.q_bep, pump_curve.n_max, pump_curve.zero_head_flow_rate
             )
-            plt.plot(q, n)
+            plt.plot(q, n, label=pump_curve.name)
         plt.xlabel("FLOW RATE in $m^3/s$")
         plt.ylabel("PUMP EFFICIENCY")
+        plt.legend()
         plt.show()
         return self
 

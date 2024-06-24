@@ -169,14 +169,23 @@ class WaterNetworkM3FCEnv(gym.Env[np.ndarray, tuple[float, float]]):
         efficiency_cost = self._get_efficiency_cost(
             unfeasible_simulation, pump_curve, n
         )
+        better_efficiency_available_cost = (
+            self._compute_better_efficiency_available_cost(pump_curve, flow_rate)
+        )
         day_time_formatted = self.wn_env.get_formatted_datetime()
-        reward = 2 * demand_cost + 2 * unfeasible_simulation + efficiency_cost
+        reward = (
+            2 * demand_cost
+            + 2 * unfeasible_simulation
+            + efficiency_cost
+            + better_efficiency_available_cost
+        )
 
         print(
             f"{day_time_formatted}: "
             f"{demand_cost = :.3f}, "
             f"{efficiency_cost = :.3f}, "
             f"{unfeasible_simulation = :.3f}, "
+            f"{better_efficiency_available_cost = :.3f}, "
             f"{reward = :.3f}"
         )
         return reward
@@ -193,3 +202,11 @@ class WaterNetworkM3FCEnv(gym.Env[np.ndarray, tuple[float, float]]):
             -(self.wn_env.pump_curves.n_max_global - n)
             / self.wn_env.pump_curves.n_max_global
         )
+
+    def _compute_better_efficiency_available_cost(
+        self, pump_curve: int, flow_rate: float
+    ) -> float:
+        if pump_curve == 0:
+            return 0
+        best_pump_curve = int(self.wn_env.pump_curves.get_best_pump_curve(flow_rate))
+        return -float(best_pump_curve != pump_curve)

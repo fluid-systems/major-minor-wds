@@ -87,6 +87,7 @@ class Recorder:
 
 @dataclasses.dataclass
 class PumpCurve:
+    name: str
     q_bep: float
     h_bep: float
     n_max: float
@@ -125,6 +126,7 @@ class PumpCurves:
         return cls(
             pump_curves={
                 str(i): PumpCurve(
+                    str(i),
                     q,
                     h,
                     cls.get_n_max(q, q_peb_global, n_max_global),
@@ -137,6 +139,12 @@ class PumpCurves:
     @staticmethod
     def get_n_max(q_bep: float, q_bep_global: float, n_max_global: float) -> float:
         return n_max_global / q_bep_global * (2 - q_bep / q_bep_global) * q_bep
+
+    def get_best_pump_curve(self, q: float) -> str:
+        return max(
+            self.pump_curves.values(),
+            key=lambda pump_curve: pump_curve.get_efficiency(q),
+        ).name
 
 
 @dataclasses.dataclass
