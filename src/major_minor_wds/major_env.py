@@ -95,7 +95,7 @@ class WaterNetworkM3FCEnv(gym.Env[np.ndarray, tuple[float, float]]):
             )
         actions_minor = self.actions_minor
         self.wn_env.step(actions_minor, actions_major, self.major_time_step)
-        obs = self._get_obversations()
+        obs = self._get_observations()
         reward = self._get_reward(
             minor_states_t=self.wn_env.get_demand_state(self.wn_env.log_step - 1),
             minor_states_t_1=self.wn_env.get_demand_state(self.wn_env.log_step),
@@ -107,7 +107,7 @@ class WaterNetworkM3FCEnv(gym.Env[np.ndarray, tuple[float, float]]):
         terminated = truncated = self.wn_env.time >= self.stop_time
         return obs, reward, terminated, truncated, {}
 
-    def _get_obversations(self) -> tuple[np.ndarray, np.ndarray]:
+    def _get_observations(self) -> tuple[np.ndarray, np.ndarray]:
         return self._get_mean_field(), self._get_major_observation()
 
     def _get_major_observation(self) -> np.ndarray:
@@ -142,7 +142,7 @@ class WaterNetworkM3FCEnv(gym.Env[np.ndarray, tuple[float, float]]):
         minor_states = self.wn_env.get_demand_state()
         discretized_minor_states = np.array(
             np.digitize(minor_states, self.bins_demand, right=False),
-        )
+        )  # TODO check right = False or True, what makes the most sense??
         return discretized_minor_states
 
     def render(self) -> None:

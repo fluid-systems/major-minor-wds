@@ -5,9 +5,6 @@ import gymnasium as gym
 import numpy as np
 from gymnasium.core import ActType, ObsType
 from gymnasium.spaces import Box, Discrete, Tuple
-from ray.rllib.utils.typing import (
-    MultiAgentDict,
-)
 
 from major_minor_wds.wn_env import WaterNetworkEnv
 
@@ -27,26 +24,33 @@ class WaterNetworkCooperativeEnv(gym.Env):
         )
         self.major_time_step: int = env_config.get("major_time_step", 360)
         self.minor_time_step: int = env_config.get("minor_time_step", 3600)
+
+        self.step_size = min(self.major_time_step, self.minor_time_step)
+
         self.stop_time: int = env_config.get("stop_time", 24 * 3600)
         self.desired_demand_bins: int = env_config.get("desired_demand_bins", 11)
         self.max_demand: float = env_config.get("max_demand", 0.01)
-        self.water_usage_bins: int = env_config.get("water_usage_bins", 11)
+        self.number_of_water_usage_bins: int = env_config.get(
+            "number_of_water_usage_bins", 11
+        )
         self.max_daily_water_usage: float = env_config.get(
             "max_daily_water_usage", self.max_demand * 24 * 3600
         )
+        self.normal_daily_water_usage = self.max_daily_water_usage / 4
+        self.normal_daily_water_usage_tolerance = self.normal_daily_water_usage / 10
 
         self.num_agents = len(self.wn_env.junctions)
 
         self.actual_demand_bins = self.desired_demand_bins
         self.bins_demand = np.linspace(0, self.max_demand, self.actual_demand_bins)
         self.water_usage_bins = np.linspace(
-            0, self.max_daily_water_usage, self.water_usage_bins
+            0, self.max_daily_water_usage, self.number_of_water_usage_bins
         )
 
         # here the policy should be the output.
         self.true_action_shape = (
             self.actual_demand_bins,
-            self.water_usage_bins,
+            self.number_of_water_usage_bins,
             self.desired_demand_bins,
         )
         self.minor_action_space = Box(
@@ -61,7 +65,7 @@ class WaterNetworkCooperativeEnv(gym.Env):
         self.mean_field_space = Tuple(
             [
                 Box(low=0, high=1, shape=(self.actual_demand_bins,)),
-                Box(low=0, high=1, shape=(self.water_usage_bins,)),
+                Box(low=0, high=1, shape=(self.number_of_water_usage_bins,)),
             ]
         )
 
@@ -89,11 +93,13 @@ class WaterNetworkCooperativeEnv(gym.Env):
         self, actions: ActType
     ) -> tuple[ObsType, SupportsFloat, bool, bool, dict[str, Any]]:
         actions_minor, actions_major = self._extract_actions(actions)
+        actions_major = (0, 0)
         self.wn_env.step(actions_minor, actions_major, self.major_time_step)
-        obs = self._get_obversations()
+        obs = self._get_observations()
+        # TODO check if correct demands are retrieved
         reward = self._get_reward(
-            minor_states_t=self.wn_env.get_demand_state(self.wn_env.log_step - 1),
-            minor_states_t_1=self.wn_env.get_demand_state(self.wn_env.log_step),
+            minor_states_t=self.wn_env.get_minor_states(self.wn_env.log_step - 1),
+            minor_states_t_1=self.wn_env.get_minor_states(self.wn_env.log_step),
             major_states_t=self.wn_env.get_major_states(self.wn_env.log_step - 1),
             major_states_t_1=self.wn_env.get_major_states(self.wn_env.log_step),
             actions_minor_t=actions_minor,
@@ -102,7 +108,7 @@ class WaterNetworkCooperativeEnv(gym.Env):
         terminated = truncated = self.wn_env.time >= self.stop_time
         return obs, reward, terminated, truncated, {}
 
-    def _get_obversations(self) -> tuple[np.ndarray, np.ndarray]:
+    def _get_observations(self) -> tuple[np.ndarray, np.ndarray]:
         return self._get_mean_field(), self._get_major_observation()
 
     def _get_major_observation(self) -> np.ndarray:
@@ -113,7 +119,9 @@ class WaterNetworkCooperativeEnv(gym.Env):
 
     def _extract_actions(self, actions: ActType) -> tuple[np.ndarray, np.ndarray]:
         minor_policy, major_actions = actions
-        minor_policy = np.reshape(minor_policy, self.true_action_shape) + 1 + 1e-10
+        minor_policy = (
+            np.reshape(minor_policy, self.true_action_shape) + 1 + 1e-10
+        )  # ? why + 1?
         h = minor_policy / np.sum(minor_policy, axis=-1, keepdims=True)
         cum_h = np.cumsum(h, axis=-1)
         cum_ps = np.concatenate(
@@ -125,33 +133,42 @@ class WaterNetworkCooperativeEnv(gym.Env):
         )
         minor_actions = np.zeros((self.num_agents,), dtype=np.int64)
         idxs = np.tile(
-            np.array(list(range(self.u_bins_per_dim)), dtype=int),
+            np.array(list(range(self.desired_demand_bins)), dtype=int),
             (self.num_agents, 1),
         )
         uniform_samples = np.random.uniform(0, 1, size=self.num_agents)
-        actions_one_hot = np.zeros((self.num_agents, self.u_bins_per_dim), dtype=int)
-        for idx in range(self.u_bins_per_dim):
+        actions_one_hot = np.zeros(
+            (self.num_agents, self.desired_demand_bins), dtype=int
+        )
+        for idx in range(self.desired_demand_bins):
             actions_one_hot[:, idx] = np.logical_and(
                 uniform_samples >= cum_ps[:, idx], uniform_samples < cum_ps[:, idx + 1]
             )
         actions_idxs = np.sum(actions_one_hot * idxs, axis=1)
-        minor_actions[:] = self.u_bin_centers[actions_idxs]
+        minor_actions[:] = np.array(range(self.desired_demand_bins))[actions_idxs]
+        minor_actions = self.bins_demand[minor_actions]
         return minor_actions, major_actions
 
     def _get_mean_field(self) -> np.ndarray:
         discretized_minor_states = self._get_discretized_minor_states()
-        mean_field = np.zeros(self.mean_field_space.shape)
+        # TODO how to handle different number of bins for different dimensions?
+        states, _ = discretized_minor_states.shape
+        mean_field = np.zeros((states, self.actual_demand_bins))
         for i in range(self.num_agents):
-            mean_field[discretized_minor_states[i] - 1] += 1
+            for state in range(states):
+                mean_field[state, discretized_minor_states[state, i]] += 1
         mean_field /= self.num_agents
         return mean_field
 
     def _get_discretized_minor_states(self) -> np.ndarray:
-        minor_states = self.wn_env.get_minor_states()
-        discretized_minor_states = np.array(
-            np.digitize(minor_states, self.bins_demand, right=False),
+        minor_states = np.round(self.wn_env.get_minor_states(), 5)
+        discretized_demand_states = np.array(
+            np.digitize(minor_states[0, :], self.bins_demand, right=True),
         )
-        return discretized_minor_states
+        discretized_water_usage_states = np.array(
+            np.digitize(minor_states[1, :], self.water_usage_bins, right=True),
+        )
+        return np.vstack([discretized_demand_states, discretized_water_usage_states])
 
     def render(self) -> None:
         pass
@@ -165,21 +182,40 @@ class WaterNetworkCooperativeEnv(gym.Env):
         actions_minor_t: np.ndarray,
         actions_major_t: np.ndarray,
     ) -> float:
-        max_demand_cost = self.max_demand * self.num_agents
-        demand_cost = (
-            min(round((minor_states_t_1 - actions_minor_t).sum(), 10), 0)
-            / max_demand_cost
-        )
+        demand_cost = self._compute_demand_cost(minor_states_t_1[0], actions_minor_t)
+        usage_cost = self._compute_usage_cost(minor_states_t_1[1])
         flow_rate, head, n, tank_filled_ratio = major_states_t_1
         unfeasible_simulation = -float(flow_rate < 0 or head < 0)
         efficiency_cost = self._get_efficiency_cost(unfeasible_simulation, flow_rate, n)
-        day_time = self.wn_env.get_formatted_datetime()
-        reward = 2 * demand_cost + 2 * unfeasible_simulation + efficiency_cost
-        # i need a reward so when the tank is full and demand is 0 the pumps should be off
+        day_time_formatted = self.wn_env.get_formatted_datetime()
+        reward = (
+            2 * demand_cost + usage_cost + 2 * unfeasible_simulation + efficiency_cost
+        )
         print(
-            f"{day_time}: {demand_cost = }, {efficiency_cost = }, {unfeasible_simulation = }, {reward = }"
+            f"{day_time_formatted}: "
+            f"{demand_cost = :.3f}, "
+            f"{efficiency_cost = :.3f}, "
+            f"{unfeasible_simulation = :.3f}, "
+            f"{usage_cost = :.3f}, "
+            f"{reward = :.3f}"
         )
         return reward
+
+    def _compute_demand_cost(
+        self, desired_demand: np.ndarray, actual_demand: np.ndarray
+    ) -> float:
+        max_demand_cost = self.max_demand * self.num_agents
+        return (
+            min(round((desired_demand - actual_demand).sum(), 10), 0) / max_demand_cost
+        )
+
+    def _compute_usage_cost(self, water_usage: np.ndarray) -> float:
+        if not self.wn_env.is_last_event_today(self.step_size):
+            return 0.0
+        return (
+            -np.abs(water_usage - self.normal_daily_water_usage)
+            / self.normal_daily_water_usage
+        ).sum() / self.num_agents
 
     def _get_efficiency_cost(
         self, unfeasible_simulation: float, flow_rate: float, n: float

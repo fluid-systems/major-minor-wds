@@ -4,6 +4,7 @@ import pathlib as pl
 import numpy as np
 
 from major_minor_wds.major_env import WaterNetworkM3FCEnv
+from major_minor_wds.cooperative_env import WaterNetworkCooperativeEnv
 from major_minor_wds.plotter import ResultPlotter
 from major_minor_wds.wn_env import WaterNetworkEnv
 
@@ -39,14 +40,13 @@ env_config = {
     "stop_time": stop_time,
     "max_demand": 0.01,
 }
-env = WaterNetworkM3FCEnv(env_config)
+env = WaterNetworkCooperativeEnv(env_config)
 
 obs, _ = env.reset()
 done = False
 cumulative_reward = 0
 while not done:
-    obs = np.hstack([obs[0], obs[1]])
-    action = (1, 0)
+    action = env.action_space.sample()
     obs, reward, done, _, info = env.step(action)
     cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")
