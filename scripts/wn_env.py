@@ -1,3 +1,4 @@
+import itertools
 import pathlib as pl
 
 import matplotlib.pyplot as plt
@@ -32,16 +33,26 @@ if __name__ == "__main__":
     wn_env = WaterNetworkEnv.from_file(NETWORK_PATH, pump_points)
     total_power = []
     stop_time = 24 * 3600 * 7
-    water_used = []
+    curves = [0, 1, 2, 3]
     while stop_time >= wn_env.time:
-        wn_env.step(np.full((9,), 0.01), [1, 1], 3600)
-        water_used.append(wn_env.get_water_used_state())
+        curve = curves[wn_env.time // 3600 % 4]
+        wn_env.step(np.full((9,), 0.01), [curve, 1], 3600)
+        flow_rate = wn_env.recorder.get_flow_rate("9", wn_env.log_step)
 
-    print("Plotting")
+if __name__ == "__main__":
+    wn_env = WaterNetworkEnv.from_file(NETWORK_PATH, pump_points)
+    total_power = []
+    stop_time = 24 * 3600 * 7
+    water_used = []
+    demands = np.arange(0, 0.011, 0.001)
+    curves = range(0, 11)
+    parameters = itertools.product(demands, curves)
+    for demand, curve in parameters:
+        wn_env.step(np.full((9,), demand), [curve, 0], 3600)
+        flow_rate = wn_env.recorder.get_flow_rate("9", wn_env.log_step)
+
+    flow_rates = [
+        wn_env.recorder.get_flow_rate("9", i) for i in range(wn_env.log_step + 1)
+    ]
     plotter = major_minor_wds.plotter.ResultPlotter(wn_env)
-    plotter.plot_daily_water_usage()
-    plotter.plot_water_usage()
-    plotter.plot_expected_demand("10")
-    plotter.plot_tank_level()
-    plotter.plot_efficiency_curves_with_op()
-    plotter.plot_pump_curves_with_op()
+    plotter.plot_all()

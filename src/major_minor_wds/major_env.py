@@ -12,7 +12,7 @@ from ray.rllib.utils.typing import (
 from major_minor_wds.wn_env import WaterNetworkEnv
 
 
-class WaterNetworkM3FCEnv(gym.Env):
+class WaterNetworkM3FCEnv(gym.Env[np.ndarray, tuple[float, float]]):
     def __init__(
         self,
         env_config: dict[str, Any],
@@ -127,6 +127,7 @@ class WaterNetworkM3FCEnv(gym.Env):
             desired_demand[i] = max(
                 0, generator.normal(normal_water_demand, self.max_demand / 10)
             )
+        # desired_demand[np.random.randint(0, self.num_agents)] = self.max_demand
         return desired_demand
 
     def _get_mean_field(self) -> np.ndarray:
@@ -169,21 +170,20 @@ class WaterNetworkM3FCEnv(gym.Env):
             unfeasible_simulation, pump_curve, n
         )
         day_time_formatted = self.wn_env.get_formatted_datetime()
-        reward = 2 * demand_cost + 2 * unfeasible_simulation + efficiency_cost
-        # give a reward so that the tank is not full during low demand -> pump can be shut off
-        # night time -> 21h -> 3h
-        day_time = self.wn_env.get_day_time()
-        tank_not_full_at_night_cost = 0
-        tank_full_and_pump_on_cost = 0
-        if day_time.hour >= 21 or day_time.hour < 3:
-            tank_not_full_at_night_cost = -tank_filled_ratio
-            tank_full_and_pump_on_cost = -float(
-                tank_filled_ratio >= 0.95 and efficiency_cost < 0
-            )
+
+        tank_has_content_and_efficiency_is_low = (
+            -tank_filled_ratio if efficiency_cost < -0.8 else 0
+        )
+        # if tank is open and flowrate is negative always close pump
+        tank_open_and_pump_is_on_cost = -float(
+            tank_status and pump_curve != 0 and flow_rate < 0
+        )
+        pump_closed_and_tank_open = tank_status and (pump_curve == 0)
         reward = (
             2 * demand_cost + 2 * unfeasible_simulation + efficiency_cost
-            # + tank_not_full_at_night_cost
-            # + tank_full_and_pump_on_cost
+            # + tank_has_content_and_efficiency_is_low
+            # + tank_open_and_pump_is_on_cost
+            # + pump_closed_and_tank_open
         )
 
         print(
@@ -191,8 +191,8 @@ class WaterNetworkM3FCEnv(gym.Env):
             f"{demand_cost = :.3f}, "
             f"{efficiency_cost = :.3f}, "
             f"{unfeasible_simulation = :.3f}, "
-            # f"{tank_not_full_at_night_cost = :.3f}, "
-            # f"{tank_full_and_pump_on_cost = :.3f}, "
+            f"{tank_has_content_and_efficiency_is_low = :.3f}, "
+            f"{tank_open_and_pump_is_on_cost = :.3f}, "
             f"{reward = :.3f}"
         )
         return reward

@@ -37,7 +37,7 @@ env_config = {
     "major_time_step": major_time_step,
     "minor_time_step": minor_time_step,
     "stop_time": stop_time,
-    "max_demand": 0.1,
+    "max_demand": 0.01,
 }
 env = WaterNetworkM3FCEnv(env_config)
 
@@ -46,7 +46,7 @@ done = False
 cumulative_reward = 0
 while not done:
     obs = np.hstack([obs[0], obs[1]])
-    action = (0, 0)
+    action = (1, 0)
     obs, reward, done, _, info = env.step(action)
     cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")

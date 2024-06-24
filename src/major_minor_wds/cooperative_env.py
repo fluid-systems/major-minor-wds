@@ -88,12 +88,7 @@ class WaterNetworkCooperativeEnv(gym.Env):
     def step(
         self, actions: ActType
     ) -> tuple[ObsType, SupportsFloat, bool, bool, dict[str, Any]]:
-        actions_minor = actions_major = self._extract_actions(actions)
-        if self.wn_env.get_current_day_time().minute == 0:
-            self.actions_minor = self._sample_minor_action_from_distribution(
-                self.wn_env.get_current_day_time().hour
-            )
-        actions_minor = self.actions_minor
+        actions_minor, actions_major = self._extract_actions(actions)
         self.wn_env.step(actions_minor, actions_major, self.major_time_step)
         obs = self._get_obversations()
         reward = self._get_reward(
@@ -118,18 +113,30 @@ class WaterNetworkCooperativeEnv(gym.Env):
 
     def _extract_actions(self, actions: ActType) -> tuple[np.ndarray, np.ndarray]:
         minor_policy, major_actions = actions
-        minor_actions = 1
-        return minor_actions, major_actions
-
-    def _sample_minor_action_from_distribution(self, time: int) -> np.ndarray:
-        normal_water_demand = np.sin(np.pi / 24 * time) * self.max_demand
-        desired_demand = np.zeros((self.num_agents,))
-        generator = np.random.default_rng()
-        for i in range(self.num_agents):
-            desired_demand[i] = max(
-                0, generator.normal(normal_water_demand, self.max_demand / 10)
+        minor_policy = np.reshape(minor_policy, self.true_action_shape) + 1 + 1e-10
+        h = minor_policy / np.sum(minor_policy, axis=-1, keepdims=True)
+        cum_h = np.cumsum(h, axis=-1)
+        cum_ps = np.concatenate(
+            [
+                np.zeros((self.num_agents, 1)),
+                cum_h[tuple(self._get_discretized_minor_states())],
+            ],
+            axis=-1,
+        )
+        minor_actions = np.zeros((self.num_agents,), dtype=np.int64)
+        idxs = np.tile(
+            np.array(list(range(self.u_bins_per_dim)), dtype=int),
+            (self.num_agents, 1),
+        )
+        uniform_samples = np.random.uniform(0, 1, size=self.num_agents)
+        actions_one_hot = np.zeros((self.num_agents, self.u_bins_per_dim), dtype=int)
+        for idx in range(self.u_bins_per_dim):
+            actions_one_hot[:, idx] = np.logical_and(
+                uniform_samples >= cum_ps[:, idx], uniform_samples < cum_ps[:, idx + 1]
             )
-        return desired_demand
+        actions_idxs = np.sum(actions_one_hot * idxs, axis=1)
+        minor_actions[:] = self.u_bin_centers[actions_idxs]
+        return minor_actions, major_actions
 
     def _get_mean_field(self) -> np.ndarray:
         discretized_minor_states = self._get_discretized_minor_states()
@@ -140,7 +147,7 @@ class WaterNetworkCooperativeEnv(gym.Env):
         return mean_field
 
     def _get_discretized_minor_states(self) -> np.ndarray:
-        minor_states = self.wn_env.get_demand_state()
+        minor_states = self.wn_env.get_minor_states()
         discretized_minor_states = np.array(
             np.digitize(minor_states, self.bins_demand, right=False),
         )

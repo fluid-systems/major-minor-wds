@@ -27,15 +27,29 @@ class ResultPlotter:
 
     def plot_tank_level(self) -> Self:
         fig = plt.figure()
-        timestamps = np.array(self.wn_env.recorder.timestamps) / 3600
         tank_level = [
             self.wn_env.recorder.get_tank_level(self.wn_env.tank, i)
-            for i in range(len(timestamps))
+            for i in range(self.wn_env.log_step + 1)
         ]
-        plt.plot(timestamps, tank_level)
+        plt.plot(self.wn_env.recorder.hours_timestamps, tank_level)
         plt.ylabel("TANK LEVEL in $m$")
         plt.xlabel("TIME in $h$")
         plt.xlim(0, self.wn_env.time / 3600 + 1)
+        plt.show()
+        return self
+
+    def plot_tank_filled_ratio(self) -> Self:
+        fig = plt.figure()
+        tank_levels = [
+            self.wn_env.recorder.get_tank_level(self.wn_env.tank, i)
+            for i in range(self.wn_env.log_step + 1)
+        ]
+        tank_filled_ratio = [
+            self.wn_env.get_tank_filled_ratio(tank_level) for tank_level in tank_levels
+        ]
+        plt.plot(self.wn_env.recorder.hours_timestamps, tank_filled_ratio)
+        plt.ylabel("TANK FILLED RATIO")
+        plt.xlabel("TIME in $h$")
         plt.show()
         return self
 
@@ -97,6 +111,24 @@ class ResultPlotter:
             plt.plot(q, n)
         plt.xlabel("FLOW RATE in $m^3/s$")
         plt.ylabel("PUMP EFFICIENCY")
+        plt.show()
+        return self
+
+    def plot_tank_and_pump_status(self) -> Self:
+        fig = plt.figure()
+        plt.plot(
+            self.wn_env.recorder.hours_timestamps,
+            self.wn_env.recorder.tank_status,
+            label="Tank",
+        )
+        plt.plot(
+            self.wn_env.recorder.hours_timestamps,
+            self.wn_env.recorder.pump_status,
+            label="Pump",
+        )
+        plt.ylabel("STATUS")
+        plt.xlabel("TIME in $h$")
+        plt.legend()
         plt.show()
         return self
 
@@ -195,3 +227,11 @@ class ResultPlotter:
         q = np.linspace(0, q_max, 50)
         n = n_max / q_bep * (2 - q / q_bep) * q
         return q, n
+
+    def _plot_rewards(self, reward: list[float]) -> Self:
+        fig = plt.figure()
+        plt.plot(self.wn_env.recorder.hours_timestamps, reward)
+        plt.xlabel("TIME in $h$")
+        plt.ylabel("REWARD")
+        plt.show()
+        return self

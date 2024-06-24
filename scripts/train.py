@@ -54,7 +54,7 @@ if __name__ == "__main__":
 
     train_batch_size = int(steps_per_episode * 20)
     sgd_minibatch_size = int(train_batch_size / 5)
-    num_env_runners = 5
+    num_env_runners = 10
     num_envs_per_env_runner = 1
     config = (
         PPOConfig()
@@ -79,23 +79,18 @@ if __name__ == "__main__":
             clip_param=0.2,
             entropy_coeff_schedule=[
                 [0, 0.01],
-                [672_000, 0.005],
-                [1_008_000, 0.005],
-                [1_344_000, 0],
+                [200_000, 0.005],
+                [400_000, 0.001],
+                [600_000, 0],
             ],
         )
     )
-    # algo = config.build()
-    # checkpoint_dir = RESULT_DIR / "PPO_2024-06-07_17-45-54"
-    # experiment = ExperimentAnalysis(checkpoint_dir)
-    # best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
-    # best_checkpoint = pl.Path(best_trial.checkpoint.path)
-    # algo.restore(best_trial.checkpoint.path)
+
     tuner = tune.Tuner(
         "PPO",
         param_space=config.to_dict(),
         run_config=air.RunConfig(
-            stop={"training_iteration": 100},
+            stop={"training_iteration": 200},
             checkpoint_config=air.CheckpointConfig(
                 checkpoint_at_end=True,
                 checkpoint_frequency=1,

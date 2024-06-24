@@ -1,8 +1,8 @@
 import dataclasses
-import pathlib as pl
-import enum
 import datetime
-from typing import Literal
+import enum
+import pathlib as pl
+from typing import Literal, Self
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -26,11 +26,16 @@ class Recorder:
         default_factory=list
     )
     pump_curve: list[str] = dataclasses.field(default_factory=list)
+    tank_status: list[int] = dataclasses.field(default_factory=list)
     timestamps: list[int] = dataclasses.field(default_factory=list)
 
     @property
     def hours_timestamps(self) -> list[float]:
         return [timestamp / 3600 for timestamp in self.timestamps]
+
+    @property
+    def pump_status(self) -> list[int]:
+        return [0 if pump_curve == "0" else 1 for pump_curve in self.pump_curve]
 
     def get_demands(self, log_step: int) -> pd.DataFrame:
         assert log_step >= 0
@@ -133,9 +138,49 @@ class PumpCurves:
 
 
 @dataclasses.dataclass
+class Control:
+    close_action: wntr.network.controls.ControlAction
+    open_action: wntr.network.controls.ControlAction
+
+    @classmethod
+    def new(cls, link: wntr.network.Link) -> Self:
+        close_action = wntr.network.controls.ControlAction(link, "status", 0)
+        open_action = wntr.network.controls.ControlAction(link, "status", 1)
+        return cls(close_action, open_action)
+
+    def apply(self, status: int) -> None:
+        if status == 0:
+            self.close_action.run_control_action()
+            return
+        self.open_action.run_control_action()
+
+
+@dataclasses.dataclass
+class Controls:
+    pump_controls: dict[str, Control] = dataclasses.field(default_factory=dict)
+    tank_controls: dict[str, Control] = dataclasses.field(default_factory=dict)
+
+    @classmethod
+    def from_default_controls(
+        cls, tank_pipe: wntr.network.Link, pump: wntr.network.elements.HeadPump
+    ) -> Self:
+        return cls(
+            pump_controls={pump.name: Control.new(pump)},
+            tank_controls={tank_pipe.name: Control.new(tank_pipe)},
+        )
+
+    def apply_pump_action(self, pump_name: str, status: int) -> None:
+        self.pump_controls[pump_name].apply(status)
+
+    def apply_tank_action(self, tank_name: str, status: int) -> None:
+        self.tank_controls[tank_name].apply(status)
+
+
+@dataclasses.dataclass
 class WaterNetworkEnv:
     wn: wntr.network.WaterNetworkModel
     pump_curves: PumpCurves
+    controls: Controls
     recorder: Recorder
     time: int = 0
     log_step: int = -1
@@ -163,12 +208,16 @@ class WaterNetworkEnv:
         water_consumption_of_junctions = {
             junction[0]: [0] for junction in wn.junctions()
         }
+        controls = Controls.from_default_controls(
+            tank_pipe=wn.get_link("110"), pump=wn.get_link("9")
+        )
         return cls(
             wn=wn,
             pump_curves=pump_curves,
             recorder=Recorder(
                 water_consumption_of_junctions=water_consumption_of_junctions
             ),
+            controls=controls,
         )
 
     @property
@@ -221,7 +270,7 @@ class WaterNetworkEnv:
     def get_day_time(self, time: int | None = None) -> datetime.time:
         if time is None:
             time = self.time
-        _datetime = self.get_datetime()
+        _datetime = self.get_datetime(time)
         return _datetime.time()
 
     def get_min_tank_level(self) -> float:
@@ -371,22 +420,15 @@ class WaterNetworkEnv:
         self, pump: wntr.network.elements.HeadPump, pump_curve: int
     ) -> None:
         if pump_curve == 0:
-            self.set_pump_status(pump, 0)
+            pump._user_status = wntr.network.base.LinkStatus.Closed
+            pump._internal_status = wntr.network.base.LinkStatus.Closed
             return
-        self.set_pump_status(pump, 1)
+        pump._user_status = wntr.network.base.LinkStatus.Open
+        pump._internal_status = wntr.network.base.LinkStatus.Open
         pump.pump_curve_name = str(pump_curve)
 
-    def set_pump_status(
-        self, pump: wntr.network.elements.HeadPump, status: Literal[0, 1]
-    ) -> None:
-        open_pump = wntr.network.controls.ControlAction(pump, "status", 1)
-        close_pump = wntr.network.controls.ControlAction(pump, "status", 0)
-        if status == 0:
-            close_pump.run_control_action()
-            return
-        open_pump.run_control_action()
-
-    def get_pump_efficiency(self, pump_curve_name: str, q: float) -> float:
+    def get_pump_efficiency(self, pump_curve_name: str | int, q: float) -> float:
+        pump_curve_name = str(pump_curve_name)
         if pump_curve_name == "0":
             return 1.0
         pump_curve = self.pump_curves.pump_curves[pump_curve_name]
@@ -396,12 +438,7 @@ class WaterNetworkEnv:
     def set_tank_status(
         self, tank_pipe: wntr.network.Pipe, status: Literal[0, 1]
     ) -> None:
-        open_tank = wntr.network.controls.ControlAction(tank_pipe, "status", 1)
-        close_tank = wntr.network.controls.ControlAction(tank_pipe, "status", 0)
-        if status == 0:
-            close_tank.run_control_action()
-            return
-        open_tank.run_control_action()
+        tank_pipe._internal_status = status
 
     def step(
         self,
@@ -464,6 +501,7 @@ class WaterNetworkEnv:
         self.recorder.add(network_results)
         self.record_total_water_consumption()
         self.recorder.pump_curve.append(str(pump_curve))
+        self.recorder.tank_status.append(tank_status)
         self.recorder.timestamps.append(self.time)
 
     def get_observation(
