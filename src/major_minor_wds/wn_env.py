@@ -71,6 +71,8 @@ class Recorder:
         return self.water_consumption_of_junctions[junction.name][log_step]
 
     def get_tank_level(self, tank: wntr.network.Tank, log_step: int) -> float:
+        if log_step < 0:
+            return tank.init_level
         return self.get_head(tank.name, log_step) - tank.elevation
 
     def get_operation_point_of_pump(
@@ -390,7 +392,8 @@ class WaterNetworkEnv:
                 pump._internal_status
             ) = wntr.network.base.LinkStatus.Closed
             return
-        pump._user_status = pump._internal_status = wntr.network.base.LinkStatus.Open
+        pump._user_status = wntr.network.base.LinkStatus.Open
+        pump._internal_status = wntr.network.base.LinkStatus.Active
         pump.pump_curve_name = str(pump_curve)
 
     def get_pump_efficiency(self, pump_curve_name: str | int, q: float) -> float:
@@ -404,11 +407,8 @@ class WaterNetworkEnv:
     def set_tank_status(
         self, tank_pipe: wntr.network.Pipe, status: Literal[0, 1]
     ) -> None:
-        tank_pipe._internal_status = tank_pipe._user_status = (
-            wntr.network.base.LinkStatus.Closed
-            if status == 0
-            else wntr.network.base.LinkStatus.Open
-        )
+        tank_pipe._user_status = status
+        tank_pipe._internal_status = 2 if status == 1 else 0
 
     def step(
         self,
@@ -425,6 +425,9 @@ class WaterNetworkEnv:
                 of the tank.
         """
         # TODO how to handle initial time step?
+        self.wn.reset_initial_values()
+        # self.wn.sim_time = self.time
+        self.tank.init_level = self.recorder.get_tank_level(self.tank, self.log_step)
         if time_step is None:
             time_step = 3600
         self.log_step += 1

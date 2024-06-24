@@ -29,15 +29,15 @@ pump_points = [
     (0.12, 124.18),
 ]
 
-if __name__ == "__main__":
-    wn_env = WaterNetworkEnv.from_file(NETWORK_PATH, pump_points)
-    total_power = []
-    stop_time = 24 * 3600 * 7
-    curves = [0, 1, 2, 3]
-    while stop_time >= wn_env.time:
-        curve = curves[wn_env.time // 3600 % 4]
-        wn_env.step(np.full((9,), 0.01), [curve, 1], 3600)
-        flow_rate = wn_env.recorder.get_flow_rate("9", wn_env.log_step)
+# if __name__ == "__main__":
+#     wn_env = WaterNetworkEnv.from_file(NETWORK_PATH, pump_points)
+#     total_power = []
+#     stop_time = 24 * 3600 * 7
+#     curves = [0, 1, 2, 3]
+#     while stop_time >= wn_env.time:
+#         curve = curves[wn_env.time // 3600 % 4]
+#         wn_env.step(np.full((9,), 0.01), [curve, 1], 3600)
+#         flow_rate = wn_env.recorder.get_flow_rate("9", wn_env.log_step)
 
 if __name__ == "__main__":
     wn_env = WaterNetworkEnv.from_file(NETWORK_PATH, pump_points)
@@ -46,9 +46,10 @@ if __name__ == "__main__":
     water_used = []
     demands = np.arange(0, 0.011, 0.001)
     curves = range(0, 11)
-    parameters = itertools.product(demands, curves)
-    for demand, curve in parameters:
-        wn_env.step(np.full((9,), demand), [curve, 0], 3600)
+    tank_status = [0, 1]
+    parameters = itertools.product(demands, curves, tank_status)
+    for demand, curve, t_status in parameters:
+        wn_env.step(np.full((9,), demand), [curve, t_status], 3600)
         flow_rate = wn_env.recorder.get_flow_rate("9", wn_env.log_step)
 
     flow_rates = [
