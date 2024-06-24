@@ -170,29 +170,13 @@ class WaterNetworkM3FCEnv(gym.Env[np.ndarray, tuple[float, float]]):
             unfeasible_simulation, pump_curve, n
         )
         day_time_formatted = self.wn_env.get_formatted_datetime()
-
-        tank_has_content_and_efficiency_is_low = (
-            -tank_filled_ratio if efficiency_cost < -0.8 else 0
-        )
-        # if tank is open and flowrate is negative always close pump
-        tank_open_and_pump_is_on_cost = -float(
-            tank_status and pump_curve != 0 and flow_rate < 0
-        )
-        pump_closed_and_tank_open = tank_status and (pump_curve == 0)
-        reward = (
-            2 * demand_cost + 2 * unfeasible_simulation + efficiency_cost
-            # + tank_has_content_and_efficiency_is_low
-            # + tank_open_and_pump_is_on_cost
-            # + pump_closed_and_tank_open
-        )
+        reward = 2 * demand_cost + 2 * unfeasible_simulation + efficiency_cost
 
         print(
             f"{day_time_formatted}: "
             f"{demand_cost = :.3f}, "
             f"{efficiency_cost = :.3f}, "
             f"{unfeasible_simulation = :.3f}, "
-            f"{tank_has_content_and_efficiency_is_low = :.3f}, "
-            f"{tank_open_and_pump_is_on_cost = :.3f}, "
             f"{reward = :.3f}"
         )
         return reward

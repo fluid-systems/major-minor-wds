@@ -407,8 +407,7 @@ class WaterNetworkEnv:
     def set_tank_status(
         self, tank_pipe: wntr.network.Pipe, status: Literal[0, 1]
     ) -> None:
-        tank_pipe._user_status = status
-        tank_pipe._internal_status = 2 if status == 1 else 0
+        tank_pipe._internal_status = status
 
     def step(
         self,
@@ -425,9 +424,6 @@ class WaterNetworkEnv:
                 of the tank.
         """
         # TODO how to handle initial time step?
-        self.wn.reset_initial_values()
-        # self.wn.sim_time = self.time
-        self.tank.init_level = self.recorder.get_tank_level(self.tank, self.log_step)
         if time_step is None:
             time_step = 3600
         self.log_step += 1

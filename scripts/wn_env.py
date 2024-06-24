@@ -49,6 +49,7 @@ if __name__ == "__main__":
     tank_status = [0, 1]
     parameters = itertools.product(demands, curves, tank_status)
     for demand, curve, t_status in parameters:
+        print(demand, curve, t_status)
         wn_env.step(np.full((9,), demand), [curve, t_status], 3600)
         flow_rate = wn_env.recorder.get_flow_rate("9", wn_env.log_step)
 
