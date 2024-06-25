@@ -1,5 +1,5 @@
 import dataclasses
-import inspect
+import pathlib as pl
 from collections.abc import Iterator
 from typing import Self
 
@@ -14,7 +14,7 @@ import major_minor_wds.wn_env as wn_env
 class ResultPlotter:
     wn_env: wn_env.WaterNetworkEnv
 
-    def plot_all(self) -> Self:
+    def plot_all(self, save_dir: pl.Path | None = None) -> Self:
         methods = [
             method
             for method in dir(self)
@@ -22,10 +22,10 @@ class ResultPlotter:
         ]
         for method_name in methods:
             method = getattr(self, method_name)
-            method()
+            method(save_dir=save_dir)
         return self
 
-    def plot_tank_level(self) -> Self:
+    def plot_tank_level(self, save_dir: pl.Path | None = None) -> Self:
         fig = plt.figure()
         tank_level = [
             self.wn_env.recorder.get_tank_level(self.wn_env.tank, i)
@@ -35,10 +35,13 @@ class ResultPlotter:
         plt.ylabel("TANK LEVEL in $m$")
         plt.xlabel("TIME in $h$")
         plt.xlim(0, self.wn_env.time / 3600 + 1)
+        if save_dir is not None:
+            plt.savefig(save_dir / "tank_level.png")
+            return self
         plt.show()
         return self
 
-    def plot_tank_filled_ratio(self) -> Self:
+    def plot_tank_filled_ratio(self, save_dir: pl.Path | None = None) -> Self:
         fig = plt.figure()
         tank_levels = [
             self.wn_env.recorder.get_tank_level(self.wn_env.tank, i)
@@ -50,10 +53,13 @@ class ResultPlotter:
         plt.plot(self.wn_env.recorder.hours_timestamps, tank_filled_ratio)
         plt.ylabel("TANK FILLED RATIO")
         plt.xlabel("TIME in $h$")
+        if save_dir is not None:
+            plt.savefig(save_dir / "tank_filled_ratio.png")
+            return self
         plt.show()
         return self
 
-    def plot_pump_efficiency(self) -> Self:
+    def plot_pump_efficiency(self, save_dir: pl.Path | None = None) -> Self:
         fig = plt.figure()
         timestamps = np.array(self.wn_env.recorder.timestamps) / 3600
         flow_rates = [
@@ -68,10 +74,13 @@ class ResultPlotter:
         plt.plot(timestamps, pump_efficiency)
         plt.xlabel("TIME in $h$")
         plt.ylabel("PUMP EFFICIENCY")
+        if save_dir is not None:
+            plt.savefig(save_dir / "pump_efficiency.png")
+            return self
         plt.show()
         return self
 
-    def plot_pump_curves_with_op(self) -> Self:
+    def plot_pump_curves_with_op(self, save_dir: pl.Path | None = None) -> Self:
         fig, ax = plt.subplots()
         plt.scatter(
             [
@@ -88,10 +97,13 @@ class ResultPlotter:
             wntr.graphics.plot_pump_curve(self.wn_env.pump, ax=ax)
         plt.xlabel("FLOW RATE in $m^3/s$")
         plt.ylabel("HEAD in $m$")
+        if save_dir is not None:
+            plt.savefig(save_dir / "pump_curves_with_op.png")
+            return self
         plt.show()
         return self
 
-    def plot_efficiency_curves_with_op(self) -> Self:
+    def plot_efficiency_curves_with_op(self, save_dir: pl.Path | None = None) -> Self:
         fig = plt.figure()
         timestamps = np.array(self.wn_env.recorder.timestamps) / 3600
         flow_rates = [
@@ -112,10 +124,13 @@ class ResultPlotter:
         plt.xlabel("FLOW RATE in $m^3/s$")
         plt.ylabel("PUMP EFFICIENCY")
         plt.legend()
+        if save_dir is not None:
+            plt.savefig(save_dir / "efficiency_curves_with_op.png")
+            return self
         plt.show()
         return self
 
-    def plot_tank_and_pump_status(self) -> Self:
+    def plot_tank_and_pump_status(self, save_dir: pl.Path | None = None) -> Self:
         fig = plt.figure()
         plt.plot(
             self.wn_env.recorder.hours_timestamps,
@@ -130,10 +145,15 @@ class ResultPlotter:
         plt.ylabel("STATUS")
         plt.xlabel("TIME in $h$")
         plt.legend()
+        if save_dir is not None:
+            plt.savefig(save_dir / "tank_and_pump_status.png")
+            return self
         plt.show()
         return self
 
-    def plot_expected_demand(self, junctions: list[str] | str | None = None) -> Self:
+    def plot_expected_demand(
+        self, junctions: list[str] | str | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
         fig = plt.figure()
 
         junctions = [junctions] if isinstance(junctions, str) else junctions
@@ -163,10 +183,15 @@ class ResultPlotter:
         plt.xlabel("TIME in $h$")
         plt.ylabel("DEMAND in $m^3/s$")
         plt.legend()
+        if save_dir is not None:
+            plt.savefig(save_dir / "expected_demand.png")
+            return self
         plt.show()
         return self
 
-    def plot_water_usage(self, junctions: list[str] | str | None = None) -> Self:
+    def plot_water_usage(
+        self, junctions: list[str] | str | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
         fig = plt.figure()
 
         junctions = [junctions] if isinstance(junctions, str) else junctions
@@ -185,13 +210,20 @@ class ResultPlotter:
         plt.xlabel("TIME in $h$")
         plt.ylabel("WATER USAGE in $m^3$")
         plt.legend()
+        if save_dir is not None:
+            plt.savefig(save_dir / "water_usage.png")
+            return self
         plt.show()
         return self
 
-    def plot_weekly_water_usage(self, junctions: list[str] | str | None = None) -> Self:
+    def plot_weekly_water_usage(
+        self, junctions: list[str] | str | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
         ...
 
-    def plot_daily_water_usage(self, junctions: list[str] | str | None = None) -> Self:
+    def plot_daily_water_usage(
+        self, junctions: list[str] | str | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
         fig = plt.figure()
 
         junctions = [junctions] if isinstance(junctions, str) else junctions
@@ -215,6 +247,9 @@ class ResultPlotter:
         plt.xlabel("TIME in $h$")
         plt.ylabel("WATER USAGE in $m^3$")
         plt.legend()
+        if save_dir is not None:
+            plt.savefig(save_dir / "daily_water_usage.png")
+            return self
         plt.show()
         return self
 
@@ -228,6 +263,10 @@ class ResultPlotter:
         q = np.linspace(0, q_max, 50)
         n = n_max / q_bep * (2 - q / q_bep) * q
         return q, n
+
+    # def plot_network(self, save_d) -> Self:
+    #     wntr.graphics.plot_network(self.wn_env.wn)
+    #     return self
 
     def _plot_rewards(self, reward: list[float]) -> Self:
         fig = plt.figure()

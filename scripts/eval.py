@@ -16,6 +16,7 @@ from major_minor_wds.wn_env import WaterNetworkEnv
 ROOT_DIR = pl.Path(__file__).parents[1]
 DATA_DIR = ROOT_DIR / "data"
 RESULT_DIR = ROOT_DIR / ".results"
+PLOT_DIR = ROOT_DIR / "plots"
 pump_points = [
     (0.05, 21.56),
     (0.07, 42.26),
@@ -28,7 +29,7 @@ pump_points = [
     (0.115, 114.05),
     (0.12, 124.18),
 ]
-checkpoint_dir = RESULT_DIR / "PPO_2024-06-22_23-08-16"
+checkpoint_dir = RESULT_DIR / "PPO_2024-06-24_22-44-51"
 experiment = ExperimentAnalysis(checkpoint_dir)
 best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
 best_checkpoint = pl.Path(best_trial.checkpoint.path) / "policies" / "default_policy"
@@ -57,6 +58,9 @@ rewards = []
 while not done:
     obs = np.hstack([obs[0], obs[1]])
     action = restored_policy.compute_single_action(obs, explore=False)
+    # pump, tank = action[0]
+    # tank = 1
+    # action = [(pump, tank)]
     # if env.wn_env.get_day_time().hour > 6 and env.wn_env.get_day_time().hour < 18:
     #     action = [(8, 1)]
     # else:
@@ -68,4 +72,4 @@ print(f"Episode reward: {cumulative_reward}")
 
 plotter = ResultPlotter(env.wn_env)
 plotter._plot_rewards(rewards)
-plotter.plot_all()
+plotter.plot_all(PLOT_DIR)

@@ -42,13 +42,14 @@ pump_points = [
 if __name__ == "__main__":
     wn_env = WaterNetworkEnv.from_file(NETWORK_PATH, pump_points)
     total_power = []
-    stop_time = 24 * 3600 * 7
+    stop_time = 24 * 3600 * 2
     water_used = []
     demands = np.arange(0, 0.011, 0.001)
+    demands = [0.0, 0.02]
     curves = range(0, 11)
     tank_status = [0, 1]
-    parameters = itertools.product(demands, curves, tank_status)
-    for demand, curve, t_status in parameters:
+    parameters = itertools.product(curves, tank_status, demands)
+    for curve, t_status, demand in parameters:
         print(demand, curve, t_status)
         wn_env.step(np.full((9,), demand), [curve, t_status], 3600)
         flow_rate = wn_env.recorder.get_flow_rate("9", wn_env.log_step)
@@ -57,4 +58,4 @@ if __name__ == "__main__":
         wn_env.recorder.get_flow_rate("9", i) for i in range(wn_env.log_step + 1)
     ]
     plotter = major_minor_wds.plotter.ResultPlotter(wn_env)
-    plotter.plot_all()
+    plotter.plot_all(ROOT_DIR / "plots")

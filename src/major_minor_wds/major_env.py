@@ -12,7 +12,7 @@ from ray.rllib.utils.typing import (
 from major_minor_wds.wn_env import WaterNetworkEnv
 
 
-class WaterNetworkM3FCEnv(gym.Env[np.ndarray, tuple[float, float]]):
+class WaterNetworkM3FCEnv(gym.Env[tuple[np.ndarray, np.ndarray], tuple[float, float]]):
     def __init__(
         self,
         env_config: dict[str, Any],
@@ -82,8 +82,9 @@ class WaterNetworkM3FCEnv(gym.Env[np.ndarray, tuple[float, float]]):
     ) -> tuple[ObsType, dict[str, Any]]:
         super().reset(seed=seed, options=options)
         self.wn_env.reset()
-        # TODO better initial state
-        return self.observation_space.sample(), {}
+        initial_minor_states = self._get_mean_field()
+        initial_major_states = self.wn_env.get_initial_major_states()
+        return (initial_minor_states, initial_major_states), {}
 
     def step(
         self, actions: ActType
@@ -122,7 +123,7 @@ class WaterNetworkM3FCEnv(gym.Env[np.ndarray, tuple[float, float]]):
     def _sample_minor_action_from_distribution(self, time: int) -> np.ndarray:
         normal_water_demand = np.sin(np.pi / 24 * time) * self.max_demand
         desired_demand = np.zeros((self.num_agents,))
-        generator = np.random.default_rng()
+        generator = np.random.default_rng(seed=42)
         for i in range(self.num_agents):
             desired_demand[i] = max(
                 0, generator.normal(normal_water_demand, self.max_demand / 10)
