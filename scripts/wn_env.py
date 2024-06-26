@@ -12,7 +12,7 @@ ROOT_DIR = pl.Path(__file__).parents[1]
 DATA_DIR = ROOT_DIR / "data"
 NETWORK_DIR = DATA_DIR / "networks"
 
-NETWORK_PATH = NETWORK_DIR / "Net1.inp"
+NETWORK_PATH = NETWORK_DIR / "Net1_modified.inp"
 
 THRESHOLD_MIN = 33.528
 THRESHOLD_MAX = 42.672
@@ -45,14 +45,18 @@ if __name__ == "__main__":
     stop_time = 24 * 3600 * 2
     water_used = []
     demands = np.arange(0, 0.011, 0.001)
-    demands = [0.0, 0.02]
+    demands = [0.02]
+    curves = range(10, -1, -1)
     curves = range(0, 11)
-    tank_status = [0, 1]
-    parameters = itertools.product(curves, tank_status, demands)
-    for curve, t_status, demand in parameters:
+    tank_status = [1, 0]
+    parameters = itertools.product(tank_status, curves, demands)
+    parameters = [(1, 5, 0.02), (1, 0, 0.0), (0, 5, 0.01), (1, 0, 0.01)]
+    for t_status, curve, demand in parameters:
+        if demand > 0 and t_status == 0 and curve == 0:
+            continue
+        # t_status = 0
         print(demand, curve, t_status)
         wn_env.step(np.full((9,), demand), [curve, t_status], 3600)
-        flow_rate = wn_env.recorder.get_flow_rate("9", wn_env.log_step)
 
     flow_rates = [
         wn_env.recorder.get_flow_rate("9", i) for i in range(wn_env.log_step + 1)

@@ -135,11 +135,13 @@ class ResultPlotter:
         plt.plot(
             self.wn_env.recorder.hours_timestamps,
             self.wn_env.recorder.tank_status,
+            drawstyle="steps-post",
             label="Tank",
         )
         plt.plot(
             self.wn_env.recorder.hours_timestamps,
             self.wn_env.recorder.pump_status,
+            drawstyle="steps-post",
             label="Pump",
         )
         plt.ylabel("STATUS")

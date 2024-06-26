@@ -164,7 +164,6 @@ class WaterNetworkEnv:
         n_max_global: float = 0.9,
     ):
         wn = wntr.network.WaterNetworkModel(wn_path)
-        # wn.add_pipe("ADDED_PIPE_1", )
         for name in wn.control_name_list:
             wn.remove_control(name)
 
@@ -190,7 +189,11 @@ class WaterNetworkEnv:
 
     @property
     def junctions(self) -> list[wntr.network.Junction]:
-        return [junction[1] for junction in self.wn.junctions()]
+        return [
+            junction[1]
+            for junction in self.wn.junctions()
+            if junction[1].name != "ADDED_JUNCTION"
+        ]
 
     @property
     def junction_names(self) -> list[str]:
@@ -213,8 +216,8 @@ class WaterNetworkEnv:
         return self.wn.get_node(self.wn.tank_name_list[0])
 
     @property
-    def tank_pipe(self) -> wntr.network.elements.Pipe:
-        return self.wn.get_link("110")
+    def tank_valve(self) -> wntr.network.elements.Valve:
+        return self.wn.get_link("ADDED_VALVE")
 
     @property
     def is_new_day(self) -> bool:
@@ -398,8 +401,8 @@ class WaterNetworkEnv:
         self, pump: wntr.network.elements.HeadPump, pump_curve: int
     ) -> None:
         if pump_curve == 0:
-            pump._user_status = (
-                pump._internal_status
+            pump._internal_status = (
+                pump._user_status
             ) = wntr.network.base.LinkStatus.Closed
             return
         pump._user_status = wntr.network.base.LinkStatus.Open
@@ -432,7 +435,7 @@ class WaterNetworkEnv:
         return 0 if efficiency < 0 else efficiency
 
     def set_tank_status(
-        self, tank_pipe: wntr.network.Pipe, status: Literal[0, 1]
+        self, tank_valve: wntr.network.Valve, status: Literal[0, 1]
     ) -> None:
         # pipe_action = wntr.network.controls.ControlAction(tank_pipe, "status", status)
         # cond = wntr.network.controls.SimTimeCondition(self.wn, "after", 0)
@@ -440,8 +443,10 @@ class WaterNetworkEnv:
         #     cond, pipe_action, name="tank_control", priority=6
         # )
         # self.wn.add_control("tank_control", tank_control)
-        tank_pipe._internal_status = status
+        # tank_pipe._internal_status = status
         # tank_pipe._user_status = status
+        tank_valve._user_status = status
+        tank_valve._internal_status = status
 
     def step(
         self,
@@ -458,16 +463,16 @@ class WaterNetworkEnv:
                 of the tank.
         """
         # TODO how to handle initial time step?
-        if self.log_step > 0:
-            tank_level = self.tank.level
-            # sim_time = self.wn.sim_time
-            # prev_sim_time = self.wn._prev_sim_time
-            # tank_demand = self.tank.demand
-            # self.wn.reset_initial_values()
-            # self.tank._demand = tank_demand
-            # self.wn.sim_time = sim_time
-            # self.wn._prev_sim_time = prev_sim_time
-            self.tank.init_level = tank_level
+        # if self.log_step > 0:
+        #     tank_level = self.tank.level
+        #     # sim_time = self.wn.sim_time
+        #     # prev_sim_time = self.wn._prev_sim_time
+        #     # tank_demand = self.tank.demand
+        #     self.wn.reset_initial_values()
+        #     # self.tank._demand = tank_demand
+        #     # self.wn.sim_time = sim_time
+        #     # self.wn._prev_sim_time = prev_sim_time
+        #     self.tank.init_level = tank_level
         if time_step is None:
             time_step = 3600
         self.log_step += 1
@@ -540,7 +545,7 @@ class WaterNetworkEnv:
         for name in self.wn.control_name_list:
             self.wn.remove_control(name)
         self.set_pump_speed(self.pump, pump_curve)
-        self.set_tank_status(self.tank_pipe, tank_status)
+        self.set_tank_status(self.tank_valve, tank_status)
         self.set_expected_demands(self.junctions, minor_actions)
 
     def _get_log_step_of_last_starting_day(self, log_step: int) -> int:
