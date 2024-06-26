@@ -14,6 +14,10 @@ import major_minor_wds.wn_env as wn_env
 class ResultPlotter:
     wn_env: wn_env.WaterNetworkEnv
 
+    @property
+    def len_results(self) -> int:
+        return len(self.wn_env.recorder.head)
+
     def plot_all(self, save_dir: pl.Path | None = None) -> Self:
         methods = [
             method
@@ -29,7 +33,7 @@ class ResultPlotter:
         fig = plt.figure()
         tank_level = [
             self.wn_env.recorder.get_tank_level(self.wn_env.tank, i)
-            for i in range(self.wn_env.log_step + 1)
+            for i in range(self.len_results)
         ]
         plt.plot(self.wn_env.recorder.hours_timestamps, tank_level)
         plt.ylabel("TANK LEVEL in $m$")
@@ -45,7 +49,7 @@ class ResultPlotter:
         fig = plt.figure()
         tank_levels = [
             self.wn_env.recorder.get_tank_level(self.wn_env.tank, i)
-            for i in range(self.wn_env.log_step + 1)
+            for i in range(self.len_results)
         ]
         tank_filled_ratio = [
             self.wn_env.get_tank_filled_ratio(tank_level) for tank_level in tank_levels
@@ -61,17 +65,16 @@ class ResultPlotter:
 
     def plot_pump_efficiency(self, save_dir: pl.Path | None = None) -> Self:
         fig = plt.figure()
-        timestamps = np.array(self.wn_env.recorder.timestamps) / 3600
         flow_rates = [
             self.wn_env.recorder.get_flow_rate(self.wn_env.pump.name, i)
-            for i in range(len(timestamps))
+            for i in range(self.len_results)
         ]
         pump_curves = self.wn_env.recorder.pump_curve
         pump_efficiency = [
             self.wn_env.get_pump_efficiency(pump_curve_name, q)
             for pump_curve_name, q in zip(pump_curves, flow_rates, strict=True)
         ]
-        plt.plot(timestamps, pump_efficiency)
+        plt.plot(self.wn_env.recorder.hours_timestamps, pump_efficiency)
         plt.xlabel("TIME in $h$")
         plt.ylabel("PUMP EFFICIENCY")
         if save_dir is not None:
@@ -85,11 +88,11 @@ class ResultPlotter:
         plt.scatter(
             [
                 self.wn_env.recorder.get_operation_point_of_pump(self.wn_env.pump, i)[0]
-                for i in range(self.wn_env.log_step)
+                for i in range(self.len_results)
             ],
             [
                 self.wn_env.recorder.get_operation_point_of_pump(self.wn_env.pump, i)[1]
-                for i in range(self.wn_env.log_step)
+                for i in range(self.len_results)
             ],
         )
         for pump_curve_name in self.wn_env.pump_curves.pump_curves:
@@ -105,10 +108,10 @@ class ResultPlotter:
 
     def plot_efficiency_curves_with_op(self, save_dir: pl.Path | None = None) -> Self:
         fig = plt.figure()
-        timestamps = np.array(self.wn_env.recorder.timestamps) / 3600
+
         flow_rates = [
             self.wn_env.recorder.get_flow_rate(self.wn_env.pump.name, i)
-            for i in range(len(timestamps))
+            for i in range(self.len_results)
         ]
         pump_curves = self.wn_env.recorder.pump_curve
         pump_efficiency = [
@@ -164,18 +167,22 @@ class ResultPlotter:
         colors = self._get_colors(len(junctions))
         for junction in junctions:
             color = next(colors)
-            timestamps = (np.array(self.wn_env.recorder.timestamps) / 3600)[1:]
             expected_demand = [
                 self.wn_env.recorder.get_expected_demand(junction, i)
-                for i in range(self.wn_env.log_step)
+                for i in range(self.len_results)
             ]
             actual_demand = [
                 self.wn_env.recorder.get_demand(junction, i)
-                for i in range(self.wn_env.log_step)
+                for i in range(self.len_results)
             ]
-            plt.plot(timestamps, expected_demand, label=junction, c=color)
             plt.plot(
-                timestamps,
+                self.wn_env.recorder.hours_timestamps,
+                expected_demand,
+                label=junction,
+                c=color,
+            )
+            plt.plot(
+                self.wn_env.recorder.hours_timestamps,
                 actual_demand,
                 label=f"{junction} actual",
                 linestyle="--",
@@ -204,7 +211,7 @@ class ResultPlotter:
             color = next(colors)
             plt.plot(
                 self.wn_env.recorder.hours_timestamps,
-                self.wn_env.recorder.water_consumption_of_junctions[junction][1:],
+                self.wn_env.recorder.water_consumption_of_junctions[junction],
                 label=junction,
                 c=color,
             )
@@ -236,7 +243,7 @@ class ResultPlotter:
             junction = self.wn_env.get_junction_from_name(junction)
             daily_water_usage = [
                 self.wn_env.get_water_used_of_junction(junction, log_step)
-                for log_step in range(self.wn_env.log_step + 1)
+                for log_step in range(self.len_results)
             ]
             color = next(colors)
             plt.plot(
