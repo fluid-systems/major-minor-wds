@@ -170,7 +170,6 @@ class WaterNetworkEnv:
         n_max_global: float = 0.9,
     ):
         wn = wntr.network.WaterNetworkModel(wn_path)
-        wn.get_node(wn.tank_name_list[0]).min_level = 0
         for name in wn.control_name_list:
             wn.remove_control(name)
 
@@ -412,12 +411,10 @@ class WaterNetworkEnv:
         self, pump: wntr.network.elements.HeadPump, pump_curve: int
     ) -> None:
         if pump_curve == 0:
-            pump._internal_status = (
-                pump._user_status
-            ) = wntr.network.base.LinkStatus.Closed
+            pump._user_status = wntr.network.base.LinkStatus.Closed
             return
         pump._user_status = wntr.network.base.LinkStatus.Open
-        pump._internal_status = wntr.network.base.LinkStatus.Active
+        # pump._internal_status = wntr.network.base.LinkStatus.Active
         pump.pump_curve_name = str(pump_curve)
         # if pump_curve == 0:
         #     pump.add_outage(self.wn, start_time=self.time, end_time=self.time + 3600)
@@ -446,19 +443,23 @@ class WaterNetworkEnv:
         return 0 if efficiency < 0 else efficiency
 
     def set_tank_status(
-        self, tank_pipe: wntr.network.Valve, status: Literal[0, 1]
+        self, tank_pipe: wntr.network.Pipe, status: Literal[0, 1]
     ) -> None:
+        # if "tank_control" in self.wn.control_name_list:
+        #     self.wn.remove_control("tank_control")
         # pipe_action = wntr.network.controls.ControlAction(tank_pipe, "status", status)
         # cond = wntr.network.controls.SimTimeCondition(self.wn, "after", 0)
         # tank_control = wntr.network.controls.Control(
         #     cond, pipe_action, name="tank_control", priority=6
         # )
         # self.wn.add_control("tank_control", tank_control)
-        # tank_pipe._internal_status = status
-        # tank_pipe._user_status = status
+        # tank_pipe._internal_status = 2
+        tank_pipe._user_status = status
+        tank_pipe._setting = 20
         # tank_valve._user_status = status
         # tank_valve._internal_status = status
         # tank_valve._setting = 100
+        # tank_pipe._internal_status = status
         return
 
     def step(
@@ -514,11 +515,11 @@ class WaterNetworkEnv:
         self.wn.options.hydraulic.minimum_pressure = 5
         self.wn.options.hydraulic.pressure_exponent = 0.5
 
-        if self.log_step > 1:
-            self.wn.options.time.duration = self.time + time_step + 1
-            self.wn.options.time.hydraulic_timestep = 1
-            self.wn.options.time.report_timestep = 1
-            wntr.sim.WNTRSimulator(self.wn).run_sim()
+        # if self.log_step > 1:
+        #     self.wn.options.time.duration = self.time + time_step + 1
+        #     self.wn.options.time.hydraulic_timestep = 1
+        #     self.wn.options.time.report_timestep = 1
+        #     wntr.sim.WNTRSimulator(self.wn).run_sim()
         self.wn.options.time.duration = self.log_step * time_step
         self.wn.options.time.hydraulic_timestep = time_step
         self.wn.options.time.report_timestep = time_step

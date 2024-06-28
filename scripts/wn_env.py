@@ -52,20 +52,20 @@ if __name__ == "__main__":
     parameters = itertools.product(tank_status, curves, demands)
     parameters = [
         (1, 1, 0.01),
-        (1, 0, 0.0),
         (1, 1, 0.02),
+        (1, 1, 0.02),
+        (1, 9, 0.01),
+        (1, 9, 0.01),
+        (1, 1, 0.03),
         (1, 1, 0.03),
         (1, 1, 0.02),
         (1, 9, 0.0),
-        (1, 5, 0.02),
+        (0, 5, 0.02),
         (1, 1, 0.02),
     ]
     for t_status, curve, demand in parameters:
         print(demand, curve, t_status)
         wn_env.step(np.full((9,), demand), [curve, t_status], 3600)
 
-    flow_rates = [
-        wn_env.recorder.get_flow_rate("9", i) for i in range(wn_env.log_step + 1)
-    ]
     plotter = major_minor_wds.plotter.ResultPlotter(wn_env)
     plotter.plot_all(ROOT_DIR / "plots")
