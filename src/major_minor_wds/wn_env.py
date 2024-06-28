@@ -183,15 +183,11 @@ class WaterNetworkEnv:
                 curve_type="HEAD",
                 xy_tuples_list=[(pump_curve.q_bep, pump_curve.h_bep)],
             )
-        water_consumption_of_junctions = {
-            junction[0]: [0] for junction in wn.junctions()
-        }
+
         return cls(
             wn=wn,
             pump_curves=pump_curves,
-            recorder=Recorder(
-                water_consumption_of_junctions=water_consumption_of_junctions,
-            ),
+            recorder=Recorder(),
         )
 
     @property
@@ -275,12 +271,7 @@ class WaterNetworkEnv:
     def reset(self) -> tuple[np.ndarray, np.ndarray]:
         self.log_step = 0
         self.time = 0
-        water_consumption_of_junctions = {
-            junction[0]: [0] for junction in self.wn.junctions()
-        }
-        self.recorder = Recorder(
-            water_consumption_of_junctions=water_consumption_of_junctions
-        )
+        self.recorder = Recorder()
         self.wn.reset_initial_values()
         return self.get_initial_minor_states(), self.get_initial_major_states()
 
@@ -324,6 +315,7 @@ class WaterNetworkEnv:
         log_step: int,
         time_period: TimePeriod = TimePeriod.DAILY,
     ) -> float:
+        # TODO das ist quatsch
         total_water_used = self.recorder.get_total_water_consumption_of_junction(
             junction, log_step
         )
@@ -390,6 +382,7 @@ class WaterNetworkEnv:
                 base=expected_demand, model=wntr.network.elements.Registry(self.wn)
             )
         )
+        junction._demand = expected_demand
 
     def set_expected_demands(
         self,
@@ -397,26 +390,34 @@ class WaterNetworkEnv:
         expected_demands: list[float],
         time_step: int,
     ) -> None:
+        rows = 2 if self.time == 0 else 1
+        index = (
+            pd.Index([self.time * time_step, (self.time + 1) * time_step])
+            if self.time == 0
+            else pd.Index([self.time * time_step])
+        )
         expected_demand_df = pd.DataFrame(
-            data=np.zeros((1, len(junctions))),
+            data=np.zeros((rows, len(junctions))),
             columns=[junction.name for junction in junctions],
-            index=pd.Index([self.time * time_step]),
+            index=index,
         )
         for junction, expected_demand in zip(junctions, expected_demands, strict=True):
             self.set_expected_demand(junction, expected_demand)
             expected_demand_df[junction.name] = expected_demand
-        self.recorder.expected_demand.append(expected_demand_df)
+        self.recorder.expected_demand.extend(
+            [expected_demand_df.iloc[[i]] for i in range(len(expected_demand_df))]
+        )
 
     def set_pump_speed(
         self, pump: wntr.network.elements.HeadPump, pump_curve: int
     ) -> None:
-        # if pump_curve == 0:
-        #     pump._internal_status = pump._user_status = (
-        #         wntr.network.base.LinkStatus.Closed
-        #     )
-        #     return
-        # pump._user_status = wntr.network.base.LinkStatus.Open
-        # pump._internal_status = wntr.network.base.LinkStatus.Active
+        if pump_curve == 0:
+            pump._internal_status = (
+                pump._user_status
+            ) = wntr.network.base.LinkStatus.Closed
+            return
+        pump._user_status = wntr.network.base.LinkStatus.Open
+        pump._internal_status = wntr.network.base.LinkStatus.Active
         pump.pump_curve_name = str(pump_curve)
         # if pump_curve == 0:
         #     pump.add_outage(self.wn, start_time=self.time, end_time=self.time + 3600)
@@ -479,9 +480,9 @@ class WaterNetworkEnv:
         if time_step is None:
             time_step = 3600
         self.log_step += 1
-        self.time += time_step
         self.apply_actions(actions_minor, actions_major, time_step)
         network_results = self.perform_simulation_step(time_step)
+        self.time += time_step
         pump_curve, tank_status = actions_major
         self.record_results(network_results, pump_curve, tank_status)
 
@@ -496,13 +497,9 @@ class WaterNetworkEnv:
         self.recorder.timestamps.append(0)
         self.recorder.tank_status.append(self.tank_pipe.initial_status)
         self.recorder.pump_curve.append("5")
-        self.recorder.expected_demand.append(
-            pd.DataFrame(
-                data=np.zeros((1, len(self.junctions))),
-                columns=[junction.name for junction in self.junctions],
-                index=pd.Index([0]),
-            )
-        )
+        self.recorder.water_consumption_of_junctions = {
+            junction[0]: [0] for junction in self.wn.junctions()
+        }
 
     def compute_water_consumption_of_junction(
         self, junction: wntr.network.Junction
@@ -517,6 +514,11 @@ class WaterNetworkEnv:
         self.wn.options.hydraulic.minimum_pressure = 5
         self.wn.options.hydraulic.pressure_exponent = 0.5
 
+        if self.log_step > 1:
+            self.wn.options.time.duration = self.time + time_step + 1
+            self.wn.options.time.hydraulic_timestep = 1
+            self.wn.options.time.report_timestep = 1
+            wntr.sim.WNTRSimulator(self.wn).run_sim()
         self.wn.options.time.duration = self.log_step * time_step
         self.wn.options.time.hydraulic_timestep = time_step
         self.wn.options.time.report_timestep = time_step

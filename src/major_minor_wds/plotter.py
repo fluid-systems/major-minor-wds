@@ -74,7 +74,11 @@ class ResultPlotter:
             self.wn_env.get_pump_efficiency(pump_curve_name, q)
             for pump_curve_name, q in zip(pump_curves, flow_rates, strict=True)
         ]
-        plt.plot(self.wn_env.recorder.hours_timestamps, pump_efficiency)
+        plt.plot(
+            self.wn_env.recorder.hours_timestamps,
+            pump_efficiency,
+            drawstyle="steps-pre",
+        )
         plt.xlabel("TIME in $h$")
         plt.ylabel("PUMP EFFICIENCY")
         if save_dir is not None:
@@ -138,13 +142,13 @@ class ResultPlotter:
         plt.plot(
             self.wn_env.recorder.hours_timestamps,
             self.wn_env.recorder.tank_status,
-            drawstyle="steps-post",
+            drawstyle="steps-pre",
             label="Tank",
         )
         plt.plot(
             self.wn_env.recorder.hours_timestamps,
             self.wn_env.recorder.pump_status,
-            drawstyle="steps-post",
+            drawstyle="steps-pre",
             label="Pump",
         )
         plt.ylabel("STATUS")
@@ -180,6 +184,7 @@ class ResultPlotter:
                 expected_demand,
                 label=junction,
                 c=color,
+                drawstyle="steps-pre",
             )
             plt.plot(
                 self.wn_env.recorder.hours_timestamps,
@@ -187,6 +192,7 @@ class ResultPlotter:
                 label=f"{junction} actual",
                 linestyle="--",
                 c=color,
+                drawstyle="steps-pre",
             )
 
         plt.xlabel("TIME in $h$")
@@ -251,6 +257,7 @@ class ResultPlotter:
                 daily_water_usage,
                 label=junction,
                 c=color,
+                drawstyle="steps-pre",
             )
 
         plt.xlabel("TIME in $h$")

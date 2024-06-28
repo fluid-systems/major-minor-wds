@@ -52,7 +52,7 @@ if __name__ == "__main__":
     parameters = itertools.product(tank_status, curves, demands)
     parameters = [
         (1, 1, 0.01),
-        (1, 5, 0.0),
+        (1, 0, 0.0),
         (1, 1, 0.02),
         (1, 1, 0.03),
         (1, 1, 0.02),
