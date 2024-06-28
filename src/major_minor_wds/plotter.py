@@ -34,8 +34,8 @@ class ResultPlotter:
         tank_level = [
             self.wn_env.recorder.get_tank_level(self.wn_env.tank, i)
             for i in range(self.len_results)
-        ]
-        plt.plot(self.wn_env.recorder.hours_timestamps, tank_level)
+        ][1:]
+        plt.plot(self.wn_env.recorder.hours_timestamps[:-1], tank_level)
         plt.ylabel("TANK LEVEL in $m$")
         plt.xlabel("TIME in $h$")
         plt.xlim(0, self.wn_env.time / 3600 + 1)

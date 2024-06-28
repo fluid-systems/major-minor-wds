@@ -218,8 +218,12 @@ class WaterNetworkEnv:
         return self.wn.get_node(self.wn.tank_name_list[0])
 
     @property
-    def tank_pipe(self) -> wntr.network.elements.Valve:
+    def tank_pipe(self) -> wntr.network.elements.Pipe:
         return self.wn.get_link("110")
+
+    @property
+    def tank_valve(self) -> wntr.network.elements.Valve:
+        return self.wn.get_link("ADDED_VALVE")
 
     @property
     def is_new_day(self) -> bool:
@@ -314,7 +318,6 @@ class WaterNetworkEnv:
         log_step: int,
         time_period: TimePeriod = TimePeriod.DAILY,
     ) -> float:
-        # TODO das ist quatsch
         total_water_used = self.recorder.get_total_water_consumption_of_junction(
             junction, log_step
         )
@@ -445,17 +448,23 @@ class WaterNetworkEnv:
     def set_tank_status(
         self, tank_pipe: wntr.network.Pipe, status: Literal[0, 1]
     ) -> None:
-        # if "tank_control" in self.wn.control_name_list:
-        #     self.wn.remove_control("tank_control")
-        # pipe_action = wntr.network.controls.ControlAction(tank_pipe, "status", status)
-        # cond = wntr.network.controls.SimTimeCondition(self.wn, "after", 0)
-        # tank_control = wntr.network.controls.Control(
-        #     cond, pipe_action, name="tank_control", priority=6
+        pipe_action = wntr.network.controls.ControlAction(tank_pipe, "status", status)
+        cond = wntr.network.controls.SimTimeCondition(self.wn, "after", 0)
+        tank_control = wntr.network.controls.Control(
+            cond, pipe_action, name="tank_control", priority=6
+        )
+        self.wn.add_control("tank_control", tank_control)
+        # pipe_setting = wntr.network.controls.ControlAction(tank_pipe, "setting", 80)
+        # cond1 = wntr.network.controls.SimTimeCondition(self.wn, "after", 0)
+        # pipe_setting_control = wntr.network.controls.Control(
+        #     cond1, pipe_setting, name="pipe_setting_control", priority=6
         # )
-        # self.wn.add_control("tank_control", tank_control)
+        # self.wn.add_control("pipe_setting_control", pipe_setting_control)
         # tank_pipe._internal_status = 2
-        tank_pipe._user_status = status
-        tank_pipe._setting = 20
+        # tank_pipe._user_status = 2
+        # tank_pipe._internal_status = 2
+        # tank_pipe._setting = 5
+
         # tank_valve._user_status = status
         # tank_valve._internal_status = status
         # tank_valve._setting = 100
