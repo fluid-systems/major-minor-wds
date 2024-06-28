@@ -41,9 +41,11 @@ class WaterNetworkM3FCEnv(gym.Env[tuple[np.ndarray, np.ndarray], tuple[float, fl
         self.actual_demand_bins = self.desired_demand_bins
         self.bins_demand = np.linspace(0, self.max_demand, self.actual_demand_bins)
 
-        # first element pump curve/status. Curve 0 is the off curve
+        # first element pump curve/status
         # second element is the tank status -> open or closed
-        self.major_action_space = Tuple([Discrete(len(pump_curves) + 1), Discrete(2)])
+        self.major_action_space = Tuple(
+            [Discrete(len(pump_curves), start=1), Discrete(2)]
+        )
         self.action_space = self.major_action_space
 
         self.actions_minor: np.ndarray | None = None
@@ -117,8 +119,8 @@ class WaterNetworkM3FCEnv(gym.Env[tuple[np.ndarray, np.ndarray], tuple[float, fl
         head = max(-1, head)
         return np.array([flow_rate, head, n, tank_filled_ratio])
 
-    def _extract_actions_major(self, action_dict: MultiAgentDict) -> tuple:
-        return action_dict
+    def _extract_actions_major(self, major_actions: ActType) -> tuple[float, float]:
+        return major_actions
 
     def _sample_minor_action_from_distribution(self, time: int) -> np.ndarray:
         normal_water_demand = np.sin(np.pi / 24 * time) * self.max_demand
@@ -158,29 +160,47 @@ class WaterNetworkM3FCEnv(gym.Env[tuple[np.ndarray, np.ndarray], tuple[float, fl
         actions_minor_t: np.ndarray,
         actions_major_t: np.ndarray,
     ) -> float:
-        pump_curve, tank_status = actions_major_t
+        pump_curve, _ = actions_major_t
+        flow_rate, _, n, _ = major_states_t_1
+
         max_demand_cost = self.max_demand * self.num_agents
-        demand_cost = (
-            min(round((minor_states_t_1 - actions_minor_t).sum(), 10), 0)
-            / max_demand_cost
+        demand_cost = self._compute_demand_cost(
+            minor_states_t_1, actions_minor_t, max_demand_cost
         )
-        flow_rate, head, n, tank_filled_ratio = major_states_t_1
         max_flow_rate = self.wn_env.get_max_flow_rate_of_pump(pump_curve)
-        unfeasible_simulation = -float(flow_rate > max_flow_rate)
-        efficiency_cost = self._get_efficiency_cost(
-            unfeasible_simulation, pump_curve, n
+        unfeasible_simulation = self._is_simulation_infeasible(flow_rate, max_flow_rate)
+        efficiency_cost = self._compute_efficiency_cost(
+            unfeasible_simulation, self.wn_env.pump_curves.n_max_global, n
         )
+        best_pump_curve = int(self.wn_env.pump_curves.get_best_pump_curve(flow_rate))
         better_efficiency_available_cost = (
-            self._compute_better_efficiency_available_cost(pump_curve, flow_rate)
+            self._compute_better_efficiency_available_cost(pump_curve, best_pump_curve)
         )
-        day_time_formatted = self.wn_env.get_formatted_datetime()
         reward = (
             2 * demand_cost
             + 2 * unfeasible_simulation
             + efficiency_cost
             + better_efficiency_available_cost
         )
+        self._print_rewards(
+            demand_cost,
+            efficiency_cost,
+            unfeasible_simulation,
+            better_efficiency_available_cost,
+            reward,
+            self.wn_env.get_formatted_datetime(),
+        )
+        return reward
 
+    def _print_rewards(
+        self,
+        demand_cost: float,
+        efficiency_cost: float,
+        unfeasible_simulation: float,
+        better_efficiency_available_cost: float,
+        reward: float,
+        day_time_formatted: str,
+    ) -> None:
         print(
             f"{day_time_formatted}: "
             f"{demand_cost = :.3f}, "
@@ -189,25 +209,36 @@ class WaterNetworkM3FCEnv(gym.Env[tuple[np.ndarray, np.ndarray], tuple[float, fl
             f"{better_efficiency_available_cost = :.3f}, "
             f"{reward = :.3f}"
         )
-        return reward
 
-    def _get_efficiency_cost(
-        self, unfeasible_simulation: float, pump_curve: int, n: float
+    def _is_simulation_infeasible(
+        self, flow_rate: float, max_flow_rate: float
     ) -> float:
-        # if pump is turned off the efficiency cost is 0
-        if pump_curve == 0:
-            return 0
-        if unfeasible_simulation < 0:
-            return -1
+        return -float(flow_rate > max_flow_rate)
+
+    def _compute_demand_cost(
+        self,
+        minor_states_t_1: np.ndarray,
+        actions_minor_t: np.ndarray,
+        max_demand_cost: float,
+    ):
         return (
-            -(self.wn_env.pump_curves.n_max_global - n)
-            / self.wn_env.pump_curves.n_max_global
+            min(round((minor_states_t_1 - actions_minor_t).sum(), 10), 0)
+            / max_demand_cost
         )
 
-    def _compute_better_efficiency_available_cost(
-        self, pump_curve: int, flow_rate: float
+    def _compute_efficiency_cost(
+        self, unfeasible_simulation: float, n_max_global: float, n: float
     ) -> float:
-        if pump_curve == 0:
-            return 0
-        best_pump_curve = int(self.wn_env.pump_curves.get_best_pump_curve(flow_rate))
+        # if pump is turned off the efficiency cost is 0
+        # if pump_curve == 0:
+        #     return 0
+        if unfeasible_simulation < 0:
+            return -1
+        return -(n_max_global - n) / n_max_global
+
+    def _compute_better_efficiency_available_cost(
+        self, pump_curve: int, best_pump_curve: int
+    ) -> float:
+        # if pump_curve == 0:
+        #     return 0
         return -float(best_pump_curve != pump_curve)

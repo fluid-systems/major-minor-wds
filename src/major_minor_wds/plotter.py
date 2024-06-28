@@ -53,8 +53,8 @@ class ResultPlotter:
         ]
         tank_filled_ratio = [
             self.wn_env.get_tank_filled_ratio(tank_level) for tank_level in tank_levels
-        ]
-        plt.plot(self.wn_env.recorder.hours_timestamps, tank_filled_ratio)
+        ][1:]
+        plt.plot(self.wn_env.recorder.hours_timestamps[:-1], tank_filled_ratio)
         plt.ylabel("TANK FILLED RATIO")
         plt.xlabel("TIME in $h$")
         if save_dir is not None:
@@ -106,6 +106,21 @@ class ResultPlotter:
         plt.ylabel("HEAD in $m$")
         if save_dir is not None:
             plt.savefig(save_dir / "pump_curves_with_op.png")
+            return self
+        plt.show()
+        return self
+
+    def plot_pump_flow_rate(self, save_dir: pl.Path | None = None) -> Self:
+        fig = plt.figure()
+        flow_rate = [
+            self.wn_env.recorder.get_flow_rate(self.wn_env.pump.name, i)
+            for i in range(self.len_results)
+        ]
+        plt.plot(self.wn_env.recorder.hours_timestamps, flow_rate)
+        plt.ylabel("FLOW RATE in $m^3/s$")
+        plt.xlabel("TIME in $h$")
+        if save_dir is not None:
+            plt.savefig(save_dir / "pump_flow_rate.png")
             return self
         plt.show()
         return self
