@@ -9,6 +9,7 @@ from ray.tune.analysis import ExperimentAnalysis
 from ray.tune.registry import register_env
 
 from major_minor_wds.major_env import WaterNetworkM3FCEnv
+from major_minor_wds.cooperative_env import WaterNetworkCooperativeEnv
 from major_minor_wds.wn_env import WaterNetworkEnv
 
 ROOT_DIR = pl.Path(__file__).parents[1]
@@ -32,9 +33,9 @@ if __name__ == "__main__":
     ]
 
     def env_creator(env_config):
-        return WaterNetworkM3FCEnv(env_config)
+        return WaterNetworkCooperativeEnv(env_config)
 
-    register_env("WaterNetworkM3FCEnv", env_creator)
+    register_env("CooEnv", env_creator)
 
     stop_time = 24 * 3600 * 2  # one episode is one week
     major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
@@ -58,7 +59,7 @@ if __name__ == "__main__":
     num_envs_per_env_runner = 1
     config = (
         PPOConfig()
-        .environment(env="WaterNetworkM3FCEnv", env_config=env_config)
+        .environment(env="CooEnv", env_config=env_config)
         .framework("torch")
         .resources()
         .fault_tolerance(ignore_env_runner_failures=True)

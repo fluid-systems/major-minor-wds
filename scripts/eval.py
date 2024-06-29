@@ -29,7 +29,7 @@ pump_points = [
     (0.115, 114.05),
     (0.12, 124.18),
 ]
-checkpoint_dir = RESULT_DIR / "PPO_2024-06-24_22-44-51"
+checkpoint_dir = RESULT_DIR / "PPO_2024-06-29_10-43-29"
 experiment = ExperimentAnalysis(checkpoint_dir)
 best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
 best_checkpoint = pl.Path(best_trial.checkpoint.path) / "policies" / "default_policy"
@@ -72,4 +72,4 @@ print(f"Episode reward: {cumulative_reward}")
 
 plotter = ResultPlotter(env.wn_env)
 plotter._plot_rewards(rewards)
-plotter.plot_all(PLOT_DIR)
+plotter.plot_all()

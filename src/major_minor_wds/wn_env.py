@@ -28,7 +28,7 @@ class Recorder:
     leak_demand: list[pd.DataFrame] = dataclasses.field(default_factory=list)
     expected_demand: list[pd.DataFrame] = dataclasses.field(default_factory=list)
     water_consumption_of_junctions: dict[str, list[float]] = dataclasses.field(
-        default_factory=list
+        default_factory=dict
     )
     pump_curve: list[str] = dataclasses.field(default_factory=list)
     tank_status: list[int] = dataclasses.field(default_factory=list)
@@ -182,7 +182,7 @@ class WaterNetworkEnv:
                 curve_type="HEAD",
                 xy_tuples_list=[(pump_curve.q_bep, pump_curve.h_bep)],
             )
-
+        wn.get_node(wn.tank_name_list[0]).min_level = 0
         return cls(
             wn=wn,
             pump_curves=pump_curves,
@@ -279,7 +279,7 @@ class WaterNetworkEnv:
         return self.get_initial_minor_states(), self.get_initial_major_states()
 
     def get_initial_minor_states(self) -> np.ndarray:
-        return np.zeros((len(self.junctions), 3))
+        return np.zeros((len(self.junctions), 2))
 
     def get_initial_major_states(self) -> np.ndarray:
         return np.array([0.0, 0.0, 0.0, self.get_tank_filled_ratio(self.tank.level)])
@@ -300,7 +300,7 @@ class WaterNetworkEnv:
     ) -> np.ndarray:
         if log_step is None:
             log_step = self.log_step
-        if log_step < 0:
+        if log_step == 0:
             return self.get_initial_water_used_state()
         return np.array(
             [
@@ -339,7 +339,7 @@ class WaterNetworkEnv:
     def get_demand_state(self, log_step: int | None = None) -> np.ndarray:
         if log_step is None:
             log_step = self.log_step
-        if log_step < 0:
+        if log_step == 0:
             return self.get_initial_demand_state()
         return np.array(
             [
@@ -414,11 +414,14 @@ class WaterNetworkEnv:
         self, pump: wntr.network.elements.HeadPump, pump_curve: int
     ) -> None:
         if pump_curve == 0:
-            pump._user_status = wntr.network.base.LinkStatus.Closed
+            pump._user_status = (
+                pump._internal_status
+            ) = wntr.network.base.LinkStatus.Closed
             return
         pump._user_status = wntr.network.base.LinkStatus.Open
-        # pump._internal_status = wntr.network.base.LinkStatus.Active
+        pump._internal_status = wntr.network.base.LinkStatus.Active
         pump.pump_curve_name = str(pump_curve)
+
         # if pump_curve == 0:
         #     pump.add_outage(self.wn, start_time=self.time, end_time=self.time + 3600)
         #     pump._initial_status = wntr.network.base.LinkStatus.Closed
@@ -448,12 +451,13 @@ class WaterNetworkEnv:
     def set_tank_status(
         self, tank_pipe: wntr.network.Pipe, status: Literal[0, 1]
     ) -> None:
-        pipe_action = wntr.network.controls.ControlAction(tank_pipe, "status", status)
-        cond = wntr.network.controls.SimTimeCondition(self.wn, "after", 0)
-        tank_control = wntr.network.controls.Control(
-            cond, pipe_action, name="tank_control", priority=6
-        )
-        self.wn.add_control("tank_control", tank_control)
+        return
+        # pipe_action = wntr.network.controls.ControlAction(tank_pipe, "status", 1)
+        # cond = wntr.network.controls.SimTimeCondition(self.wn, "after", 0)
+        # tank_control = wntr.network.controls.Control(
+        #     cond, pipe_action, name="tank_control", priority=6
+        # )
+        # self.wn.add_control("tank_control", tank_control)
         # pipe_setting = wntr.network.controls.ControlAction(tank_pipe, "setting", 80)
         # cond1 = wntr.network.controls.SimTimeCondition(self.wn, "after", 0)
         # pipe_setting_control = wntr.network.controls.Control(

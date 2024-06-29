@@ -86,8 +86,9 @@ class WaterNetworkCooperativeEnv(gym.Env):
     ) -> tuple[ObsType, dict[str, Any]]:
         super().reset(seed=seed, options=options)
         self.wn_env.reset()
-        # TODO better initial state
-        return self.observation_space.sample(), {}
+        initial_minor_states = self._get_mean_field()
+        initial_major_states = self.wn_env.get_initial_major_states()
+        return (initial_minor_states, initial_major_states), {}
 
     def step(
         self, actions: ActType
@@ -108,7 +109,7 @@ class WaterNetworkCooperativeEnv(gym.Env):
         terminated = truncated = self.wn_env.time >= self.stop_time
         return obs, reward, terminated, truncated, {}
 
-    def _get_observations(self) -> tuple[np.ndarray, np.ndarray]:
+    def _get_observations(self) -> tuple[tuple[np.ndarray, np.ndarray], np.ndarray]:
         return self._get_mean_field(), self._get_major_observation()
 
     def _get_major_observation(self) -> np.ndarray:
@@ -149,14 +150,22 @@ class WaterNetworkCooperativeEnv(gym.Env):
         minor_actions = self.bins_demand[minor_actions]
         return minor_actions, major_actions
 
-    def _get_mean_field(self) -> np.ndarray:
+    def _get_mean_field(self) -> tuple[np.ndarray, np.ndarray]:
         discretized_minor_states = self._get_discretized_minor_states()
-        # TODO how to handle different number of bins for different dimensions?
-        states, _ = discretized_minor_states.shape
-        mean_field = np.zeros((states, self.actual_demand_bins))
+        demand_states = discretized_minor_states[0]
+        water_usage_states = discretized_minor_states[1]
+        return self._get_mean_field_from_states_dist(
+            demand_states, self.desired_demand_bins
+        ), self._get_mean_field_from_states_dist(
+            water_usage_states, self.number_of_water_usage_bins
+        )
+
+    def _get_mean_field_from_states_dist(
+        self, discretized_states: np.ndarray, bins: int
+    ) -> np.ndarray:
+        mean_field = np.zeros(bins)
         for i in range(self.num_agents):
-            for state in range(states):
-                mean_field[state, discretized_minor_states[state, i]] += 1
+            mean_field[discretized_states[i] - 1] += 1
         mean_field /= self.num_agents
         return mean_field
 
@@ -210,6 +219,7 @@ class WaterNetworkCooperativeEnv(gym.Env):
         )
 
     def _compute_usage_cost(self, water_usage: np.ndarray) -> float:
+        # TODO overthink this. This wont work
         if not self.wn_env.is_last_event_today(self.step_size):
             return 0.0
         return (

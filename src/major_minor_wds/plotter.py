@@ -301,7 +301,7 @@ class ResultPlotter:
 
     def _plot_rewards(self, reward: list[float]) -> Self:
         fig = plt.figure()
-        plt.plot(self.wn_env.recorder.hours_timestamps, reward)
+        plt.plot(self.wn_env.recorder.hours_timestamps[:-1], reward)
         plt.xlabel("TIME in $h$")
         plt.ylabel("REWARD")
         plt.show()

@@ -53,23 +53,16 @@ if __name__ == "__main__":
     parameters = [
         (1, 5, 0.01),
         (1, 5, 0.02),
-        (0, 5, 0.02),
-        (0, 5, 0.02),
-        (0, 5, 0.02),
+        (1, 0, 0.02),
         (1, 5, 0.02),
-        (1, 5, 0.02),
-        (1, 5, 0.02),
-        (1, 5, 0.02),
-        (1, 5, 0.02),
-        (1, 5, 0.02),
-        (1, 5, 0.02),
-        (1, 5, 0.02),
+        (1, 0, 0.00),
         (1, 5, 0.00),
-        (1, 5, 0.00),
+        (1, 9, 0.02),
+        (1, 9, 0.02),
     ]
     for t_status, curve, demand in parameters:
         print(demand, curve, t_status)
         wn_env.step(np.full((9,), demand), [curve, t_status], 3600)
 
     plotter = major_minor_wds.plotter.ResultPlotter(wn_env)
-    plotter.plot_all(ROOT_DIR / "plots")
+    plotter.plot_all()
