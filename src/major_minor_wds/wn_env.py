@@ -160,6 +160,7 @@ class WaterNetworkEnv:
     recorder: Recorder
     time: int = 0
     log_step: int = 0
+    network_setup: wntr.sim.WNTRSimulator | None = None
 
     @classmethod
     def from_file(
@@ -544,8 +545,9 @@ class WaterNetworkEnv:
         self.wn.options.time.report_timestep = time_step
 
         self.wn.options.hydraulic.demand_model = "PDD"
-        network_setup = wntr.sim.WNTRSimulator(self.wn)
-        return network_setup.run_sim()
+        if self.network_setup is None:
+            self.network_setup = wntr.sim.WNTRSimulator(self.wn)
+        return self.network_setup.run_sim()
 
     def record_results(
         self,
