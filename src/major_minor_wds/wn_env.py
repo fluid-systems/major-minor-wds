@@ -253,6 +253,11 @@ class WaterNetworkEnv:
         _datetime = self.get_datetime(time)
         return _datetime.time()
 
+    def set_init_tank_level_ratio(self, tank_level_ratio: float) -> None:
+        self.tank.init_level = self.tank.min_level + tank_level_ratio * (
+            self.tank.max_level - self.tank.min_level
+        )
+
     def get_min_tank_level(self) -> float:
         return self.tank.min_level
 
@@ -451,7 +456,8 @@ class WaterNetworkEnv:
     def set_tank_status(
         self, tank_pipe: wntr.network.Pipe, status: Literal[0, 1]
     ) -> None:
-        return
+        control = wntr.network.controls.ControlAction(tank_pipe, "status", status)
+        control.run_control_action()
         # pipe_action = wntr.network.controls.ControlAction(tank_pipe, "status", 1)
         # cond = wntr.network.controls.SimTimeCondition(self.wn, "after", 0)
         # tank_control = wntr.network.controls.Control(
@@ -469,7 +475,7 @@ class WaterNetworkEnv:
         # tank_pipe._internal_status = 2
         # tank_pipe._setting = 5
 
-        # tank_valve._user_status = status
+        tank_pipe._user_status = status
         # tank_valve._internal_status = status
         # tank_valve._setting = 100
         # tank_pipe._internal_status = status

@@ -29,13 +29,13 @@ pump_points = [
     (0.115, 114.05),
     (0.12, 124.18),
 ]
-checkpoint_dir = RESULT_DIR / "PPO_2024-06-29_10-43-29"
+checkpoint_dir = RESULT_DIR / "PPO_2024-06-24_22-44-51"
 experiment = ExperimentAnalysis(checkpoint_dir)
 best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
 best_checkpoint = pl.Path(best_trial.checkpoint.path) / "policies" / "default_policy"
 assert best_checkpoint.exists(), "Checkpoint directory does not exist"
 restored_policy = Policy.from_checkpoint(best_checkpoint)
-stop_time = 24 * 3600 * 2  # one epoch is 24 hours
+stop_time = 24 * 3600 * 7  # one epoch is 24 hours
 major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
 minor_time_step = 3600  # minor agents are updated every hour
 env_config = {
@@ -51,7 +51,7 @@ env_config = {
 }
 env = WaterNetworkM3FCEnv(env_config)
 
-obs, _ = env.reset()
+obs, _ = env.reset(options={"init_tank_level_ratio": 1})
 done = False
 cumulative_reward = 0
 rewards = []

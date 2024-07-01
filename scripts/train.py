@@ -33,9 +33,9 @@ if __name__ == "__main__":
     ]
 
     def env_creator(env_config):
-        return WaterNetworkCooperativeEnv(env_config)
+        return WaterNetworkM3FCEnv(env_config)
 
-    register_env("CooEnv", env_creator)
+    register_env("MajorEnv", env_creator)
 
     stop_time = 24 * 3600 * 2  # one episode is one week
     major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
@@ -59,7 +59,7 @@ if __name__ == "__main__":
     num_envs_per_env_runner = 1
     config = (
         PPOConfig()
-        .environment(env="CooEnv", env_config=env_config)
+        .environment(env="MajorEnv", env_config=env_config)
         .framework("torch")
         .resources()
         .fault_tolerance(ignore_env_runner_failures=True)

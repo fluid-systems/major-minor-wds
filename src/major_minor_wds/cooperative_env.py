@@ -7,9 +7,10 @@ from gymnasium.core import ActType, ObsType
 from gymnasium.spaces import Box, Discrete, Tuple
 
 from major_minor_wds.wn_env import WaterNetworkEnv
+from major_minor_wds.base_env import BaseEnv
 
 
-class WaterNetworkCooperativeEnv(gym.Env):
+class WaterNetworkCooperativeEnv(gym.Env, BaseEnv):
     def __init__(
         self,
         env_config: dict[str, Any],
@@ -191,51 +192,43 @@ class WaterNetworkCooperativeEnv(gym.Env):
         actions_minor_t: np.ndarray,
         actions_major_t: np.ndarray,
     ) -> float:
-        demand_cost = self._compute_demand_cost(minor_states_t_1[0], actions_minor_t)
-        usage_cost = self._compute_usage_cost(minor_states_t_1[1])
-        flow_rate, head, n, tank_filled_ratio = major_states_t_1
-        unfeasible_simulation = -float(flow_rate < 0 or head < 0)
-        efficiency_cost = self._get_efficiency_cost(unfeasible_simulation, flow_rate, n)
-        day_time_formatted = self.wn_env.get_formatted_datetime()
-        reward = (
-            2 * demand_cost + usage_cost + 2 * unfeasible_simulation + efficiency_cost
+        pump_curve, _ = actions_major_t
+        flow_rate, _, n, tank_filled_ratio = major_states_t_1
+
+        max_demand_cost = self.max_demand * self.num_agents
+        demand_cost = self._compute_demand_cost(
+            minor_states_t_1[0], actions_minor_t, max_demand_cost
         )
-        print(
-            f"{day_time_formatted}: "
-            f"{demand_cost = :.3f}, "
-            f"{efficiency_cost = :.3f}, "
-            f"{unfeasible_simulation = :.3f}, "
-            f"{usage_cost = :.3f}, "
-            f"{reward = :.3f}"
+        max_flow_rate = self.wn_env.get_max_flow_rate_of_pump(pump_curve)
+        unfeasible_simulation = self._is_simulation_infeasible(flow_rate, max_flow_rate)
+        efficiency_cost = self._compute_efficiency_cost(
+            unfeasible_simulation, self.wn_env.pump_curves.n_max_global, n, pump_curve
+        )
+        best_pump_curve = int(self.wn_env.pump_curves.get_best_pump_curve(flow_rate))
+        better_efficiency_available_cost = (
+            self._compute_better_efficiency_available_cost(pump_curve, best_pump_curve)
+        )
+        tank_filled_ratio_too_low_cost = min(-1 + 5 * tank_filled_ratio, 0)
+        usage_cost = self._compute_usage_cost(
+            minor_states_t_1[1],
+            self.wn_env.is_last_event_today(self.step_size),
+            self.normal_daily_water_usage,
+            self.num_agents,
+        )
+        number_of_steps_per_day = 24 * 3600 / self.step_size
+        reward = (
+            2 * demand_cost
+            + 2 * unfeasible_simulation
+            + efficiency_cost
+            + tank_filled_ratio_too_low_cost
+            + usage_cost * number_of_steps_per_day
+        )
+        self._print_rewards(
+            demand_cost,
+            efficiency_cost,
+            unfeasible_simulation,
+            better_efficiency_available_cost,
+            reward,
+            self.wn_env.get_formatted_datetime(),
         )
         return reward
-
-    def _compute_demand_cost(
-        self, desired_demand: np.ndarray, actual_demand: np.ndarray
-    ) -> float:
-        max_demand_cost = self.max_demand * self.num_agents
-        return (
-            min(round((desired_demand - actual_demand).sum(), 10), 0) / max_demand_cost
-        )
-
-    def _compute_usage_cost(self, water_usage: np.ndarray) -> float:
-        # TODO overthink this. This wont work
-        if not self.wn_env.is_last_event_today(self.step_size):
-            return 0.0
-        return (
-            -np.abs(water_usage - self.normal_daily_water_usage)
-            / self.normal_daily_water_usage
-        ).sum() / self.num_agents
-
-    def _get_efficiency_cost(
-        self, unfeasible_simulation: float, flow_rate: float, n: float
-    ) -> float:
-        if unfeasible_simulation < 0:
-            return -1
-        # if pump is turned off the efficiency cost is 0
-        if np.isclose(flow_rate, 0, 1e-6):
-            return 0
-        return (
-            -(self.wn_env.pump_curves.n_max_global - n)
-            / self.wn_env.pump_curves.n_max_global
-        )

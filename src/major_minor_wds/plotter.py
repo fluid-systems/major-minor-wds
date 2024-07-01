@@ -116,7 +116,9 @@ class ResultPlotter:
             self.wn_env.recorder.get_flow_rate(self.wn_env.pump.name, i)
             for i in range(self.len_results)
         ]
-        plt.plot(self.wn_env.recorder.hours_timestamps, flow_rate)
+        plt.plot(
+            self.wn_env.recorder.hours_timestamps, flow_rate, drawstyle="steps-pre"
+        )
         plt.ylabel("FLOW RATE in $m^3/s$")
         plt.xlabel("TIME in $h$")
         if save_dir is not None:

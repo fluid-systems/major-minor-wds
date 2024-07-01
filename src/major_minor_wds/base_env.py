@@ -27,21 +27,24 @@ class BaseEnv:
 
     def _compute_demand_cost(
         self,
-        minor_states_t_1: np.ndarray,
-        actions_minor_t: np.ndarray,
+        actual_demand: np.ndarray,
+        desired_demand: np.ndarray,
         max_demand_cost: float,
     ):
         return (
-            min(round((minor_states_t_1 - actions_minor_t).sum(), 10), 0)
-            / max_demand_cost
+            min(round((actual_demand - desired_demand).sum(), 10), 0) / max_demand_cost
         )
 
     def _compute_efficiency_cost(
-        self, unfeasible_simulation: float, n_max_global: float, n: float
+        self,
+        unfeasible_simulation: float,
+        n_max_global: float,
+        n: float,
+        pump_curve: int,
     ) -> float:
         # if pump is turned off the efficiency cost is 0
-        # if pump_curve == 0:
-        #     return 0
+        if pump_curve == 0:
+            return 0
         if unfeasible_simulation < 0:
             return -1
         return -(n_max_global - n) / n_max_global
@@ -49,6 +52,19 @@ class BaseEnv:
     def _compute_better_efficiency_available_cost(
         self, pump_curve: int, best_pump_curve: int
     ) -> float:
-        # if pump_curve == 0:
-        #     return 0
+        if pump_curve == 0:
+            return 0
         return -float(best_pump_curve != pump_curve)
+
+    def _compute_usage_cost(
+        self,
+        water_usage: np.ndarray,
+        last_event_today: bool,
+        normal_daily_water_usage: float,
+        num_agents: int,
+    ) -> float:
+        if not last_event_today:
+            return 0.0
+        return (
+            -np.abs(water_usage - normal_daily_water_usage) / normal_daily_water_usage
+        ).sum() / num_agents
