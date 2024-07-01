@@ -156,11 +156,11 @@ class PumpCurves:
 @dataclasses.dataclass
 class WaterNetworkEnv:
     wn: wntr.network.WaterNetworkModel
+    simulator: wntr.sim.WNTRSimulator
     pump_curves: PumpCurves
     recorder: Recorder
     time: int = 0
     log_step: int = 0
-    network_setup: wntr.sim.WNTRSimulator | None = None
 
     @classmethod
     def from_file(
@@ -184,8 +184,10 @@ class WaterNetworkEnv:
                 xy_tuples_list=[(pump_curve.q_bep, pump_curve.h_bep)],
             )
         wn.get_node(wn.tank_name_list[0]).min_level = 0
+        simulator = wntr.sim.WNTRSimulator(wn)
         return cls(
             wn=wn,
+            simulator=simulator,
             pump_curves=pump_curves,
             recorder=Recorder(),
         )
@@ -282,6 +284,7 @@ class WaterNetworkEnv:
         self.time = 0
         self.recorder = Recorder()
         self.wn.reset_initial_values()
+        self.simulator = wntr.sim.WNTRSimulator(self.wn)
         return self.get_initial_minor_states(), self.get_initial_major_states()
 
     def get_initial_minor_states(self) -> np.ndarray:
@@ -545,9 +548,7 @@ class WaterNetworkEnv:
         self.wn.options.time.report_timestep = time_step
 
         self.wn.options.hydraulic.demand_model = "PDD"
-        if self.network_setup is None:
-            self.network_setup = wntr.sim.WNTRSimulator(self.wn)
-        return self.network_setup.run_sim()
+        return self.simulator.run_sim()
 
     def record_results(
         self,

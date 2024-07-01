@@ -53,7 +53,9 @@ if __name__ == "__main__":
     tank_status = [1, 0]
     parameters = itertools.product(tank_status, curves, demands)
     parameters = [
-        (1, 0, 0.02),
+        (1, 0, 0.04),
+        (1, 0, 0.04),
+        (1, 0, 0.04),
         (0, 5, 0.02),
         (0, 0, 0.00),
         (1, 5, 0.00),
@@ -65,4 +67,4 @@ if __name__ == "__main__":
         wn_env.step(np.full((9,), demand), [curve, t_status], 3600)
 
     plotter = major_minor_wds.plotter.ResultPlotter(wn_env)
-    plotter.plot_all(PLOT_DIR)
+    plotter.plot_all()
