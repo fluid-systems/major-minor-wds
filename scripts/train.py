@@ -8,8 +8,8 @@ from ray.rllib.policy.policy import Policy
 from ray.tune.analysis import ExperimentAnalysis
 from ray.tune.registry import register_env
 
+from major_minor_wds.cooperative_env import WaterNetworkM3FCEnv
 from major_minor_wds.major_env import WaterNetworkM3FCEnv
-from major_minor_wds.cooperative_env import WaterNetworkCooperativeEnv
 from major_minor_wds.wn_env import WaterNetworkEnv
 
 ROOT_DIR = pl.Path(__file__).parents[1]
@@ -33,9 +33,9 @@ if __name__ == "__main__":
     ]
 
     def env_creator(env_config):
-        return WaterNetworkCooperativeEnv(env_config)
+        return WaterNetworkM3FCEnv(env_config)
 
-    register_env("CooEnv", env_creator)
+    register_env("MajorEnv", env_creator)
 
     stop_time = 24 * 3600 * 2  # one episode is one week
     major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
@@ -51,6 +51,7 @@ if __name__ == "__main__":
         "minor_time_step": minor_time_step,
         "stop_time": stop_time,
         "max_demand": 0.01,
+        "aggregate_demand": True,
     }
 
     train_batch_size = int(steps_per_episode * 20)
