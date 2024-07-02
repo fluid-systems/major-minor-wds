@@ -88,6 +88,8 @@ class WaterNetworkM3FCEnv(
     ) -> tuple[ObsType, dict[str, Any]]:
         super().reset(seed=seed, options=options)
         self.wn_env.reset()
+        if options is None:
+            options = {}
         max_demand = options.get("max_demand", None)
         self._update_max_demand(max_demand)
         init_tank_level_ratio = options.get("init_tank_level_ratio", None)
@@ -202,14 +204,16 @@ class WaterNetworkM3FCEnv(
             2 * demand_cost
             + 2 * unfeasible_simulation
             + efficiency_cost
-            + 0.1 * better_efficiency_available_cost
+            # + 0.1 * better_efficiency_available_cost
             + tank_filled_ratio_too_low_cost
         )
         self._print_rewards(
-            demand_cost,
-            efficiency_cost,
-            unfeasible_simulation,
-            better_efficiency_available_cost,
+            {
+                "demand_cost": 2 * demand_cost,
+                "unfeasible_simulation": 2 * unfeasible_simulation,
+                "efficiency_cost": efficiency_cost,
+                "tank_filled_ratio_too_low_cost": tank_filled_ratio_too_low_cost,
+            },
             reward,
             self.wn_env.get_formatted_datetime(),
         )

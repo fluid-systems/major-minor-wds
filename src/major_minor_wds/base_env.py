@@ -4,21 +4,15 @@ import numpy as np
 class BaseEnv:
     def _print_rewards(
         self,
-        demand_cost: float,
-        efficiency_cost: float,
-        unfeasible_simulation: float,
-        better_efficiency_available_cost: float,
+        rewards: dict[str, float],
         reward: float,
         day_time_formatted: str,
     ) -> None:
-        print(
-            f"{day_time_formatted}: "
-            f"{demand_cost = :.3f}, "
-            f"{efficiency_cost = :.3f}, "
-            f"{unfeasible_simulation = :.3f}, "
-            f"{better_efficiency_available_cost = :.3f}, "
-            f"{reward = :.3f}"
-        )
+        msg = f"{day_time_formatted}: "
+        for key, value in rewards.items():
+            msg += f"{key} = {value:.3f}, "
+        msg += f"{reward = :.3f}"
+        print(msg)
 
     def _is_simulation_infeasible(
         self, flow_rate: float, max_flow_rate: float

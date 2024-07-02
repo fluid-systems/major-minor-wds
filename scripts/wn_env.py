@@ -53,8 +53,12 @@ if __name__ == "__main__":
     tank_status = [1, 0]
     parameters = itertools.product(tank_status, curves, demands)
     parameters = [
-        (1, 0, 0.04),
-        (1, 0, 0.04),
+        (1, 9, 0.00),
+        (1, 9, 0.00),
+        (1, 9, 0.00),
+        (1, 9, 0.00),
+        (1, 0, 0.00),
+        (1, 0, 0.00),
         (1, 0, 0.04),
         (0, 5, 0.02),
         (0, 0, 0.00),

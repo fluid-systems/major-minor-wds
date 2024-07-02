@@ -95,7 +95,6 @@ class WaterNetworkCooperativeEnv(gym.Env, BaseEnv):
         self, actions: ActType
     ) -> tuple[ObsType, SupportsFloat, bool, bool, dict[str, Any]]:
         actions_minor, actions_major = self._extract_actions(actions)
-        actions_major = (0, 0)
         self.wn_env.step(actions_minor, actions_major, self.major_time_step)
         obs = self._get_observations()
         # TODO check if correct demands are retrieved
@@ -224,10 +223,13 @@ class WaterNetworkCooperativeEnv(gym.Env, BaseEnv):
             + usage_cost * number_of_steps_per_day
         )
         self._print_rewards(
-            demand_cost,
-            efficiency_cost,
-            unfeasible_simulation,
-            better_efficiency_available_cost,
+            {
+                "demand_cost": 2 * demand_cost,
+                "unfeasible_simulation": 2 * unfeasible_simulation,
+                "efficiency_cost": efficiency_cost,
+                "tank_filled_ratio_too_low_cost": tank_filled_ratio_too_low_cost,
+                "usage_cost": usage_cost,
+            },
             reward,
             self.wn_env.get_formatted_datetime(),
         )
