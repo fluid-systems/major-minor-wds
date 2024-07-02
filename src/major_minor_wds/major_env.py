@@ -14,7 +14,10 @@ from major_minor_wds.wn_env import WaterNetworkEnv
 
 
 class WaterNetworkM3FCEnv(
-    gym.Env[tuple[np.ndarray, np.ndarray], tuple[float, float]], BaseEnv
+    gym.Env[
+        tuple[np.ndarray, np.ndarray] | tuple[float, np.ndarray], tuple[float, float]
+    ],
+    BaseEnv,
 ):
     def __init__(
         self,
@@ -36,10 +39,11 @@ class WaterNetworkM3FCEnv(
         self.stop_time: int = env_config.get("stop_time", 24 * 3600)
         self.num_agents = len(self.wn_env.junctions)
 
+        self.aggregate_demand: bool = env_config.get("aggregate_demand", False)
+
         self.desired_demand_bins: int = env_config.get("desired_demand_bins", 11)
         self.initial_max_demand: float = env_config.get("max_demand", 0.01)
         self.max_demand: float = self.initial_max_demand
-        self.aggregate_demand: bool = env_config.get("aggregate_demand", False)
         self.max_total_demand = self.max_demand * self.num_agents
 
         self.actual_demand_bins = self.desired_demand_bins
@@ -55,7 +59,8 @@ class WaterNetworkM3FCEnv(
         self.actions_minor: np.ndarray | None = None
 
         # TODO check dimensions: Should be self.actual_demand_bins+1
-        self.mean_field_space = Box(0, 1, shape=(self.actual_demand_bins,))
+        self.demand_mean_field_space = Box(0, 1, shape=(self.actual_demand_bins,))
+        self.demand_space = Box(0, (self.max_demand + 1) * self.num_agents, shape=(1,))
 
         self.major_observation_space = Box(
             low=np.array(
@@ -76,9 +81,14 @@ class WaterNetworkM3FCEnv(
             ),
             shape=(4,),
         )
-        self.observation_space = Tuple(
-            [self.mean_field_space, self.major_observation_space]
-        )
+        if self.aggregate_demand:
+            self.observation_space = Tuple(
+                [self.demand_space, self.major_observation_space]
+            )
+        else:
+            self.observation_space = Tuple(
+                [self.demand_mean_field_space, self.major_observation_space]
+            )
 
     def reset(
         self,
@@ -94,7 +104,11 @@ class WaterNetworkM3FCEnv(
         self._update_max_demand(max_demand)
         init_tank_level_ratio = options.get("init_tank_level_ratio", None)
         self._update_init_tank_level(init_tank_level_ratio)
-        initial_minor_states = self._get_mean_field()
+        initial_minor_states = (
+            self._get_aggregate_demand_state()
+            if self.aggregate_demand
+            else self._get_mean_field()
+        )
         initial_major_states = self.wn_env.get_initial_major_states()
         return (initial_minor_states, initial_major_states), {}
 
@@ -133,7 +147,11 @@ class WaterNetworkM3FCEnv(
         terminated = truncated = self.wn_env.time >= self.stop_time
         return obs, reward, terminated, truncated, {}
 
-    def _get_observations(self) -> tuple[np.ndarray, np.ndarray]:
+    def _get_observations(
+        self,
+    ) -> tuple[np.ndarray, np.ndarray] | tuple[float, np.ndarray]:
+        if self.aggregate_demand:
+            return self._get_aggregate_demand_state(), self._get_major_observation()
         return self._get_mean_field(), self._get_major_observation()
 
     def _get_major_observation(self) -> np.ndarray:
@@ -158,7 +176,7 @@ class WaterNetworkM3FCEnv(
 
     def _get_mean_field(self) -> np.ndarray:
         discretized_minor_states = self._get_discretized_minor_states()
-        mean_field = np.zeros(self.mean_field_space.shape)
+        mean_field = np.zeros(self.demand_mean_field_space.shape)
         for i in range(self.num_agents):
             mean_field[discretized_minor_states[i] - 1] += 1
         mean_field /= self.num_agents
@@ -170,6 +188,9 @@ class WaterNetworkM3FCEnv(
             np.digitize(minor_states, self.bins_demand, right=False),
         )  # TODO check right = False or True, what makes the most sense??
         return discretized_minor_states
+
+    def _get_aggregate_demand_state(self) -> float:
+        return self.wn_env.get_demand_state().sum()
 
     def render(self) -> None:
         pass
@@ -188,7 +209,9 @@ class WaterNetworkM3FCEnv(
 
         max_demand_cost = self.max_demand * self.num_agents
         demand_cost = self._compute_demand_cost(
-            minor_states_t_1, actions_minor_t, max_demand_cost
+            minor_states_t_1,
+            actions_minor_t,
+            max_demand_cost,
         )
         max_flow_rate = self.wn_env.get_max_flow_rate_of_pump(pump_curve)
         unfeasible_simulation = self._is_simulation_infeasible(flow_rate, max_flow_rate)

@@ -39,8 +39,9 @@ env_config = {
     "minor_time_step": minor_time_step,
     "stop_time": stop_time,
     "max_demand": 0.01,
+    "aggregate_demand": True,
 }
-env = WaterNetworkCooperativeEnv(env_config)
+env = WaterNetworkM3FCEnv(env_config)
 
 obs, _ = env.reset()
 done = False
