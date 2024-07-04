@@ -46,7 +46,7 @@ def get_n_max(q_bep: float, q_bep_global: float, n_max_global: float) -> float:
 
 
 def plot_curves(
-    pump_points: list[tuple[float, float]], q_peb_global: float, n_max_global: float
+    pump_points: list[tuple[float, float]], q_bep_global: float, n_max_global: float
 ) -> None:
     fig, ax = plt.subplots()
     colors = [
@@ -67,15 +67,35 @@ def plot_curves(
         ax.plot(q, h, "o", color=color)
         ax2 = ax.twinx()
         ax2.set_ylim(0, 1)
-        n_max = round(get_n_max(q, q_peb_global, n_max_global), 3)
+        n_max = round(get_n_max(q, q_bep_global, n_max_global), 3)
         ax2.plot(
             *compute_efficiency_curve(q, n_max, compute_q_max(q, h)),
             "--",
             color=color,
         )
+
     ax.legend()
     ax.grid(True, which="both", linestyle=":", linewidth=0.5)
     plt.show()
 
 
-plot_curves(pump_points, q_peb_global=0.095, n_max_global=0.9)
+def plot_power_usage(
+    pump_points: list[tuple[float, float]], q_bep_global: float, n_max_global: float
+) -> None:
+    fig, ax = plt.subplots()
+
+    for q_bep, h_bep in pump_points:
+        q, h = compute_curve(q_bep, h_bep)
+        n_max = round(get_n_max(q_bep, q_bep_global, n_max_global), 3)
+        _, n = compute_efficiency_curve(q_bep, n_max, compute_q_max(q_bep, h_bep))
+        power = 1000 * 9.81 * h * q / n / 1000
+        ax.plot(q, power, label=f"({q_bep}, {h_bep})")
+
+    ax.legend()
+    plt.xlabel("Flow rate [m³/s]")
+    plt.ylabel("Power usage [kW]")
+    plt.show()
+
+
+plot_curves(pump_points, q_bep_global=0.095, n_max_global=0.9)
+plot_power_usage(pump_points, q_bep_global=0.095, n_max_global=0.9)

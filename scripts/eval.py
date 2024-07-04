@@ -10,8 +10,9 @@ from ray.tune.logger import pretty_print
 from ray.tune.registry import register_env
 
 from major_minor_wds.major_env import WaterNetworkM3FCEnv
-from major_minor_wds.plotter import ResultPlotter
 from major_minor_wds.wn_env import WaterNetworkEnv
+from major_minor_wds.plotter import ResultPlotter
+from major_minor_wds.cooperative_env import WaterNetworkCooperativeEnv
 
 ROOT_DIR = pl.Path(__file__).parents[1]
 DATA_DIR = ROOT_DIR / "data"
@@ -29,13 +30,20 @@ pump_points = [
     (0.115, 114.05),
     (0.12, 124.18),
 ]
-checkpoint_dir = RESULT_DIR / "PPO_2024-07-01_17-45-37"
+checkpoint_dir = RESULT_DIR / "PPO_2024-07-02_13-55-21"
 experiment = ExperimentAnalysis(checkpoint_dir)
 best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
 best_checkpoint = pl.Path(best_trial.checkpoint.path) / "policies" / "default_policy"
 assert best_checkpoint.exists(), "Checkpoint directory does not exist"
 restored_policy = Policy.from_checkpoint(best_checkpoint)
-stop_time = 24 * 3600 * 1  # one epoch is 24 hours
+restored_policy = Policy.from_checkpoint(
+    checkpoint_dir
+    / "PPO_MajorEnv_f8b09_00000_0_2024-07-02_13-55-26"
+    / "checkpoint_000120"
+    / "policies"
+    / "default_policy"
+)
+stop_time = 24 * 3600 * 2  # one epoch is 24 hours
 major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
 minor_time_step = 3600  # minor agents are updated every hour
 env_config = {
@@ -48,23 +56,17 @@ env_config = {
     "minor_time_step": minor_time_step,
     "stop_time": stop_time,
     "max_demand": 0.01,
+    "aggregate_demand": True,
 }
 env = WaterNetworkM3FCEnv(env_config)
 
-obs, _ = env.reset(options={"init_tank_level_ratio": 0.2, "max_demand": 0.01})
+obs, _ = env.reset(options={"init_tank_level_ratio": 0.5, "max_demand": 0.01})
 done = False
 cumulative_reward = 0
 rewards = []
 while not done:
     obs = np.hstack([obs[0], obs[1]])
     action = restored_policy.compute_single_action(obs, explore=False)
-    # pump, tank = action[0]
-    # tank = 1
-    # action = [(pump, tank)]
-    # if env.wn_env.get_day_time().hour > 6 and env.wn_env.get_day_time().hour < 18:
-    #     action = [(8, 1)]
-    # else:
-    #     action = [(0, 1)]
     obs, reward, done, _, info = env.step(action[0])
     cumulative_reward += reward
     rewards.append(reward)

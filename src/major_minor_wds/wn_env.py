@@ -100,20 +100,33 @@ class PumpCurve:
 
     @property
     def zero_head_flow_rate(self) -> float:
-        a = (4.0 / 3.0) * self.h_bep
-        b = (1.0 / 3.0) * (self.h_bep / (self.q_bep**2))
-        c = 2
+        a, b, c = self.get_coefficients()
         return (a / b) ** (1 / c)
 
     @property
     def zero_flow_head(self) -> float:
-        return (4.0 / 3.0) * self.h
+        return (4.0 / 3.0) * self.h_bep
+
+    def get_coefficients(self) -> tuple[float, float, float]:
+        a = (4.0 / 3.0) * self.h_bep
+        b = (1.0 / 3.0) * (self.h_bep / (self.q_bep**2))
+        c = 2
+        return a, b, c
+
+    def get_h(self, q: float) -> float:
+        a, b, c = self.get_coefficients()
+        return a - b * q**c
 
     def get_efficiency(self, q: float) -> float:
         return self.n_max / self.q_bep * (2 - q / self.q_bep) * q
 
     def get_max_power_consumption(self) -> float:
         return 1000.0 * 9.81 * self.h_bep * self.q_bep / 0.05
+
+    def get_power_consumption(self, q: float) -> float:
+        if np.isclose(q, 0, 1e-3) or np.isclose(q, self.zero_head_flow_rate):
+            return self.get_max_power_consumption()
+        return 1000.0 * 9.81 * self.get_h(q) * q / self.get_efficiency(q)
 
 
 @dataclasses.dataclass
@@ -151,6 +164,9 @@ class PumpCurves:
             self.pump_curves.values(),
             key=lambda pump_curve: pump_curve.get_efficiency(q),
         ).name
+
+    def get_power_consumption(self, pump_curve: str, q: float) -> float:
+        return self.pump_curves[pump_curve].get_power_consumption(q)
 
 
 @dataclasses.dataclass

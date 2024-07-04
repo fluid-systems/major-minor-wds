@@ -60,7 +60,7 @@ if __name__ == "__main__":
     num_envs_per_env_runner = 1
     config = (
         PPOConfig()
-        .environment(env="CooEnv", env_config=env_config)
+        .environment(env="MajorEnv", env_config=env_config)
         .framework("torch")
         .resources()
         .fault_tolerance(ignore_env_runner_failures=True)

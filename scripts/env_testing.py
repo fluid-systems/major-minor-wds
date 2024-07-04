@@ -5,6 +5,9 @@ import numpy as np
 
 from major_minor_wds.major_env import WaterNetworkM3FCEnv
 from major_minor_wds.cooperative_env import WaterNetworkCooperativeEnv
+from major_minor_wds.multi_agent_cooperative_env import (
+    WaterNetworkMultiAgentCooperativeEnv,
+)
 from major_minor_wds.plotter import ResultPlotter
 from major_minor_wds.wn_env import WaterNetworkEnv
 
@@ -41,12 +44,12 @@ env_config = {
     "max_demand": 0.01,
     "aggregate_demand": True,
 }
-env = WaterNetworkM3FCEnv(env_config)
+env = WaterNetworkMultiAgentCooperativeEnv(env_config)
 
 obs, _ = env.reset()
-done = False
+done = {"__all__": False}
 cumulative_reward = 0
-while not done:
+while not done["__all__"]:
     action = env.action_space.sample()
     obs, reward, done, _, info = env.step(action)
     cumulative_reward += reward

@@ -4,14 +4,14 @@ from typing import Any, SupportsFloat
 import gymnasium as gym
 import numpy as np
 from gymnasium.core import ActType, ObsType
-from gymnasium.spaces import Box, Discrete, Tuple
+from gymnasium.spaces import Box, Discrete, Tuple, Dict
 from ray.rllib.env.multi_agent_env import MultiAgentEnv
 
-from major_minor_wds.wn_env import WaterNetworkEnv
 from major_minor_wds.base_env import BaseEnv
+from major_minor_wds.wn_env import WaterNetworkEnv
 
 
-class WaterNetworkCooperativeEnv(MultiAgentEnv, BaseEnv):
+class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
     def __init__(
         self,
         env_config: dict[str, Any],
@@ -49,19 +49,25 @@ class WaterNetworkCooperativeEnv(MultiAgentEnv, BaseEnv):
             0, self.max_daily_water_usage, self.number_of_water_usage_bins
         )
 
-        # here the policy should be the output.
-        self.true_action_shape = (
-            self.actual_demand_bins,
-            self.number_of_water_usage_bins,
-            self.desired_demand_bins,
-        )
-        self.minor_action_space = Box(
-            -1, 1, shape=(np.prod(self.true_action_shape).item(),)
-        )
+        self.minor_action_space = Box(low=0, high=self.max_demand, shape=(1,))
         # first element pump curve/status. Curve 0 is the off curve
         # second element is the tank status -> open or closed
         self.major_action_space = Tuple([Discrete(len(pump_curves) + 1), Discrete(2)])
-        self.action_space = Tuple([self.minor_action_space, self.major_action_space])
+
+        self.action_space = Dict(
+            {"major_agent_0": self.major_action_space}
+            | {
+                f"minor_agent_{i}": self.minor_action_space
+                for i in range(self.num_agents)
+            }
+        )
+
+        self.minor_state_space = Tuple(
+            [
+                Box(low=0 - 1e-3, high=self.max_demand + 1e-3, shape=(1,)),
+                Box(low=0 - 1e-3, high=self.max_demand * 3600 * 24, shape=(1,)),
+            ]
+        )
 
         # TODO check dimensions: Should be self.actual_demand_bins+1
         self.mean_field_space = Tuple(
@@ -71,13 +77,23 @@ class WaterNetworkCooperativeEnv(MultiAgentEnv, BaseEnv):
             ]
         )
 
-        self.major_observation_space = Box(
+        self.major_state_space = Box(
             low=np.array([-1, -1, 0, 0]),
             high=np.array([200, 200, 1, 1]),
             shape=(4,),
         )
-        self.observation_space = Tuple(
-            [self.mean_field_space, self.major_observation_space]
+        self.observation_space = Dict(
+            {"major_agent_0": Tuple([self.mean_field_space, self.major_state_space])}
+            | {
+                f"minor_agent_{i}": Tuple(
+                    [
+                        self.minor_state_space,
+                        self.mean_field_space,
+                        self.major_state_space,
+                    ]
+                )
+                for i in range(self.num_agents)
+            }
         )
 
     def reset(
@@ -90,7 +106,7 @@ class WaterNetworkCooperativeEnv(MultiAgentEnv, BaseEnv):
         self.wn_env.reset()
         initial_minor_states = self._get_mean_field()
         initial_major_states = self.wn_env.get_initial_major_states()
-        return (initial_minor_states, initial_major_states), {}
+        return self.observation_space.sample(), {}
 
     def step(
         self, actions: ActType
@@ -107,49 +123,43 @@ class WaterNetworkCooperativeEnv(MultiAgentEnv, BaseEnv):
             actions_minor_t=actions_minor,
             actions_major_t=actions_major,
         )
-        terminated = truncated = self.wn_env.time >= self.stop_time
+        terminated, truncated = {}, {}
+        terminated["__all__"] = truncated["__all__"] = (
+            self.wn_env.time >= self.stop_time
+        )
         return obs, reward, terminated, truncated, {}
 
-    def _get_observations(self) -> tuple[tuple[np.ndarray, np.ndarray], np.ndarray]:
-        return self._get_mean_field(), self._get_major_observation()
+    def _get_observations(self) -> dict[str, ObsType]:
+        major_observations = {
+            "major_agent_0": (self._get_mean_field(), self._get_major_observation())
+        }
+        minor_observations = {
+            f"minor_agent_{i}": (
+                self._get_minor_observation(i),
+                self._get_mean_field(),
+                self._get_major_observation(),
+            )
+            for i in range(self.num_agents)
+        }
+        return major_observations | minor_observations
 
-    def _get_major_observation(self) -> np.ndarray:
+    def _get_major_observation(self) -> dict[str, np.ndarray]:
         flow_rate, head, n, tank_filled_ratio = self.wn_env.get_major_states()
         flow_rate = max(-1, flow_rate)
         head = max(-1, head)
         return np.array([flow_rate, head, n, tank_filled_ratio])
 
+    def _get_minor_observation(self, agent_id: int) -> tuple[float, float]:
+        return self.wn_env.get_demand_state()[
+            agent_id
+        ], self.wn_env.get_water_used_state()[agent_id]
+
     def _extract_actions(self, actions: ActType) -> tuple[np.ndarray, np.ndarray]:
-        minor_policy, major_actions = actions
-        minor_policy = (
-            np.reshape(minor_policy, self.true_action_shape) + 1 + 1e-10
-        )  # ? why + 1?
-        h = minor_policy / np.sum(minor_policy, axis=-1, keepdims=True)
-        cum_h = np.cumsum(h, axis=-1)
-        cum_ps = np.concatenate(
-            [
-                np.zeros((self.num_agents, 1)),
-                cum_h[tuple(self._get_discretized_minor_states())],
-            ],
-            axis=-1,
+        major_action = actions["major_agent_0"]
+        minor_actions = np.array(
+            [float(actions[f"minor_agent_{i}"][0]) for i in range(self.num_agents)]
         )
-        minor_actions = np.zeros((self.num_agents,), dtype=np.int64)
-        idxs = np.tile(
-            np.array(list(range(self.desired_demand_bins)), dtype=int),
-            (self.num_agents, 1),
-        )
-        uniform_samples = np.random.uniform(0, 1, size=self.num_agents)
-        actions_one_hot = np.zeros(
-            (self.num_agents, self.desired_demand_bins), dtype=int
-        )
-        for idx in range(self.desired_demand_bins):
-            actions_one_hot[:, idx] = np.logical_and(
-                uniform_samples >= cum_ps[:, idx], uniform_samples < cum_ps[:, idx + 1]
-            )
-        actions_idxs = np.sum(actions_one_hot * idxs, axis=1)
-        minor_actions[:] = np.array(range(self.desired_demand_bins))[actions_idxs]
-        minor_actions = self.bins_demand[minor_actions]
-        return minor_actions, major_actions
+        return minor_actions, major_action
 
     def _get_mean_field(self) -> tuple[np.ndarray, np.ndarray]:
         discretized_minor_states = self._get_discretized_minor_states()

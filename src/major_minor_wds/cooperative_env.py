@@ -172,10 +172,10 @@ class WaterNetworkCooperativeEnv(gym.Env, BaseEnv):
     def _get_discretized_minor_states(self) -> np.ndarray:
         minor_states = np.round(self.wn_env.get_minor_states(), 5)
         discretized_demand_states = np.array(
-            np.digitize(minor_states[0, :], self.bins_demand, right=True),
+            np.digitize(minor_states[0, :], self.bins_demand, right=False),
         )
         discretized_water_usage_states = np.array(
-            np.digitize(minor_states[1, :], self.water_usage_bins, right=True),
+            np.digitize(minor_states[1, :], self.water_usage_bins, right=False),
         )
         return np.vstack([discretized_demand_states, discretized_water_usage_states])
 

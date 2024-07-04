@@ -62,7 +62,7 @@ class WaterNetworkM3FCEnv(
         self.demand_mean_field_space = Box(0, 1, shape=(self.actual_demand_bins,))
         self.demand_space = Box(0, (self.max_demand + 1) * self.num_agents, shape=(1,))
 
-        self.major_observation_space = Box(
+        self.major_state_space = Box(
             low=np.array(
                 [
                     -1,
@@ -82,12 +82,10 @@ class WaterNetworkM3FCEnv(
             shape=(4,),
         )
         if self.aggregate_demand:
-            self.observation_space = Tuple(
-                [self.demand_space, self.major_observation_space]
-            )
+            self.observation_space = Tuple([self.demand_space, self.major_state_space])
         else:
             self.observation_space = Tuple(
-                [self.demand_mean_field_space, self.major_observation_space]
+                [self.demand_mean_field_space, self.major_state_space]
             )
 
     def reset(
@@ -189,8 +187,8 @@ class WaterNetworkM3FCEnv(
         )  # TODO check right = False or True, what makes the most sense??
         return discretized_minor_states
 
-    def _get_aggregate_demand_state(self) -> float:
-        return self.wn_env.get_demand_state().sum()
+    def _get_aggregate_demand_state(self) -> np.ndarray:
+        return np.array([self.wn_env.get_demand_state().sum()])
 
     def render(self) -> None:
         pass
@@ -226,15 +224,17 @@ class WaterNetworkM3FCEnv(
         reward = (
             2 * demand_cost
             + 2 * unfeasible_simulation
-            + efficiency_cost
-            # + 0.1 * better_efficiency_available_cost
+            # + efficiency_cost
+            + 0.5 * better_efficiency_available_cost
             + tank_filled_ratio_too_low_cost
         )
         self._print_rewards(
             {
                 "demand_cost": 2 * demand_cost,
                 "unfeasible_simulation": 2 * unfeasible_simulation,
-                "efficiency_cost": efficiency_cost,
+                # "efficiency_cost": efficiency_cost,
+                "better_efficiency_available_cost": 0.5
+                * better_efficiency_available_cost,
                 "tank_filled_ratio_too_low_cost": tank_filled_ratio_too_low_cost,
             },
             reward,
