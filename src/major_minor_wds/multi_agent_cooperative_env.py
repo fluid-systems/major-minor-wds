@@ -133,6 +133,9 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         major_observations = {
             "major_agent_0": (self._get_mean_field(), self._get_major_observation())
         }
+        if self.wn_env.get_day_time().minute != 0:
+            return major_observations
+
         minor_observations = {
             f"minor_agent_{i}": (
                 self._get_minor_observation(i),
