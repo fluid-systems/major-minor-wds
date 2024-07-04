@@ -50,6 +50,7 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         )
 
         self.minor_action_space = Box(low=0, high=self.max_demand, shape=(1,))
+        self.actions_minor = np.zeros((self.num_agents,))
         # first element pump curve/status. Curve 0 is the off curve
         # second element is the tank status -> open or closed
         self.major_action_space = Tuple([Discrete(len(pump_curves) + 1), Discrete(2)])
@@ -133,7 +134,10 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         major_observations = {
             "major_agent_0": (self._get_mean_field(), self._get_major_observation())
         }
-        if self.wn_env.get_day_time().minute != 0:
+        # every hour the minor agents should compute new actions. The new actions
+        # should be present for the next full hour so we return the minor observations
+        # one step size before the full hour
+        if self.wn_env.get_day_time().minute != (60 - self.step_size / 60):
             return major_observations
 
         minor_observations = {
@@ -158,11 +162,12 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         ], self.wn_env.get_water_used_state()[agent_id]
 
     def _extract_actions(self, actions: ActType) -> tuple[np.ndarray, np.ndarray]:
-        major_action = actions["major_agent_0"]
-        minor_actions = np.array(
-            [float(actions[f"minor_agent_{i}"][0]) for i in range(self.num_agents)]
-        )
-        return minor_actions, major_action
+        actions_major = actions["major_agent_0"]
+        if self.wn_env.get_day_time().minute == 0:
+            self.actions_minor = np.array(
+                [float(actions[f"minor_agent_{i}"][0]) for i in range(self.num_agents)]
+            )
+        return self.actions_minor, actions_major
 
     def _get_mean_field(self) -> tuple[np.ndarray, np.ndarray]:
         discretized_minor_states = self._get_discretized_minor_states()
