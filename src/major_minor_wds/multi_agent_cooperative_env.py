@@ -145,8 +145,8 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         # every hour the minor agents should compute new actions. The new actions
         # should be present for the next full hour so we return the minor observations
         # one step size before the full hour
-        if self.wn_env.get_day_time().minute != (60 - self.step_size / 60):
-            return major_observations
+        # if self.wn_env.get_day_time().minute != (60 - self.step_size / 60):
+        #     return major_observations
 
         minor_observations = {
             f"minor_agent_{i}": (

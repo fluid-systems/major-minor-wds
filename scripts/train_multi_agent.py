@@ -58,7 +58,7 @@ if __name__ == "__main__":
 
     train_batch_size = int(steps_per_episode * 20)
     sgd_minibatch_size = int(train_batch_size / 5)
-    num_env_runners = 1
+    num_env_runners = 10
     num_envs_per_env_runner = 1
 
     config = (
