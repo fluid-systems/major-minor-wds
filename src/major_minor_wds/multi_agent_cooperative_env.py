@@ -42,6 +42,9 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         self.normal_daily_water_usage_tolerance = self.normal_daily_water_usage / 10
 
         self.num_agents = len(self.wn_env.junctions)
+        self._agent_ids = {"major_agent_0"} | {
+            f"minor_agent_{i}" for i in range(self.num_agents)
+        }
 
         self.actual_demand_bins = self.desired_demand_bins
         self.bins_demand = np.linspace(0, self.max_demand, self.actual_demand_bins)
@@ -49,6 +52,7 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
             0, self.max_daily_water_usage, self.number_of_water_usage_bins
         )
 
+        self._action_space_in_preferred_format = True
         self.minor_action_space = Box(low=0, high=self.max_demand, shape=(1,))
         self.actions_minor = np.zeros((self.num_agents,))
         # first element pump curve/status. Curve 0 is the off curve
@@ -63,6 +67,7 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
             }
         )
 
+        self._obs_space_in_preferred_format = True
         self.minor_state_space = Tuple(
             [
                 Box(low=0 - 1e-3, high=self.max_demand + 1e-3, shape=(1,)),
@@ -116,7 +121,7 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         self.wn_env.step(actions_minor, actions_major, self.major_time_step)
         obs = self._get_observations()
         # TODO check if correct demands are retrieved
-        reward = self._get_reward(
+        _reward = self._get_reward(
             minor_states_t=self.wn_env.get_minor_states(self.wn_env.log_step - 1),
             minor_states_t_1=self.wn_env.get_minor_states(self.wn_env.log_step),
             major_states_t=self.wn_env.get_major_states(self.wn_env.log_step - 1),
@@ -128,6 +133,9 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         terminated["__all__"] = truncated["__all__"] = (
             self.wn_env.time >= self.stop_time
         )
+        reward = {"major_agent_0": _reward} | {
+            f"minor_agent_{i}": _reward for i in range(self.num_agents)
+        }
         return obs, reward, terminated, truncated, {}
 
     def _get_observations(self) -> dict[str, ObsType]:
@@ -154,12 +162,12 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         flow_rate, head, n, tank_filled_ratio = self.wn_env.get_major_states()
         flow_rate = max(-1, flow_rate)
         head = max(-1, head)
-        return np.array([flow_rate, head, n, tank_filled_ratio])
+        return np.array([flow_rate, head, n, tank_filled_ratio], dtype=np.float32)
 
-    def _get_minor_observation(self, agent_id: int) -> tuple[float, float]:
-        return self.wn_env.get_demand_state()[
-            agent_id
-        ], self.wn_env.get_water_used_state()[agent_id]
+    def _get_minor_observation(self, agent_id: int) -> tuple[np.ndarray, np.ndarray]:
+        return np.array(
+            [self.wn_env.get_demand_state()[agent_id]], dtype=np.float32
+        ), np.array([self.wn_env.get_water_used_state()[agent_id]], dtype=np.float32)
 
     def _extract_actions(self, actions: ActType) -> tuple[np.ndarray, np.ndarray]:
         actions_major = actions["major_agent_0"]
@@ -182,7 +190,7 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
     def _get_mean_field_from_states_dist(
         self, discretized_states: np.ndarray, bins: int
     ) -> np.ndarray:
-        mean_field = np.zeros(bins)
+        mean_field = np.zeros(bins, dtype=np.float32)
         for i in range(self.num_agents):
             mean_field[discretized_states[i] - 1] += 1
         mean_field /= self.num_agents

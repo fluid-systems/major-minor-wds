@@ -52,7 +52,7 @@ cumulative_reward = 0
 while not done["__all__"]:
     action = env.action_space.sample()
     obs, reward, done, _, info = env.step(action)
-    cumulative_reward += reward
+    cumulative_reward += reward["major_agent_0"]
 print(f"Episode reward: {cumulative_reward}")
 
 plotter = ResultPlotter(env.wn_env)
