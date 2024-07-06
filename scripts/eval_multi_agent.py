@@ -1,20 +1,25 @@
 import pathlib as pl
 
 import numpy as np
-import ray
 from gymnasium.utils.env_checker import check_env
 from ray.rllib.algorithms import ppo
 from ray.rllib.policy.policy import Policy
+from ray.rllib.utils.spaces.space_utils import (
+    flatten_space,
+    flatten_to_single_ndarray,
+    unsquash_action,
+    clip_action,
+)
 from ray.tune.analysis import ExperimentAnalysis
 from ray.tune.logger import pretty_print
 from ray.tune.registry import register_env
 
 from major_minor_wds.major_env import WaterNetworkM3FCEnv
-from major_minor_wds.wn_env import WaterNetworkEnv
-from major_minor_wds.plotter import ResultPlotter
 from major_minor_wds.multi_agent_cooperative_env import (
     WaterNetworkMultiAgentCooperativeEnv,
 )
+from major_minor_wds.plotter import ResultPlotter
+from major_minor_wds.wn_env import WaterNetworkEnv
 
 ROOT_DIR = pl.Path(__file__).parents[1]
 DATA_DIR = ROOT_DIR / "data"
@@ -28,21 +33,15 @@ def _compute_single_actions(
     actions = {}
     for agent, agent_obs in obs.items():
         policy = policy_major if agent.startswith("major") else policy_minor
-        _agent_obs = (
-            np.hstack([agent_obs[0][0], agent_obs[0][1], agent_obs[1]])
-            if agent.startswith("major")
-            else np.hstack(
-                [
-                    agent_obs[0][0],
-                    agent_obs[0][1],
-                    agent_obs[1][0],
-                    agent_obs[1][1],
-                    agent_obs[2],
-                ]
-            )
+        action = policy.compute_single_action(
+            flatten_to_single_ndarray(agent_obs), explore=False
         )
-        action = policy.compute_single_action(_agent_obs, explore=False)
-        actions[agent] = action[0]
+        if agent.startswith("minor"):
+            action = unsquash_action(action[0], policy.action_space)
+            action = clip_action(action, policy.action_space)
+        else:
+            action = action[0]
+        actions[agent] = action
     return actions
 
 
