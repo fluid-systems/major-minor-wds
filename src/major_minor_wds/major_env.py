@@ -23,6 +23,8 @@ class WaterNetworkM3FCEnv(
         self,
         env_config: dict[str, Any],
     ):
+        self.seed = env_config.get("seed")
+
         # env settings
         wn_env_class: WaterNetworkEnv = env_config["class"]
         network_file: pl.Path = env_config["network_file"]
@@ -164,7 +166,7 @@ class WaterNetworkM3FCEnv(
     def _sample_minor_action_from_distribution(self, time: int) -> np.ndarray:
         normal_water_demand = np.sin(np.pi / 24 * time) * self.max_demand
         desired_demand = np.zeros((self.num_agents,))
-        generator = np.random.default_rng()
+        generator = np.random.default_rng(self.seed)
         for i in range(self.num_agents):
             desired_demand[i] = max(
                 0, generator.normal(normal_water_demand, self.max_demand / 10)
@@ -224,8 +226,8 @@ class WaterNetworkM3FCEnv(
         reward = (
             2 * demand_cost
             + 2 * unfeasible_simulation
-            # + efficiency_cost
-            + 0.5 * better_efficiency_available_cost
+            + efficiency_cost
+            # + 0.5 * better_efficiency_available_cost
             + tank_filled_ratio_too_low_cost
         )
         self._print_rewards(
