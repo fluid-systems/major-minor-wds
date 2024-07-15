@@ -47,12 +47,8 @@ class ResultPlotter:
 
     def plot_tank_filled_ratio(self, save_dir: pl.Path | None = None) -> Self:
         fig = plt.figure()
-        tank_levels = [
-            self.wn_env.recorder.get_tank_level(self.wn_env.tank, i)
-            for i in range(self.len_results)
-        ]
         tank_filled_ratio = [
-            self.wn_env.get_tank_filled_ratio(tank_level) for tank_level in tank_levels
+            self.wn_env.get_tank_filled_ratio(i) for i in range(self.len_results)
         ][1:]
         plt.plot(self.wn_env.recorder.hours_timestamps[:-1], tank_filled_ratio)
         plt.ylabel("TANK FILLED RATIO")

@@ -35,6 +35,27 @@ class WaterNetworkM3FCEnv(
             network_file, pump_curves, q_bep_global, n_bep_global
         )
 
+        # reward settings
+        self.demand_cost_factor: float = env_config.get("demand_cost_factor", 2.0)
+        self.unfeasible_simulation_cost_factor: float = env_config.get(
+            "unfeasible_simulation_cost_factor", 2.0
+        )
+        self.efficiency_cost_factor: float = env_config.get(
+            "efficiency_cost_factor", 1.0
+        )
+        self.better_efficiency_available_cost_factor: float = env_config.get(
+            "better_efficiency_available_cost_factor", 0.0
+        )
+        self.tank_filled_ratio_too_low_cost_factor: float = env_config.get(
+            "tank_filled_ratio_too_low_cost_factor", 1.0
+        )
+        self.power_consumption_cost_factor: float = env_config.get(
+            "power_consumption_cost_factor", 0.0
+        )
+        self.pump_switching_speed_cost_factor: float = env_config.get(
+            "pump_switching_speed_cost_factor", 0.0
+        )
+
         # agent settings
         self.major_time_step: int = env_config.get("major_time_step", 360)
         self.minor_time_step: int = env_config.get("minor_time_step", 3600)
@@ -152,6 +173,19 @@ class WaterNetworkM3FCEnv(
         terminated = truncated = self.wn_env.time >= self.stop_time
         return obs, reward, terminated, truncated, {}
 
+    def _extract_actions_major(self, major_actions: ActType) -> tuple[float, float]:
+        return major_actions
+
+    def _sample_minor_action_from_distribution(self, time: int) -> np.ndarray:
+        normal_water_demand = np.sin(np.pi / 24 * time) * self.max_demand
+        desired_demand = np.zeros((self.num_agents,))
+        generator = np.random.default_rng(self.seed)
+        for i in range(self.num_agents):
+            desired_demand[i] = max(
+                0, generator.normal(normal_water_demand, self.max_demand / 10)
+            )
+        return desired_demand
+
     def _get_observations(
         self,
     ) -> tuple[np.ndarray, np.ndarray] | tuple[float, np.ndarray]:
@@ -175,18 +209,12 @@ class WaterNetworkM3FCEnv(
         pump_curve = int(self.wn_env.get_pump_curve(log_step))
         return np.array([q, h, n, tank_filled_ratio]), pump_curve
 
-    def _extract_actions_major(self, major_actions: ActType) -> tuple[float, float]:
-        return major_actions
-
-    def _sample_minor_action_from_distribution(self, time: int) -> np.ndarray:
-        normal_water_demand = np.sin(np.pi / 24 * time) * self.max_demand
-        desired_demand = np.zeros((self.num_agents,))
-        generator = np.random.default_rng(self.seed)
-        for i in range(self.num_agents):
-            desired_demand[i] = max(
-                0, generator.normal(normal_water_demand, self.max_demand / 10)
-            )
-        return desired_demand
+    def _get_minor_states(
+        self, log_step: int | None = None, init: bool = False
+    ) -> np.ndarray:
+        if init:
+            return np.zeros((self.num_agents,), dtype=np.float32)
+        return self.wn_env.get_demand_of_junctions(log_step)
 
     def _get_mean_field(self, init: bool = False) -> np.ndarray:
         discretized_minor_states = self._get_discretized_minor_states(init)
@@ -202,13 +230,6 @@ class WaterNetworkM3FCEnv(
             np.digitize(minor_states, self.bins_demand, right=False),
         )  # TODO check right = False or True, what makes the most sense??
         return discretized_minor_states
-
-    def _get_minor_states(
-        self, log_step: int | None = None, init: bool = False
-    ) -> np.ndarray:
-        if init:
-            return np.zeros((self.num_agents,), dtype=np.float32)
-        return self.wn_env.get_demand_of_junctions(log_step)
 
     def _get_aggregate_demand_state(
         self, log_step: int | None = None, init: bool = False
@@ -248,26 +269,52 @@ class WaterNetworkM3FCEnv(
         better_efficiency_available_cost = (
             self._compute_better_efficiency_available_cost(pump_curve, best_pump_curve)
         )
+        power_consumption_cost = self._compute_power_consumption_cost(
+            self.wn_env.get_pump_power_consumption(),
+            self.wn_env.pump_curves.max_power_consumption,
+            self.wn_env.pump_curves.min_power_consumption,
+        )
         pump_switching_speed_cost = self._compute_pump_switching_speed_cost(
             pump_curve, pump_curve_last_step
         )
+
         tank_filled_ratio_too_low_cost = min(-1 + 5 * tank_filled_ratio, 0)
+        demand_cost = self.demand_cost_factor * demand_cost
+        unfeasible_simulation_cost = (
+            self.unfeasible_simulation_cost_factor * unfeasible_simulation
+        )
+        efficiency_cost = self.efficiency_cost_factor * efficiency_cost
+        better_efficiency_available_cost = (
+            self.better_efficiency_available_cost_factor
+            * better_efficiency_available_cost
+        )
+        # power_consumption_cost = (
+        #     self.power_consumption_cost_factor * power_consumption_cost
+        # )
+        tank_filled_ratio_too_low_cost = (
+            self.tank_filled_ratio_too_low_cost_factor * tank_filled_ratio_too_low_cost
+        )
+        pump_switching_speed_cost = (
+            self.pump_switching_speed_cost_factor * pump_switching_speed_cost
+        )
         reward = (
-            2 * demand_cost
-            + 2 * unfeasible_simulation
+            demand_cost
+            + unfeasible_simulation_cost
             + efficiency_cost
-            + 0.2 * pump_switching_speed_cost
-            # + 0.5 * better_efficiency_available_cost
+            + better_efficiency_available_cost
             + tank_filled_ratio_too_low_cost
+            # + power_consumption_cost
+            + pump_switching_speed_cost
         )
         self._print_rewards(
             {
-                "demand_cost": 2 * demand_cost,
-                "unfeasible_simulation": 2 * unfeasible_simulation,
-                # "efficiency_cost": efficiency_cost,
-                "better_efficiency_available_cost": 0.5
-                * better_efficiency_available_cost,
+                "demand_cost": demand_cost,
+                "unfeasible_simulation": unfeasible_simulation_cost,
+                "efficiency_cost": efficiency_cost,
+                "better_efficiency_available_cost": better_efficiency_available_cost,
                 "tank_filled_ratio_too_low_cost": tank_filled_ratio_too_low_cost,
+                # "power_consumption_cost": power_consumption_cost,
+                "pump_switching_speed_cost": pump_switching_speed_cost,
             },
             reward,
             self.wn_env.get_formatted_datetime(),

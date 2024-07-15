@@ -78,6 +78,13 @@ def env_config():
         "max_demand": 0.01,
         "aggregate_demand": True,
         "seed": 42,
+        "demand_cost_factor": 2.0,
+        "unfeasible_simulation_cost_factor": 2.0,
+        "efficiency_cost_factor": 1.0,
+        "better_efficiency_available_cost_factor": 0.0,
+        "tank_filled_ratio_too_low_cost_factor": 1.0,
+        "power_consumption_cost_factor": 0.2,
+        "pump_switching_speed_cost_factor": 0,
     }
     return config
 

@@ -67,3 +67,10 @@ class BaseEnv:
         self, current_pump_curve: int, last_pump_curve: int
     ) -> float:
         return -float(current_pump_curve != last_pump_curve)
+
+    def _compute_power_consumption_cost(
+        self, power: float, max_power: float, min_power: float
+    ) -> float:
+        if np.isclose(power, 0, 1e-6):
+            return 0.0
+        return max(min(-(min_power - power) / (min_power - max_power), 0), -1)

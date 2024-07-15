@@ -121,8 +121,22 @@ class PumpCurve:
     def get_efficiency(self, q: float) -> float:
         return self.n_max / self.q_bep * (2 - q / self.q_bep) * q
 
+    def get_flow_rate_at_efficiency(self, n: float) -> tuple[float, float]:
+        root = self.q_bep * np.sqrt(1 - n / self.n_max)
+        return self.q_bep - root, self.q_bep + root
+
     def get_max_power_consumption(self) -> float:
-        return 1000.0 * 9.81 * self.h_bep * self.q_bep / 0.05
+        # we only allow a efficiency of minimum 0.05. Therefore to compute the max
+        # power consumption we use this efficiency and compute the flow rate and
+        # head at this point.
+        q = max(self.get_flow_rate_at_efficiency(0.05))
+        h = self.get_h(q)
+        return 1000.0 * 9.81 * h * q / 0.05
+
+    def get_min_power_consumption(self) -> float:
+        q = min(self.get_flow_rate_at_efficiency(0.05))
+        h = self.get_h(q)
+        return 1000.0 * 9.81 * h * q / 0.05
 
     def get_power_consumption(self, q: float) -> float:
         if np.isclose(q, 0, 1e-3) or np.isclose(q, self.zero_head_flow_rate):
