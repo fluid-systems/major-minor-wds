@@ -61,14 +61,8 @@ class ResultPlotter:
 
     def plot_pump_efficiency(self, save_dir: pl.Path | None = None) -> Self:
         fig = plt.figure()
-        flow_rates = [
-            self.wn_env.recorder.get_flow_rate(self.wn_env.pump.name, i)
-            for i in range(self.len_results)
-        ]
-        pump_curves = self.wn_env.recorder.pump_curve
         pump_efficiency = [
-            self.wn_env.get_pump_efficiency(pump_curve_name, q)
-            for pump_curve_name, q in zip(pump_curves, flow_rates, strict=True)
+            self.wn_env.get_pump_efficiency(i) for i in range(self.len_results)
         ]
         plt.plot(
             self.wn_env.recorder.hours_timestamps,
@@ -130,10 +124,8 @@ class ResultPlotter:
             self.wn_env.recorder.get_flow_rate(self.wn_env.pump.name, i)
             for i in range(self.len_results)
         ]
-        pump_curves = self.wn_env.recorder.pump_curve
         pump_efficiency = [
-            self.wn_env.get_pump_efficiency(pump_curve_name, q)
-            for pump_curve_name, q in zip(pump_curves, flow_rates, strict=True)
+            self.wn_env.get_pump_efficiency(i) for i in range(self.len_results)
         ]
         plt.scatter(flow_rates, pump_efficiency)
         for pump_curve in self.wn_env.pump_curves.pump_curves.values():
@@ -146,6 +138,24 @@ class ResultPlotter:
         plt.legend()
         if save_dir is not None:
             plt.savefig(save_dir / "efficiency_curves_with_op.png")
+            return self
+        plt.show()
+        return self
+
+    def plot_power_consumption(self, save_dir: pl.Path | None = None) -> Self:
+        fig = plt.figure()
+        power_consumption = [
+            self.wn_env.get_pump_power_consumption(i) / 1000
+            for i in range(self.len_results)
+        ]
+        plt.plot(
+            power_consumption,
+            drawstyle="steps-pre",
+        )
+        plt.ylabel("POWER CONSUMPTION in $kW$")
+        plt.xlabel("TIME in $h$")
+        if save_dir is not None:
+            plt.savefig(save_dir / "power_consumption.png")
             return self
         plt.show()
         return self

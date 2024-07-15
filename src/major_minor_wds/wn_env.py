@@ -119,7 +119,7 @@ class PumpCurve:
         return a - b * q**c
 
     def get_efficiency(self, q: float) -> float:
-        return self.n_max / self.q_bep * (2 - q / self.q_bep) * q
+        return max(self.n_max / self.q_bep * (2 - q / self.q_bep) * q, 0.05)
 
     def get_flow_rate_at_efficiency(self, n: float) -> tuple[float, float]:
         root = self.q_bep * np.sqrt(1 - n / self.n_max)
@@ -139,7 +139,9 @@ class PumpCurve:
         return 1000.0 * 9.81 * h * q / 0.05
 
     def get_power_consumption(self, q: float) -> float:
-        if np.isclose(q, 0, 1e-3) or np.isclose(q, self.zero_head_flow_rate):
+        if q < 0 + 1e-6:
+            return self.get_min_power_consumption()
+        if q > self.zero_head_flow_rate - 1e-6:
             return self.get_max_power_consumption()
         return 1000.0 * 9.81 * self.get_h(q) * q / self.get_efficiency(q)
 
@@ -173,6 +175,20 @@ class PumpCurves:
     @staticmethod
     def get_n_max(q_bep: float, q_bep_global: float, n_max_global: float) -> float:
         return n_max_global / q_bep_global * (2 - q_bep / q_bep_global) * q_bep
+
+    @property
+    def max_power_consumption(self) -> float:
+        return max(
+            pump_curve.get_max_power_consumption()
+            for pump_curve in self.pump_curves.values()
+        )
+
+    @property
+    def min_power_consumption(self) -> float:
+        return min(
+            pump_curve.get_min_power_consumption()
+            for pump_curve in self.pump_curves.values()
+        )
 
     def get_efficiency(self, pump_curve: str, q: float) -> float:
         return self.pump_curves[pump_curve].get_efficiency(q)

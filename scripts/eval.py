@@ -68,7 +68,7 @@ restored_policy = Policy.from_checkpoint(best_checkpoint)
 #     "pump_switching_speed_cost_factor": 0.5,
 # }
 config = restored_policy.config["env_config"]
-config["stop_time"] = 24 * 3600 * 2
+config["stop_time"] = 24 * 3600 * 7
 env = WaterNetworkM3FCEnv(config)
 options = {"init_tank_level_ratio": 0.6, "max_demand": 0.01}
 obs, _ = env.reset(options=options)

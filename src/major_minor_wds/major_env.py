@@ -288,9 +288,9 @@ class WaterNetworkM3FCEnv(
             self.better_efficiency_available_cost_factor
             * better_efficiency_available_cost
         )
-        # power_consumption_cost = (
-        #     self.power_consumption_cost_factor * power_consumption_cost
-        # )
+        power_consumption_cost = (
+            self.power_consumption_cost_factor * power_consumption_cost
+        )
         tank_filled_ratio_too_low_cost = (
             self.tank_filled_ratio_too_low_cost_factor * tank_filled_ratio_too_low_cost
         )
@@ -303,7 +303,7 @@ class WaterNetworkM3FCEnv(
             + efficiency_cost
             + better_efficiency_available_cost
             + tank_filled_ratio_too_low_cost
-            # + power_consumption_cost
+            + power_consumption_cost
             + pump_switching_speed_cost
         )
         self._print_rewards(
@@ -313,7 +313,7 @@ class WaterNetworkM3FCEnv(
                 "efficiency_cost": efficiency_cost,
                 "better_efficiency_available_cost": better_efficiency_available_cost,
                 "tank_filled_ratio_too_low_cost": tank_filled_ratio_too_low_cost,
-                # "power_consumption_cost": power_consumption_cost,
+                "power_consumption_cost": power_consumption_cost,
                 "pump_switching_speed_cost": pump_switching_speed_cost,
             },
             reward,
