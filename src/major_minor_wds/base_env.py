@@ -62,3 +62,8 @@ class BaseEnv:
         return (
             -np.abs(water_usage - normal_daily_water_usage) / normal_daily_water_usage
         ).sum() / num_agents
+
+    def _compute_pump_switching_speed_cost(
+        self, current_pump_curve: int, last_pump_curve: int
+    ) -> float:
+        return -float(current_pump_curve != last_pump_curve)

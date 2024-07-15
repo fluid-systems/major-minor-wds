@@ -33,6 +33,7 @@ class Recorder:
     pump_curve: list[str] = dataclasses.field(default_factory=list)
     tank_status: list[int] = dataclasses.field(default_factory=list)
     timestamps: list[int] = dataclasses.field(default_factory=list)
+    time_step: list[int] = dataclasses.field(default_factory=list)
 
     @property
     def hours_timestamps(self) -> list[float]:
@@ -77,7 +78,7 @@ class Recorder:
         return self.water_consumption_of_junctions[junction.name][log_step]
 
     def get_tank_level(self, tank: wntr.network.Tank, log_step: int) -> float:
-        if log_step < 0:
+        if log_step == 0:
             return tank.init_level
         return self.get_head(tank.name, log_step) - tank.elevation
 
@@ -158,6 +159,9 @@ class PumpCurves:
     @staticmethod
     def get_n_max(q_bep: float, q_bep_global: float, n_max_global: float) -> float:
         return n_max_global / q_bep_global * (2 - q_bep / q_bep_global) * q_bep
+
+    def get_efficiency(self, pump_curve: str, q: float) -> float:
+        return self.pump_curves[pump_curve].get_efficiency(q)
 
     def get_best_pump_curve(self, q: float) -> str:
         return max(
@@ -248,11 +252,93 @@ class WaterNetworkEnv:
     def is_new_day(self) -> bool:
         return (self.time / 3600) % 24 == 0
 
+    ### simulation specific methods ###
+    def reset(self, reset_recorder: bool = False) -> None:
+        self.log_step = 0
+        self.time = 0
+        if reset_recorder:
+            self.recorder = Recorder()
+        self.wn.reset_initial_values()
+        self.simulator = wntr.sim.WNTRSimulator(self.wn)
+
+    def step(
+        self,
+        actions_minor: np.ndarray,
+        actions_major: np.ndarray,
+        time_step: int | None = None,
+    ) -> None:
+        """Performs a step in the water network environment.
+
+        Args:
+            actions_minor (np.ndarray): Holds the values for the desired/expected
+                demands of the minor agents/junctions.
+            actions_major (np.ndarray): Hold the value for the pump curve and the status
+                of the tank.
+        """
+        pump_curve, tank_status = actions_major
+        if self.log_step == 0:
+            self.record_initial_values(pump_curve, tank_status)
+        if time_step is None:
+            time_step = 3600
+        self.log_step += 1
+        self.apply_actions(actions_minor, actions_major, time_step)
+        network_results = self.perform_simulation_step(time_step)
+        self.time += time_step
+        pump_curve, tank_status = actions_major
+        self.record_results(network_results, pump_curve, tank_status, time_step)
+
+    def perform_simulation_step(self, time_step: int) -> wntr.sim.SimulationResults:
+        self.wn.options.hydraulic.required_pressure = 30
+        self.wn.options.hydraulic.minimum_pressure = 5
+        self.wn.options.hydraulic.pressure_exponent = 0.5
+        self.wn.options.time.duration = self.log_step * time_step
+        self.wn.options.time.hydraulic_timestep = time_step
+        self.wn.options.time.report_timestep = time_step
+
+        self.wn.options.hydraulic.demand_model = "PDD"
+        return self.simulator.run_sim()
+
+    def apply_actions(self, minor_actions, major_actions, time_step) -> None:
+        pump_curve, tank_status = major_actions
+        for name in self.wn.control_name_list:
+            self.wn.remove_control(name)
+        self.set_pump_speed(self.pump, pump_curve)
+        self.set_tank_status(self.tank_pipe, tank_status)
+        self.set_expected_demands(self.junctions, minor_actions, time_step)
+
+    def record_results(
+        self,
+        network_results: wntr.sim.SimulationResults,
+        pump_curve: int,
+        tank_status: int,
+        time_step: int,
+    ) -> None:
+        self.recorder.add(network_results)
+        self.record_total_water_consumption()
+        self.recorder.pump_curve.append(str(pump_curve))
+        self.recorder.tank_status.append(tank_status)
+        self.recorder.timestamps.append(self.time)
+        self.recorder.time_step.append(time_step)
+
+    def record_initial_values(self, pump_curve: int, tank_status: int) -> None:
+        self.recorder.timestamps.append(0)
+        self.recorder.tank_status.append(tank_status)
+        self.recorder.pump_curve.append(str(pump_curve))
+        self.recorder.water_consumption_of_junctions = {
+            junction[0]: [0] for junction in self.wn.junctions()
+        }
+        self.recorder.time_step.append(0)
+
+    def record_total_water_consumption(self) -> None:
+        for junction in self.junctions:
+            self.recorder.water_consumption_of_junctions[junction.name].append(
+                self.recorder.water_consumption_of_junctions[junction.name][-1]
+                + self.compute_water_consumption_of_junction(junction)
+            )
+
+    ### Time information ###
     def is_last_event_today(self, step_size: int) -> bool:
         return (self.time + step_size) % (3600 * 24) == 0
-
-    def get_junction_from_name(self, name: str) -> wntr.network.Junction:
-        return self.wn.get_node(name)
 
     def get_datetime(self, time: int | None = None) -> datetime.datetime:
         if time is None:
@@ -272,134 +358,7 @@ class WaterNetworkEnv:
         _datetime = self.get_datetime(time)
         return _datetime.time()
 
-    def set_init_tank_level_ratio(self, tank_level_ratio: float) -> None:
-        self.tank.init_level = self.tank.min_level + tank_level_ratio * (
-            self.tank.max_level - self.tank.min_level
-        )
-
-    def get_min_tank_level(self) -> float:
-        return self.tank.min_level
-
-    def get_max_tank_level(self) -> float:
-        return self.tank.max_level
-
-    def get_max_flow_rate_of_pump(self, pump_curve_name: str | int) -> float:
-        pump_curve_name = str(pump_curve_name)
-        if pump_curve_name == "0":
-            return 0
-        return self.pump_curves.pump_curves[pump_curve_name].zero_head_flow_rate
-
-    def get_tank_filled_ratio(self, tank_level: float) -> float:
-        filled_ratio = (tank_level - self.tank.min_level) / (
-            self.tank.max_level - self.tank.min_level
-        )
-        return max(0, min(1, filled_ratio))
-
-    def reset(self) -> tuple[np.ndarray, np.ndarray]:
-        self.log_step = 0
-        self.time = 0
-        self.recorder = Recorder()
-        self.wn.reset_initial_values()
-        self.simulator = wntr.sim.WNTRSimulator(self.wn)
-        return self.get_initial_minor_states(), self.get_initial_major_states()
-
-    def get_initial_minor_states(self) -> np.ndarray:
-        return np.zeros((len(self.junctions), 2))
-
-    def get_initial_major_states(self) -> np.ndarray:
-        return np.array([0.0, 0.0, 0.0, self.get_tank_filled_ratio(self.tank.level)])
-
-    def get_minor_states(
-        self,
-        log_step: int | None = None,
-        time_period: TimePeriod = TimePeriod.DAILY,
-    ) -> np.ndarray:
-        if log_step is None:
-            log_step = self.log_step
-        demand_state = self.get_demand_state(log_step)
-        water_used_state = self.get_water_used_state(time_period, log_step)
-        return np.array([demand_state, water_used_state])
-
-    def get_water_used_state(
-        self, time_period: TimePeriod = TimePeriod.DAILY, log_step: int | None = None
-    ) -> np.ndarray:
-        if log_step is None:
-            log_step = self.log_step
-        if log_step == 0:
-            return self.get_initial_water_used_state()
-        return np.array(
-            [
-                self.get_water_used_of_junction(junction, log_step, time_period)
-                for junction in self.junctions
-            ]
-        )
-
-    def get_initial_water_used_state(self) -> np.ndarray:
-        return np.zeros((len(self.junctions),))
-
-    def get_water_used_of_junction(
-        self,
-        junction: wntr.network.elements.Junction,
-        log_step: int,
-        time_period: TimePeriod = TimePeriod.DAILY,
-    ) -> float:
-        total_water_used = self.recorder.get_total_water_consumption_of_junction(
-            junction, log_step
-        )
-        match time_period:
-            case TimePeriod.DAILY:
-                log_step_of_last_starting_day = self._get_log_step_of_last_starting_day(
-                    log_step
-                )
-                return (
-                    total_water_used
-                    - self.recorder.get_total_water_consumption_of_junction(
-                        junction, log_step_of_last_starting_day
-                    )
-                )
-            case TimePeriod.WEEKLY:
-                # for now, we assure that the simulation is run for max a week
-                return total_water_used
-
-    def get_demand_state(self, log_step: int | None = None) -> np.ndarray:
-        if log_step is None:
-            log_step = self.log_step
-        if log_step == 0:
-            return self.get_initial_demand_state()
-        return np.array(
-            [
-                self.recorder.get_demand(junction.name, log_step)
-                for junction in self.junctions
-            ]
-        )
-
-    def get_initial_demand_state(self) -> np.ndarray:
-        return np.full((len(self.junctions),), 0)
-
-    def get_major_states(self, log_step: int | None = None) -> np.ndarray:
-        if log_step is None:
-            log_step = self.log_step
-        if log_step < 0:
-            return self.get_initial_major_states()
-        q, h = self.recorder.get_operation_point_of_pump(self.pump, log_step)
-        tank_level = self.recorder.get_tank_level(self.tank, log_step)
-        tank_filled_ratio = self.get_tank_filled_ratio(tank_level)
-        n = self.get_pump_efficiency(self.pump.pump_curve_name, q)
-        return np.array([q, h, n, tank_filled_ratio])
-
-    def plot_network(self) -> None:
-        wntr.graphics.plot_network(
-            self.wn, title="Network", node_labels=True, link_labels=True
-        )
-        plt.show()
-
-    def plot_pump_curve(self) -> None:
-        fig, ax = plt.subplots()
-        for i in list(range(len(list(self.wn.curves.pump_curves())), 0, -1)):
-            self.pump.pump_curve_name = str(i)
-            wntr.graphics.plot_pump_curve(self.pump, ax=ax)
-        plt.show()
-
+    ### methods for junctions ###
     def set_expected_demand(
         self, junction: wntr.network.Junction, expected_demand: float
     ) -> None:
@@ -435,6 +394,99 @@ class WaterNetworkEnv:
             [expected_demand_df.iloc[[i]] for i in range(len(expected_demand_df))]
         )
 
+    def get_demand_of_junctions(self, log_step: int | None = None) -> np.ndarray:
+        if log_step is None:
+            log_step = self.log_step
+        return np.array(
+            [
+                self.recorder.get_demand(junction.name, log_step)
+                for junction in self.junctions
+            ],
+            dtype=np.float32,
+        )
+
+    def get_junction_from_name(self, name: str) -> wntr.network.Junction:
+        return self.wn.get_node(name)
+
+    def compute_water_consumption_of_junction(
+        self, junction: wntr.network.Junction
+    ) -> float:
+        return (
+            self.recorder.get_demand(junction.name, self.log_step)
+            * self.wn.options.time.hydraulic_timestep
+        )
+
+    def get_water_used_state(
+        self, time_period: TimePeriod = TimePeriod.DAILY, log_step: int | None = None
+    ) -> np.ndarray:
+        if log_step is None:
+            log_step = self.log_step
+        if log_step == 0:
+            return self.get_initial_water_used_state()
+        return np.array(
+            [
+                self.get_water_used_of_junction(junction, log_step, time_period)
+                for junction in self.junctions
+            ]
+        )
+
+    def get_water_used_of_junction(
+        self,
+        junction: wntr.network.elements.Junction,
+        log_step: int,
+        time_period: TimePeriod = TimePeriod.DAILY,
+    ) -> float:
+        total_water_used = self.recorder.get_total_water_consumption_of_junction(
+            junction, log_step
+        )
+        match time_period:
+            case TimePeriod.DAILY:
+                log_step_of_last_starting_day = self._get_log_step_of_last_starting_day(
+                    log_step
+                )
+                return (
+                    total_water_used
+                    - self.recorder.get_total_water_consumption_of_junction(
+                        junction, log_step_of_last_starting_day
+                    )
+                )
+            case TimePeriod.WEEKLY:
+                # for now, we assure that the simulation is run for max a week
+                return total_water_used
+
+    ### methods for tanks ###
+    def set_init_tank_level_ratio(self, tank_level_ratio: float) -> None:
+        self.tank.init_level = self.tank.min_level + tank_level_ratio * (
+            self.tank.max_level - self.tank.min_level
+        )
+
+    def set_tank_status(
+        self, tank_pipe: wntr.network.Pipe, status: Literal[0, 1]
+    ) -> None:
+        control = wntr.network.controls.ControlAction(tank_pipe, "status", status)
+        control.run_control_action()
+
+    def get_tank_status(self, log_step: int | None = None) -> int:
+        if log_step is None:
+            log_step = self.log_step
+        return self.recorder.tank_status[log_step]
+
+    def get_tank_filled_ratio(self, log_step: int | None = None) -> float:
+        if log_step is None:
+            log_step = self.log_step
+        tank_level = self.recorder.get_tank_level(self.tank, log_step)
+        filled_ratio = (tank_level - self.tank.min_level) / (
+            self.tank.max_level - self.tank.min_level
+        )
+        return max(0, min(1, filled_ratio))
+
+    def get_min_tank_level(self) -> float:
+        return self.tank.min_level
+
+    def get_max_tank_level(self) -> float:
+        return self.tank.max_level
+
+    ### methods for pumps ###
     def set_pump_speed(
         self, pump: wntr.network.elements.HeadPump, pump_curve: int
     ) -> None:
@@ -447,162 +499,49 @@ class WaterNetworkEnv:
         pump._internal_status = wntr.network.base.LinkStatus.Active
         pump.pump_curve_name = str(pump_curve)
 
-        # if pump_curve == 0:
-        #     pump.add_outage(self.wn, start_time=self.time, end_time=self.time + 3600)
-        #     pump._initial_status = wntr.network.base.LinkStatus.Closed
-        #     return
-        # pump.remove_outage(self.wn)
-        # pump._initial_status = wntr.network.base.LinkStatus.Open
-        # pump.pump_curve_name = str(pump_curve)
+    def get_pump_curve(self, log_step: int | None = None) -> str:
+        if log_step is None:
+            log_step = self.log_step
+        return self.recorder.pump_curve[log_step]
 
-        # status = 1 if pump_curve != 0 else 0
-        # pump_control = wntr.network.controls.ControlAction(pump, "status", status)
-        # cond = wntr.network.controls.SimTimeCondition(self.wn, "after", 0)
-        # tank_control = wntr.network.controls.Control(
-        #     cond, pump_control, name="pump_control", priority=6
-        # )
-        # self.wn.add_control("pump_control", tank_control)
-        # if pump_curve > 0:
-        #     pump.pump_curve_name = str(pump_curve)
+    def get_pump_efficiency(self, log_step: int | None = None) -> float:
+        if log_step is None:
+            log_step = self.log_step
+        q, _ = self.get_pump_operating_point(log_step)
+        pump_curve = self.recorder.pump_curve[log_step]
+        if pump_curve == "0":
+            return 1.0
+        return self.pump_curves.get_efficiency(pump_curve, q)
 
-    def get_pump_efficiency(self, pump_curve_name: str | int, q: float) -> float:
+    def get_pump_operating_point(
+        self, log_step: int | None = None
+    ) -> tuple[float, float]:
+        if log_step is None:
+            log_step = self.log_step
+        return self.recorder.get_operation_point_of_pump(self.pump, log_step)
+
+    def get_max_flow_rate_of_pump(self, pump_curve_name: str | int) -> float:
         pump_curve_name = str(pump_curve_name)
         if pump_curve_name == "0":
-            return 1.0
-        pump_curve = self.pump_curves.pump_curves[pump_curve_name]
-        efficiency = pump_curve.get_efficiency(q)
-        return 0 if efficiency < 0 else efficiency
+            return 0
+        return self.pump_curves.pump_curves[pump_curve_name].zero_head_flow_rate
 
-    def set_tank_status(
-        self, tank_pipe: wntr.network.Pipe, status: Literal[0, 1]
-    ) -> None:
-        control = wntr.network.controls.ControlAction(tank_pipe, "status", status)
-        control.run_control_action()
-        # pipe_action = wntr.network.controls.ControlAction(tank_pipe, "status", 1)
-        # cond = wntr.network.controls.SimTimeCondition(self.wn, "after", 0)
-        # tank_control = wntr.network.controls.Control(
-        #     cond, pipe_action, name="tank_control", priority=6
-        # )
-        # self.wn.add_control("tank_control", tank_control)
-        # pipe_setting = wntr.network.controls.ControlAction(tank_pipe, "setting", 80)
-        # cond1 = wntr.network.controls.SimTimeCondition(self.wn, "after", 0)
-        # pipe_setting_control = wntr.network.controls.Control(
-        #     cond1, pipe_setting, name="pipe_setting_control", priority=6
-        # )
-        # self.wn.add_control("pipe_setting_control", pipe_setting_control)
-        # tank_pipe._internal_status = 2
-        # tank_pipe._user_status = 2
-        # tank_pipe._internal_status = 2
-        # tank_pipe._setting = 5
-
-        tank_pipe._user_status = status
-        # tank_valve._internal_status = status
-        # tank_valve._setting = 100
-        # tank_pipe._internal_status = status
-        return
-
-    def step(
-        self,
-        actions_minor: np.ndarray,
-        actions_major: np.ndarray,
-        time_step: int | None = None,
-    ) -> None:
-        """Performs a step in the water network environment.
-
-        Args:
-            actions_minor (np.ndarray): Holds the values for the desired/expected
-                demands of the minor agents/junctions.
-            actions_major (np.ndarray): Hold the value for the pump curve and the status
-                of the tank.
-        """
-        if self.log_step == 0:
-            self.record_initial_values()
-        if time_step is None:
-            time_step = 3600
-        self.log_step += 1
-        self.apply_actions(actions_minor, actions_major, time_step)
-        network_results = self.perform_simulation_step(time_step)
-        self.time += time_step
-        pump_curve, tank_status = actions_major
-        self.record_results(network_results, pump_curve, tank_status)
-
-    def record_total_water_consumption(self) -> None:
-        for junction in self.junctions:
-            self.recorder.water_consumption_of_junctions[junction.name].append(
-                self.recorder.water_consumption_of_junctions[junction.name][-1]
-                + self.compute_water_consumption_of_junction(junction)
-            )
-
-    def record_initial_values(self) -> None:
-        self.recorder.timestamps.append(0)
-        self.recorder.tank_status.append(self.tank_pipe.initial_status)
-        self.recorder.pump_curve.append("5")
-        self.recorder.water_consumption_of_junctions = {
-            junction[0]: [0] for junction in self.wn.junctions()
-        }
-
-    def compute_water_consumption_of_junction(
-        self, junction: wntr.network.Junction
-    ) -> float:
-        return (
-            self.recorder.get_demand(junction.name, self.log_step)
-            * self.wn.options.time.hydraulic_timestep
-        )
-
-    def perform_simulation_step(self, time_step: int) -> wntr.sim.SimulationResults:
-        self.wn.options.hydraulic.required_pressure = 30
-        self.wn.options.hydraulic.minimum_pressure = 5
-        self.wn.options.hydraulic.pressure_exponent = 0.5
-
-        # if self.log_step > 1:
-        #     self.wn.options.time.duration = self.time + time_step + 1
-        #     self.wn.options.time.hydraulic_timestep = 1
-        #     self.wn.options.time.report_timestep = 1
-        #     wntr.sim.WNTRSimulator(self.wn).run_sim()
-        self.wn.options.time.duration = self.log_step * time_step
-        self.wn.options.time.hydraulic_timestep = time_step
-        self.wn.options.time.report_timestep = time_step
-
-        self.wn.options.hydraulic.demand_model = "PDD"
-        return self.simulator.run_sim()
-
-    def record_results(
-        self,
-        network_results: wntr.sim.SimulationResults,
-        pump_curve: int,
-        tank_status: int,
-    ) -> None:
-        self.recorder.add(network_results)
-        self.record_total_water_consumption()
-        self.recorder.pump_curve.append(str(pump_curve))
-        self.recorder.tank_status.append(tank_status)
-        self.recorder.timestamps.append(self.time)
-
-    def get_observation(
-        self, log_step: int | None = None
-    ) -> tuple[np.ndarray, np.ndarray]:
+    def get_pump_power_consumption(self, log_step: int | None = None) -> float:
         if log_step is None:
             log_step = self.log_step
-        return self.get_major_states(log_step), self.get_minor_states(log_step)
-
-    def compute_total_power_consumption(self, log_step: int | None = None) -> float:
-        if log_step is None:
-            log_step = self.log_step
-        q = self.recorder.get_flow_rate(self.pump.name, log_step)
-        h = self.recorder.get_head(self.pump.start_node_name, log_step)
+        q, _ = self.get_pump_operating_point(log_step)
         pump_curve = self.recorder.pump_curve[log_step]
-        efficiency = self.get_pump_efficiency(pump_curve, q)
-        if efficiency < 0.05:
-            efficiency = 0.05
-        return 1000.0 * 9.81 * h * q / efficiency
+        if pump_curve == "0":
+            return 0.0
+        return self.pump_curves.get_power_consumption(pump_curve, q)  # in W
 
-    def apply_actions(self, minor_actions, major_actions, time_step) -> None:
-        pump_curve, tank_status = major_actions
-        for name in self.wn.control_name_list:
-            self.wn.remove_control(name)
-        self.set_pump_speed(self.pump, pump_curve)
-        self.set_tank_status(self.tank_pipe, tank_status)
-        self.set_expected_demands(self.junctions, minor_actions, time_step)
+    def get_pump_energy_consumption(self, log_step: int | None = None) -> float:
+        if log_step is None:
+            log_step = self.log_step
+        return (
+            self.get_pump_power_consumption(log_step)
+            * self.recorder.time_step[log_step]
+        )  # in Ws
 
     def _get_log_step_of_last_starting_day(self, log_step: int) -> int:
         if log_step == 0:
