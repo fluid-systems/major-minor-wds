@@ -521,9 +521,9 @@ class WaterNetworkEnv:
         self, pump: wntr.network.elements.HeadPump, pump_curve: int
     ) -> None:
         if pump_curve == 0:
-            pump._user_status = (
-                pump._internal_status
-            ) = wntr.network.base.LinkStatus.Closed
+            pump._user_status = pump._internal_status = (
+                wntr.network.base.LinkStatus.Closed
+            )
             return
         pump._user_status = wntr.network.base.LinkStatus.Open
         pump._internal_status = wntr.network.base.LinkStatus.Active

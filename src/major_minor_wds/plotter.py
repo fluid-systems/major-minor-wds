@@ -256,8 +256,7 @@ class ResultPlotter:
 
     def plot_weekly_water_usage(
         self, junctions: list[str] | str | None = None, save_dir: pl.Path | None = None
-    ) -> Self:
-        ...
+    ) -> Self: ...
 
     def plot_daily_water_usage(
         self, junctions: list[str] | str | None = None, save_dir: pl.Path | None = None
