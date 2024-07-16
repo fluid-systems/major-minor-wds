@@ -53,19 +53,9 @@ if __name__ == "__main__":
     tank_status = [1, 0]
     parameters = itertools.product(tank_status, curves, demands)
     parameters = [
-        (1, 9, 0.00),
-        (1, 9, 0.00),
-        (1, 9, 0.00),
-        (1, 9, 0.00),
-        (1, 0, 0.00),
-        (1, 0, 0.00),
-        (1, 0, 0.04),
-        (0, 5, 0.02),
-        (0, 0, 0.00),
-        (1, 5, 0.00),
-        (1, 9, 0.02),
-        (1, 9, 0.02),
+        (1, 1, 0.00),
     ]
+    wn_env.set_init_tank_level_ratio(1)
     for t_status, curve, demand in parameters:
         print(demand, curve, t_status)
         wn_env.step(np.full((9,), demand), [curve, t_status], 3600)

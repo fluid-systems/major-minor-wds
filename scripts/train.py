@@ -58,7 +58,7 @@ if __name__ == "__main__":
         "better_efficiency_available_cost_factor": 0.0,
         "tank_filled_ratio_too_low_cost_factor": 1.0,
         "power_consumption_cost_factor": 1.0,
-        "pump_switching_speed_cost_factor": 0.2,
+        "pump_switching_speed_cost_factor": 0.1,
     }
 
     train_batch_size = int(steps_per_episode * 20)
@@ -91,7 +91,7 @@ if __name__ == "__main__":
                 [400_000, 0.001],
                 [600_000, 0],
             ],
-            model={"fcnet_hiddens": [256, 256]},
+            model={"fcnet_hiddens": [256, 256], "fcnet_activation": "tanh"},
         )
     )
 

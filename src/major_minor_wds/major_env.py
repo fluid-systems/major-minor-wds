@@ -1,16 +1,11 @@
-import pathlib as pl
 from typing import Any, SupportsFloat
 
 import gymnasium as gym
 import numpy as np
 from gymnasium.core import ActType, ObsType
 from gymnasium.spaces import Box, Discrete, Tuple
-from ray.rllib.utils.typing import (
-    MultiAgentDict,
-)
 
 from major_minor_wds.base_env import BaseEnv
-from major_minor_wds.wn_env import WaterNetworkEnv
 
 
 class WaterNetworkM3FCEnv(
@@ -43,40 +38,37 @@ class WaterNetworkM3FCEnv(
 
         self.actions_minor: np.ndarray | None = None
 
-        # TODO check dimensions: Should be self.actual_demand_bins+1
-        self.demand_mean_field_space = Box(0, 1, shape=(self.actual_demand_bins,))
-        self.demand_space = Box(0, (self.max_demand + 1) * self.num_agents, shape=(1,))
+        self.q_min = self.wn_env.get_min_pump_flow_rate()
+        self.q_max = self.wn_env.get_max_pump_flow_rate(self.initial_max_demand * 1.2)
+        self.h_min = self.wn_env.get_min_pump_head()
+        self.h_max = self.wn_env.get_max_pump_head()
 
-        self.major_state_space = Tuple(
-            [
-                Box(
-                    low=np.array(
-                        [
-                            -1,
-                            -1,
-                            0,
-                            0,
-                        ]
-                    ),
-                    high=np.array(  # TODO better upper bounds
-                        [
-                            200,
-                            200,
-                            1,
-                            1,
-                        ]
-                    ),
-                    shape=(4,),
-                ),
-                Discrete(len(self.pump_curves) + 1, start=0),
-            ]
-        )
-        if self.aggregate_demand:
-            self.observation_space = Tuple([self.demand_space, self.major_state_space])
+        self.normalize_observations = env_config.get("normalize_observations", False)
+        self.minor_state_space = self._get_minor_state_space()
+        self.major_state_space = self._get_major_state_space()
+
+        self.observation_space = Tuple([self.minor_state_space, self.major_state_space])
+
+    def _get_minor_state_space(self) -> Box:
+        if not self.aggregate_demand:
+            if self.normalize_observations:
+                return Box(-1, 1, shape=(self.actual_demand_bins,))
+            return Box(0, 1, shape=(self.actual_demand_bins,))
+            # TODO check dimensions: Should be self.actual_demand_bins+1
+        if self.normalize_observations:
+            return Box(-1, 1, shape=(1,))
+        return Box(0, (self.max_demand + 1e-6) * self.num_agents, shape=(1,))
+
+    def _get_major_state_space(self) -> Tuple:
+        if self.normalize_observations:
+            low = np.full((4,), -1)
+            high = np.full((4,), 1)
         else:
-            self.observation_space = Tuple(
-                [self.demand_mean_field_space, self.major_state_space]
-            )
+            low = np.array([self.q_min, self.h_min, 0, 0])
+            high = np.array([self.q_max, self.h_max, 1, 1])
+        return Tuple(
+            [Box(low=low, high=high, shape=(4,)), Discrete(len(self.pump_curves) + 1)]
+        )
 
     def reset(
         self,
@@ -124,19 +116,43 @@ class WaterNetworkM3FCEnv(
         desired_demand = np.zeros((self.num_agents,))
         generator = np.random.default_rng(self.seed)
         for i in range(self.num_agents):
-            desired_demand[i] = max(
-                0, generator.normal(normal_water_demand, self.max_demand / 10)
+            desired_demand[i] = min(
+                max(0, generator.normal(normal_water_demand, self.max_demand / 10)),
+                self.max_demand,
             )
         return desired_demand
 
-    def _get_observations(
-        self, init: bool = False
-    ) -> tuple[np.ndarray, np.ndarray] | tuple[float, np.ndarray]:
+    def _get_observations(self, init: bool = False) -> ObsType:
         if self.aggregate_demand:
-            return self._get_aggregate_demand_state(init=init), self._get_major_states(
-                init=init
+            obs = (
+                self._get_aggregate_demand_state(init=init),
+                self._get_major_states(init=init),
             )
-        return self._get_mean_field(init=init), self._get_major_states(init=init)
+        else:
+            obs = self._get_mean_field(init=init), self._get_major_states(init=init)
+        if self.normalize_observations:
+            obs = self._normalize_observations(obs)
+        return obs
+
+    def _normalize_observations(self, obs: ObsType) -> ObsType:
+        minor_obs, major_obs = obs
+        minor_obs = self._normalize_minor_observation(minor_obs)
+        major_obs = self._normalize_major_observation(major_obs)
+        return minor_obs, major_obs
+
+    def _normalize_minor_observation(self, minor_obs: np.ndarray) -> np.ndarray:
+        x_min, x_max = 0, 1
+        if self.aggregate_demand:
+            x_max = (self.max_demand + 1e-6) * self.num_agents
+            x_min = 0
+        return 2 * (minor_obs - x_min) / (x_max - x_min) - 1
+
+    def _normalize_major_observation(
+        self, major_obs: tuple[np.ndarray, int]
+    ) -> tuple[np.ndarray, int]:
+        x_min = np.array([self.q_min, self.h_min, 0, 0], dtype=np.float32)
+        x_max = np.array([self.q_max, self.h_max, 1, 1], dtype=np.float32)
+        return (2 * (major_obs[0] - x_min) / (x_max - x_min) - 1, major_obs[1])
 
     def _get_major_states(
         self, log_step: int | None = None, init: bool = False
@@ -148,11 +164,11 @@ class WaterNetworkM3FCEnv(
                 dtype=np.float32,
             ), 0
         q, h = self.wn_env.get_pump_operating_point(log_step)
-        q = max(-1, q)
-        h = max(-1, h)
+        q = max(0, q)
+        h = max(0, h)
         n = self.wn_env.get_pump_efficiency(log_step)
         pump_curve = int(self.wn_env.get_pump_curve(log_step))
-        return np.array([q, h, n, tank_filled_ratio]), pump_curve
+        return np.array([q, h, n, tank_filled_ratio], dtype=np.float32), pump_curve
 
     def _get_minor_states(
         self, log_step: int | None = None, init: bool = False
@@ -163,7 +179,7 @@ class WaterNetworkM3FCEnv(
 
     def _get_mean_field(self, init: bool = False) -> np.ndarray:
         discretized_minor_states = self._get_discretized_minor_states(init)
-        mean_field = np.zeros(self.demand_mean_field_space.shape)
+        mean_field = np.zeros(self.minor_state_space.shape, dtype=np.float32)
         for i in range(self.num_agents):
             mean_field[discretized_minor_states[i] - 1] += 1
         mean_field /= self.num_agents

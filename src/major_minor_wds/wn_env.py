@@ -172,6 +172,14 @@ class PumpCurves:
             n_max_global=n_max_global,
         )
 
+    @property
+    def min_speed_curve(self) -> PumpCurve:
+        return min(self.pump_curves.values(), key=lambda pump_curve: pump_curve.q_bep)
+
+    @property
+    def max_speed_curve(self) -> PumpCurve:
+        return max(self.pump_curves.values(), key=lambda pump_curve: pump_curve.q_bep)
+
     @staticmethod
     def get_n_max(q_bep: float, q_bep_global: float, n_max_global: float) -> float:
         return n_max_global / q_bep_global * (2 - q_bep / q_bep_global) * q_bep
@@ -284,11 +292,12 @@ class WaterNetworkEnv:
 
     ### simulation specific methods ###
     def reset(self, reset_recorder: bool = True) -> None:
-        self.log_step = 0
-        self.time = 0
-        if reset_recorder:
-            self.recorder = Recorder()
         self.wn.reset_initial_values()
+        self.log_step = 0
+        if not reset_recorder:
+            return
+        self.time = 0
+        self.recorder = Recorder()
         self.simulator = wntr.sim.WNTRSimulator(self.wn)
 
     def step(
@@ -605,3 +614,47 @@ class WaterNetworkEnv:
         for i, timestamp in enumerate(timestamps[::-1]):
             if timestamp % 86400 == 0:
                 return log_step - i
+
+    def get_max_pump_flow_rate(self, max_demand_per_junction: float) -> float:
+        # only call this method before the simulation starts
+        assert self.log_step == 0
+        tank_status, tank_filled_ratio = 1, 0
+        curve = int(self.pump_curves.max_speed_curve.name)
+        self.set_init_tank_level_ratio(tank_filled_ratio)
+        self.step(np.full((9,), max_demand_per_junction), [curve, tank_status], 3600)
+        max_flow_rate = max(
+            self.recorder.get_flow_rate(self.pump.name, i) for i in range(self.log_step)
+        )
+        self.reset()
+        return max_flow_rate
+
+    def get_min_pump_flow_rate(self) -> float:
+        return 0.0
+        # TODO this should be zero, but negative flow can happen in the simulation, can be fixed with a check valve
+        # only call this method before the simulation starts
+        assert self.log_step == 0
+        tank_status, tank_filled_ratio = 1, 1
+        curve = int(self.pump_curves.min_speed_curve.name)
+        self.set_init_tank_level_ratio(tank_filled_ratio)
+        self.step(np.full((9,), 0.0), [curve, tank_status], 3600)
+        min_flow_rate = min(
+            self.recorder.get_flow_rate(self.pump.name, i) for i in range(self.log_step)
+        )
+        self.reset()
+        return min_flow_rate
+
+    def get_max_pump_head(self) -> float:
+        assert self.log_step == 0
+        tank_status, tank_filled_ratio = 1, 1
+        curve = int(self.pump_curves.max_speed_curve.name)
+        self.set_init_tank_level_ratio(tank_filled_ratio)
+        self.step(np.full((9,), 0.0), [curve, tank_status], 3600)
+        max_head = max(
+            self.recorder.get_operation_point_of_pump(self.pump, i)[1]
+            for i in range(self.log_step)
+        )
+        self.reset()
+        return max_head
+
+    def get_min_pump_head(self) -> float:
+        return 0.0

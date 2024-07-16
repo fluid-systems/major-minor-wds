@@ -29,7 +29,7 @@ pump_points = [
     (0.12, 124.18),
 ]
 
-stop_time = 24 * 3600 * 2  # one epoch is 24 hours
+stop_time = 24 * 3600 * 7  # one epoch is 24 hours
 major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
 minor_time_step = 3600  # minor agents are updated every hour
 env_config = {
@@ -42,17 +42,20 @@ env_config = {
     "minor_time_step": minor_time_step,
     "stop_time": stop_time,
     "max_demand": 0.01,
-    "aggregate_demand": True,
+    "aggregate_demand": False,
+    "normalize_observations": True,
 }
-env = WaterNetworkMultiAgentCooperativeEnv(env_config)
+env = WaterNetworkM3FCEnv(env_config)
 
 obs, _ = env.reset()
-done = {"__all__": False}
+assert env.observation_space.contains(obs)
+done = False
 cumulative_reward = 0
-while not done["__all__"]:
+while not done:
     action = env.action_space.sample()
     obs, reward, done, _, info = env.step(action)
-    cumulative_reward += reward["major_agent_0"]
+    assert env.observation_space.contains(obs)
+    cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")
 
 plotter = ResultPlotter(env.wn_env)

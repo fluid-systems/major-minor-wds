@@ -48,7 +48,7 @@ if __name__ == "__main__":
         )
         wn_env.set_init_tank_level_ratio(t_filled_ratio)
         wn_env.step(np.full((9,), demand), [curve, t_status], 3600)
-        print(wn_env.get_pump_power_consumption(i))
+        print(wn_env.get_pump_power_consumption())
         wn_env.reset(reset_recorder=False)
         i += 1
 

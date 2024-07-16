@@ -117,6 +117,21 @@ class ResultPlotter:
         plt.show()
         return self
 
+    def plot_pump_head(self, save_dir: pl.Path | None = None) -> Self:
+        fig = plt.figure()
+        head = [
+            self.wn_env.recorder.get_operation_point_of_pump(self.wn_env.pump, i)[1]
+            for i in range(self.len_results)
+        ]
+        plt.plot(self.wn_env.recorder.hours_timestamps, head, drawstyle="steps-pre")
+        plt.ylabel("HEAD in $m$")
+        plt.xlabel("TIME in $h$")
+        if save_dir is not None:
+            plt.savefig(save_dir / "pump_head.png")
+            return self
+        plt.show()
+        return self
+
     def plot_efficiency_curves_with_op(self, save_dir: pl.Path | None = None) -> Self:
         fig = plt.figure()
 
@@ -270,7 +285,9 @@ class ResultPlotter:
         for junction in junctions:
             junction = self.wn_env.get_junction_from_name(junction)
             daily_water_usage = [
-                self.wn_env.get_water_used_of_junction(junction, log_step)
+                self.wn_env.get_water_consumption_of_junction_during_period(
+                    junction, log_step
+                )
                 for log_step in range(self.len_results)
             ]
             color = next(colors)
