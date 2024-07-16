@@ -283,7 +283,7 @@ class WaterNetworkEnv:
         return (self.time / 3600) % 24 == 0
 
     ### simulation specific methods ###
-    def reset(self, reset_recorder: bool = False) -> None:
+    def reset(self, reset_recorder: bool = True) -> None:
         self.log_step = 0
         self.time = 0
         if reset_recorder:
