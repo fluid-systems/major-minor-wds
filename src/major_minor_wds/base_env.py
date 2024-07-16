@@ -1,7 +1,67 @@
+from typing import Any
+import pathlib as pl
+
 import numpy as np
+
+from major_minor_wds.wn_env import WaterNetworkEnv
 
 
 class BaseEnv:
+    def __init__(self, env_config: dict[str, Any]) -> None:
+        self.seed = env_config.get("seed")
+
+        # env settings
+        wn_env_class: WaterNetworkEnv = env_config["class"]
+        network_file: pl.Path = env_config["network_file"]
+        self.pump_curves: list[tuple[float, float]] = env_config["pump_curves"]
+        q_bep_global: float = env_config["q_bep_global"]
+        n_bep_global: float = env_config["n_bep_global"]
+        self.wn_env = wn_env_class.from_file(
+            network_file, self.pump_curves, q_bep_global, n_bep_global
+        )
+
+        # reward settings
+        self.demand_cost_factor: float = env_config.get("demand_cost_factor", 2.0)
+        self.unfeasible_simulation_cost_factor: float = env_config.get(
+            "unfeasible_simulation_cost_factor", 2.0
+        )
+        self.efficiency_cost_factor: float = env_config.get(
+            "efficiency_cost_factor", 1.0
+        )
+        self.better_efficiency_available_cost_factor: float = env_config.get(
+            "better_efficiency_available_cost_factor", 0.0
+        )
+        self.tank_filled_ratio_too_low_cost_factor: float = env_config.get(
+            "tank_filled_ratio_too_low_cost_factor", 1.0
+        )
+        self.power_consumption_cost_factor: float = env_config.get(
+            "power_consumption_cost_factor", 0.0
+        )
+        self.pump_switching_speed_cost_factor: float = env_config.get(
+            "pump_switching_speed_cost_factor", 0.0
+        )
+
+        # agent settings
+        self.major_time_step: int = env_config.get("major_time_step", 360)
+        self.minor_time_step: int = env_config.get("minor_time_step", 3600)
+        self.step_size = min(self.major_time_step, self.minor_time_step)
+        self.stop_time: int = env_config.get("stop_time", 24 * 3600)
+        self.num_agents = len(self.wn_env.junctions)
+        self.initial_max_demand: float = env_config.get("max_demand", 0.01)
+
+    def _update_max_demand(self, max_demand: float | None = None) -> None:
+        if max_demand is not None:
+            self.max_demand = max_demand
+        else:
+            self.max_demand = self.initial_max_demand * np.random.uniform(0.8, 1.2)
+        self.max_total_demand = self.max_demand * self.num_agents
+
+    def _update_init_tank_level(self, tank_level_ratio: float | None = None) -> None:
+        if tank_level_ratio is not None:
+            self.wn_env.set_init_tank_level_ratio(tank_level_ratio)
+        else:
+            self.wn_env.set_init_tank_level_ratio(np.random.uniform(0.2, 1))
+
     def _print_rewards(
         self,
         rewards: dict[str, float],
@@ -71,6 +131,4 @@ class BaseEnv:
     def _compute_power_consumption_cost(
         self, power: float, max_power: float, min_power: float
     ) -> float:
-        if np.isclose(power, 0, 1e-6):
-            return 0.0
         return max(min(-(min_power - power) / (min_power - max_power), 0), -1)

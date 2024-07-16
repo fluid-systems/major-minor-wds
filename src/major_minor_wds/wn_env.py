@@ -344,11 +344,11 @@ class WaterNetworkEnv:
         time_step: int,
     ) -> None:
         self.recorder.add(network_results)
-        self.record_total_water_consumption()
         self.recorder.pump_curve.append(str(pump_curve))
         self.recorder.tank_status.append(tank_status)
         self.recorder.timestamps.append(self.time)
         self.recorder.time_step.append(time_step)
+        self.record_total_water_consumption()
 
     def record_initial_values(self, pump_curve: int, tank_status: int) -> None:
         self.recorder.timestamps.append(0)
@@ -363,7 +363,7 @@ class WaterNetworkEnv:
         for junction in self.junctions:
             self.recorder.water_consumption_of_junctions[junction.name].append(
                 self.recorder.water_consumption_of_junctions[junction.name][-1]
-                + self.compute_water_consumption_of_junction(junction)
+                + self.get_water_consumption_of_junction(junction)
             )
 
     ### Time information ###
@@ -438,34 +438,44 @@ class WaterNetworkEnv:
     def get_junction_from_name(self, name: str) -> wntr.network.Junction:
         return self.wn.get_node(name)
 
-    def compute_water_consumption_of_junction(
-        self, junction: wntr.network.Junction
+    def get_water_consumption_of_junction(
+        self, junction: wntr.network.Junction, log_step: int | None = None
     ) -> float:
+        if log_step is None:
+            log_step = self.log_step
         return (
-            self.recorder.get_demand(junction.name, self.log_step)
-            * self.wn.options.time.hydraulic_timestep
+            self.recorder.get_demand(junction.name, log_step)
+            * self.recorder.time_step[log_step]
         )
 
-    def get_water_used_state(
-        self, time_period: TimePeriod = TimePeriod.DAILY, log_step: int | None = None
+    def get_total_water_consumption_of_junction(
+        self, junction: wntr.network.Junction, log_step: int | None = None
+    ) -> float:
+        if log_step is None:
+            log_step = self.log_step
+        return self.recorder.get_total_water_consumption_of_junction(junction, log_step)
+
+    def get_total_water_consumption_of_junctions(
+        self, log_step: int | None = None
     ) -> np.ndarray:
         if log_step is None:
             log_step = self.log_step
-        if log_step == 0:
-            return self.get_initial_water_used_state()
         return np.array(
             [
-                self.get_water_used_of_junction(junction, log_step, time_period)
+                self.get_total_water_consumption_of_junction(junction, log_step)
                 for junction in self.junctions
-            ]
+            ],
+            dtype=np.float32,
         )
 
-    def get_water_used_of_junction(
+    def get_water_consumption_of_junction_during_period(
         self,
         junction: wntr.network.elements.Junction,
-        log_step: int,
+        log_step: int | None = None,
         time_period: TimePeriod = TimePeriod.DAILY,
     ) -> float:
+        if log_step is None:
+            log_step = self.log_step
         total_water_used = self.recorder.get_total_water_consumption_of_junction(
             junction, log_step
         )
@@ -483,6 +493,21 @@ class WaterNetworkEnv:
             case TimePeriod.WEEKLY:
                 # for now, we assure that the simulation is run for max a week
                 return total_water_used
+
+    def get_water_consumption_of_junctions_during_period(
+        self, log_step: int | None = None, time_period: TimePeriod = TimePeriod.DAILY
+    ) -> np.ndarray:
+        if log_step is None:
+            log_step = self.log_step
+        return np.array(
+            [
+                self.get_water_consumption_of_junction_during_period(
+                    junction, log_step, time_period
+                )
+                for junction in self.junctions
+            ],
+            dtype=np.float32,
+        )
 
     ### methods for tanks ###
     def set_init_tank_level_ratio(self, tank_level_ratio: float) -> None:

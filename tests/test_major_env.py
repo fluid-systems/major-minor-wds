@@ -83,8 +83,8 @@ def env_config():
         "efficiency_cost_factor": 1.0,
         "better_efficiency_available_cost_factor": 0.0,
         "tank_filled_ratio_too_low_cost_factor": 1.0,
-        "power_consumption_cost_factor": 0.2,
-        "pump_switching_speed_cost_factor": 0,
+        "power_consumption_cost_factor": 0.0,
+        "pump_switching_speed_cost_factor": 0.0,
     }
     return config
 

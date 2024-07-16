@@ -23,49 +23,11 @@ class WaterNetworkM3FCEnv(
         self,
         env_config: dict[str, Any],
     ):
-        self.seed = env_config.get("seed")
-
-        # env settings
-        wn_env_class: WaterNetworkEnv = env_config["class"]
-        network_file: pl.Path = env_config["network_file"]
-        pump_curves: list[tuple[float, float]] = env_config["pump_curves"]
-        q_bep_global: float = env_config["q_bep_global"]
-        n_bep_global: float = env_config["n_bep_global"]
-        self.wn_env = wn_env_class.from_file(
-            network_file, pump_curves, q_bep_global, n_bep_global
-        )
-
-        # reward settings
-        self.demand_cost_factor: float = env_config.get("demand_cost_factor", 2.0)
-        self.unfeasible_simulation_cost_factor: float = env_config.get(
-            "unfeasible_simulation_cost_factor", 2.0
-        )
-        self.efficiency_cost_factor: float = env_config.get(
-            "efficiency_cost_factor", 1.0
-        )
-        self.better_efficiency_available_cost_factor: float = env_config.get(
-            "better_efficiency_available_cost_factor", 0.0
-        )
-        self.tank_filled_ratio_too_low_cost_factor: float = env_config.get(
-            "tank_filled_ratio_too_low_cost_factor", 1.0
-        )
-        self.power_consumption_cost_factor: float = env_config.get(
-            "power_consumption_cost_factor", 0.0
-        )
-        self.pump_switching_speed_cost_factor: float = env_config.get(
-            "pump_switching_speed_cost_factor", 0.0
-        )
+        super().__init__(env_config)
 
         # agent settings
-        self.major_time_step: int = env_config.get("major_time_step", 360)
-        self.minor_time_step: int = env_config.get("minor_time_step", 3600)
-        self.stop_time: int = env_config.get("stop_time", 24 * 3600)
-        self.num_agents = len(self.wn_env.junctions)
-
         self.aggregate_demand: bool = env_config.get("aggregate_demand", False)
-
         self.desired_demand_bins: int = env_config.get("desired_demand_bins", 11)
-        self.initial_max_demand: float = env_config.get("max_demand", 0.01)
         self.max_demand: float = self.initial_max_demand
         self.max_total_demand = self.max_demand * self.num_agents
 
@@ -75,7 +37,7 @@ class WaterNetworkM3FCEnv(
         # first element pump curve/status
         # second element is the tank status -> open or closed
         self.major_action_space = Tuple(
-            [Discrete(len(pump_curves) + 1, start=0), Discrete(2)]
+            [Discrete(len(self.pump_curves) + 1, start=0), Discrete(2)]
         )
         self.action_space = self.major_action_space
 
@@ -106,7 +68,7 @@ class WaterNetworkM3FCEnv(
                     ),
                     shape=(4,),
                 ),
-                Discrete(len(pump_curves) + 1, start=0),
+                Discrete(len(self.pump_curves) + 1, start=0),
             ]
         )
         if self.aggregate_demand:
@@ -130,26 +92,7 @@ class WaterNetworkM3FCEnv(
         self._update_max_demand(max_demand)
         init_tank_level_ratio = options.get("init_tank_level_ratio", None)
         self._update_init_tank_level(init_tank_level_ratio)
-        initial_minor_states = (
-            self._get_aggregate_demand_state(init=True)
-            if self.aggregate_demand
-            else self._get_mean_field(init=True)
-        )
-        initial_major_states = self._get_major_states(init=True)
-        return (initial_minor_states, initial_major_states), {}
-
-    def _update_max_demand(self, max_demand: float | None = None) -> None:
-        if max_demand is not None:
-            self.max_demand = max_demand
-        else:
-            self.max_demand = self.initial_max_demand * np.random.uniform(0.8, 1.2)
-        self.max_total_demand = self.max_demand * self.num_agents
-
-    def _update_init_tank_level(self, tank_level_ratio: float | None = None) -> None:
-        if tank_level_ratio is not None:
-            self.wn_env.set_init_tank_level_ratio(tank_level_ratio)
-        else:
-            self.wn_env.set_init_tank_level_ratio(np.random.uniform(0.2, 1))
+        return self._get_observations(init=True), {}
 
     def step(
         self, actions: ActType
@@ -187,11 +130,13 @@ class WaterNetworkM3FCEnv(
         return desired_demand
 
     def _get_observations(
-        self,
+        self, init: bool = False
     ) -> tuple[np.ndarray, np.ndarray] | tuple[float, np.ndarray]:
         if self.aggregate_demand:
-            return self._get_aggregate_demand_state(), self._get_major_states()
-        return self._get_mean_field(), self._get_major_states()
+            return self._get_aggregate_demand_state(init=init), self._get_major_states(
+                init=init
+            )
+        return self._get_mean_field(init=init), self._get_major_states(init=init)
 
     def _get_major_states(
         self, log_step: int | None = None, init: bool = False

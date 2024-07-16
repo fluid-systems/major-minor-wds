@@ -52,6 +52,13 @@ if __name__ == "__main__":
         "stop_time": stop_time,
         "max_demand": 0.01,
         "aggregate_demand": True,
+        "demand_cost_factor": 2.0,
+        "unfeasible_simulation_cost_factor": 2.0,
+        "efficiency_cost_factor": 0.5,
+        "better_efficiency_available_cost_factor": 0.0,
+        "tank_filled_ratio_too_low_cost_factor": 1.0,
+        "power_consumption_cost_factor": 1.0,
+        "pump_switching_speed_cost_factor": 0.2,
     }
 
     train_batch_size = int(steps_per_episode * 20)
@@ -63,7 +70,6 @@ if __name__ == "__main__":
         .environment(env="MajorEnv", env_config=env_config)
         .framework("torch")
         .resources()
-        .fault_tolerance(ignore_env_runner_failures=True)
         .env_runners(
             num_env_runners=num_env_runners,
             num_envs_per_env_runner=num_envs_per_env_runner,
@@ -85,7 +91,7 @@ if __name__ == "__main__":
                 [400_000, 0.001],
                 [600_000, 0],
             ],
-            model={"fcnet_hiddens": [32, 32]},
+            model={"fcnet_hiddens": [256, 256]},
         )
     )
 

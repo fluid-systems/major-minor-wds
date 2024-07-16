@@ -32,7 +32,9 @@ pump_points = [
     (0.115, 114.05),
     (0.12, 124.18),
 ]
+checkpoint_dir = RESULT_DIR / "PPO_2024-07-15_09-25-40"
 checkpoint_dir = RESULT_DIR / "PPO_2024-07-14_18-55-42"
+
 experiment = ExperimentAnalysis(checkpoint_dir)
 best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
 best_checkpoint = pl.Path(best_trial.checkpoint.path) / "policies" / "default_policy"
@@ -45,28 +47,7 @@ restored_policy = Policy.from_checkpoint(best_checkpoint)
 #     / "policies"
 #     / "default_policy"
 # )
-# stop_time = 24 * 3600 * 2  # one epoch is 24 hours
-# major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
-# minor_time_step = 3600  # minor agents are updated every hour
-# env_config = {
-#     "class": WaterNetworkEnv,
-#     "network_file": DATA_DIR / "networks/Net1.inp",
-#     "pump_curves": pump_points,
-#     "q_bep_global": 0.095,
-#     "n_bep_global": 0.9,
-#     "major_time_step": major_time_step,
-#     "minor_time_step": minor_time_step,
-#     "stop_time": stop_time,
-#     "max_demand": 0.01,
-#     "aggregate_demand": True,
-#     "demand_cost_factor": 2.0,
-#     "unfeasible_simulation_cost_factor": 2.0,
-#     "efficiency_cost_factor": 1.0,
-#     "better_efficiency_available_cost_factor": 0.0,
-#     "tank_filled_ratio_too_low_cost_factor": 1.0,
-#     "power_consumption_cost_factor": 2.0,
-#     "pump_switching_speed_cost_factor": 0.5,
-# }
+
 config = restored_policy.config["env_config"]
 config["stop_time"] = 24 * 3600 * 7
 env = WaterNetworkM3FCEnv(config)

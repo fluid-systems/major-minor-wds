@@ -16,20 +16,9 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         self,
         env_config: dict[str, Any],
     ):
-        wn_env_class: WaterNetworkEnv = env_config["class"]
-        network_file: pl.Path = env_config["network_file"]
-        pump_curves: list[tuple[float, float]] = env_config["pump_curves"]
-        q_bep_global: float = env_config["q_bep_global"]
-        n_bep_global: float = env_config["n_bep_global"]
-        self.wn_env = wn_env_class.from_file(
-            network_file, pump_curves, q_bep_global, n_bep_global
-        )
-        self.major_time_step: int = env_config.get("major_time_step", 360)
-        self.minor_time_step: int = env_config.get("minor_time_step", 3600)
+        super().__init__(env_config)
 
-        self.step_size = min(self.major_time_step, self.minor_time_step)
-
-        self.stop_time: int = env_config.get("stop_time", 24 * 3600)
+        self.aggregate_minor_states = env_config.get("aggregate_minor_states", False)
         self.desired_demand_bins: int = env_config.get("desired_demand_bins", 11)
         self.max_demand: float = env_config.get("max_demand", 0.01)
         self.number_of_water_usage_bins: int = env_config.get(
@@ -41,7 +30,6 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         self.normal_daily_water_usage = self.max_daily_water_usage / 4
         self.normal_daily_water_usage_tolerance = self.normal_daily_water_usage / 10
 
-        self.num_agents = len(self.wn_env.junctions)
         self._agent_ids = {"major_agent_0"} | {
             f"minor_agent_{i}" for i in range(self.num_agents)
         }
@@ -57,7 +45,9 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         self.actions_minor = np.zeros((self.num_agents,))
         # first element pump curve/status. Curve 0 is the off curve
         # second element is the tank status -> open or closed
-        self.major_action_space = Tuple([Discrete(len(pump_curves) + 1), Discrete(2)])
+        self.major_action_space = Tuple(
+            [Discrete(len(self.pump_curves) + 1), Discrete(2)]
+        )
 
         self.action_space = Dict(
             {"major_agent_0": self.major_action_space}
@@ -110,9 +100,13 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
     ) -> tuple[ObsType, dict[str, Any]]:
         super().reset(seed=seed, options=options)
         self.wn_env.reset()
-        initial_minor_states = self._get_mean_field()
-        initial_major_states = self.wn_env.get_initial_major_states()
-        return self.observation_space.sample(), {}
+        if options is None:
+            options = {}
+        max_demand = options.get("max_demand", None)
+        self._update_max_demand(max_demand)
+        init_tank_level_ratio = options.get("init_tank_level_ratio", None)
+        self._update_init_tank_level(init_tank_level_ratio)
+        return self._get_observations(init=True), {}
 
     def step(
         self, actions: ActType
@@ -122,10 +116,10 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         obs = self._get_observations()
         # TODO check if correct demands are retrieved
         _reward = self._get_reward(
-            minor_states_t=self.wn_env.get_minor_states(self.wn_env.log_step - 1),
-            minor_states_t_1=self.wn_env.get_minor_states(self.wn_env.log_step),
-            major_states_t=self.wn_env.get_major_states(self.wn_env.log_step - 1),
-            major_states_t_1=self.wn_env.get_major_states(self.wn_env.log_step),
+            minor_states_t=self._get_minor_states(self.wn_env.log_step - 1),
+            minor_states_t_1=self._get_minor_states(self.wn_env.log_step),
+            major_states_t=self._get_major_states(self.wn_env.log_step - 1),
+            major_states_t_1=self._get_major_states(self.wn_env.log_step),
             actions_minor_t=actions_minor,
             actions_major_t=actions_major,
         )
@@ -138,36 +132,62 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         }
         return obs, reward, terminated, truncated, {}
 
-    def _get_observations(self) -> dict[str, ObsType]:
+    def _get_observations(self, init: bool = False) -> dict[str, ObsType]:
         major_observations = {
-            "major_agent_0": (self._get_mean_field(), self._get_major_observation())
+            "major_agent_0": (
+                self._get_mean_field(init=init),
+                self._get_major_states(init=init),
+            )
         }
         # every hour the minor agents should compute new actions. The new actions
         # should be present for the next full hour so we return the minor observations
         # one step size before the full hour
         # if self.wn_env.get_day_time().minute != (60 - self.step_size / 60):
         #     return major_observations
-
+        minor_states = self._get_minor_states(init=init)
         minor_observations = {
             f"minor_agent_{i}": (
-                self._get_minor_observation(i),
-                self._get_mean_field(),
-                self._get_major_observation(),
+                self._get_state_of_agent(i, minor_states),
+                self._get_mean_field(init=init),
+                self._get_major_states(init=init),
             )
             for i in range(self.num_agents)
         }
         return major_observations | minor_observations
 
-    def _get_major_observation(self) -> dict[str, np.ndarray]:
-        flow_rate, head, n, tank_filled_ratio = self.wn_env.get_major_states()
-        flow_rate = max(-1, flow_rate)
-        head = max(-1, head)
-        return np.array([flow_rate, head, n, tank_filled_ratio], dtype=np.float32)
+    def _get_major_states(
+        self, log_step: int | None = None, init: bool = False
+    ) -> tuple[np.ndarray, int]:
+        tank_filled_ratio = self.wn_env.get_tank_filled_ratio(log_step)
+        if init:
+            return np.array(
+                [0, 0, 1, tank_filled_ratio],
+                dtype=np.float32,
+            ), 0
+        q, h = self.wn_env.get_pump_operating_point(log_step)
+        q = max(-1, q)
+        h = max(-1, h)
+        n = self.wn_env.get_pump_efficiency(log_step)
+        pump_curve = int(self.wn_env.get_pump_curve(log_step))
+        return np.array([q, h, n, tank_filled_ratio]), pump_curve
 
-    def _get_minor_observation(self, agent_id: int) -> tuple[np.ndarray, np.ndarray]:
-        return np.array(
-            [self.wn_env.get_demand_state()[agent_id]], dtype=np.float32
-        ), np.array([self.wn_env.get_water_used_state()[agent_id]], dtype=np.float32)
+    def _get_minor_states(
+        self, log_step: int | None = None, init: bool = False
+    ) -> tuple[np.ndarray, np.ndarray]:
+        if init:
+            return np.zeros((self.num_agents,), dtype=np.float32), np.zeros(
+                (self.num_agents,), dtype=np.float32
+            )
+        return self.wn_env.get_demand_of_junctions(
+            log_step
+        ), self.wn_env.get_water_consumption_of_junctions_during_period(log_step)
+
+    def _get_state_of_agent(
+        self, agent_id: int, minor_states: tuple[np.ndarray, np.ndarray]
+    ) -> tuple[np.ndarray, np.ndarray]:
+        return np.array([minor_states[0][agent_id]], dtype=np.float32), np.array(
+            [minor_states[1][agent_id]], dtype=np.float32
+        )
 
     def _extract_actions(self, actions: ActType) -> tuple[np.ndarray, np.ndarray]:
         actions_major = actions["major_agent_0"]
@@ -177,8 +197,8 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
             )
         return self.actions_minor, actions_major
 
-    def _get_mean_field(self) -> tuple[np.ndarray, np.ndarray]:
-        discretized_minor_states = self._get_discretized_minor_states()
+    def _get_mean_field(self, init: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        discretized_minor_states = self._get_discretized_minor_states(init)
         demand_states = discretized_minor_states[0]
         water_usage_states = discretized_minor_states[1]
         return self._get_mean_field_from_states_dist(
@@ -196,13 +216,15 @@ class WaterNetworkMultiAgentCooperativeEnv(MultiAgentEnv, BaseEnv):
         mean_field /= self.num_agents
         return mean_field
 
-    def _get_discretized_minor_states(self) -> np.ndarray:
-        minor_states = np.round(self.wn_env.get_minor_states(), 5)
+    def _get_discretized_minor_states(
+        self, init: bool = False
+    ) -> tuple[np.ndarray, np.ndarray]:
+        demand_states, usage_states = self._get_minor_states(init=init)
         discretized_demand_states = np.array(
-            np.digitize(minor_states[0, :], self.bins_demand, right=True),
+            np.digitize(demand_states, self.bins_demand, right=True),
         )
         discretized_water_usage_states = np.array(
-            np.digitize(minor_states[1, :], self.water_usage_bins, right=True),
+            np.digitize(usage_states, self.water_usage_bins, right=True),
         )
         return np.vstack([discretized_demand_states, discretized_water_usage_states])
 
