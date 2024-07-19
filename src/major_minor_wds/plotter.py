@@ -1,4 +1,5 @@
 import dataclasses
+import math
 import pathlib as pl
 from collections.abc import Iterator
 from typing import Self
@@ -18,68 +19,107 @@ class ResultPlotter:
     def len_results(self) -> int:
         return len(self.wn_env.recorder.head)
 
-    def plot_all(self, save_dir: pl.Path | None = None) -> Self:
+    def plot_all(self, combined: bool = False, save_dir: pl.Path | None = None) -> Self:
         methods = [
             method
             for method in dir(self)
             if method.startswith("plot_") and method != "plot_all"
         ]
-        for method_name in methods:
+        ax = None
+        if combined:
+            n_methods = len(methods)
+            n_cols = math.ceil(math.sqrt(n_methods))
+            n_rows = math.ceil(n_methods / n_cols)
+            fig, axs = plt.subplots(n_rows, n_cols, figsize=(5 * n_cols, 4 * n_rows))
+            axs = axs.flatten()
+
+        for i, method_name in enumerate(methods):
+            if combined:
+                ax = axs[i] if i < len(axs) else None
             method = getattr(self, method_name)
-            method(save_dir=save_dir)
+            method(ax=ax, save_dir=save_dir)
+        if save_dir is None and combined:
+            plt.show()
+        if save_dir is not None and combined:
+            fig.savefig(save_dir / "all_results.png")
         return self
 
-    def plot_tank_level(self, save_dir: pl.Path | None = None) -> Self:
-        fig = plt.figure()
+    def plot_tank_level(
+        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+
         tank_level = [
             self.wn_env.recorder.get_tank_level(self.wn_env.tank, i)
             for i in range(self.len_results)
         ][1:]
-        plt.plot(self.wn_env.recorder.hours_timestamps[:-1], tank_level)
-        plt.ylabel("TANK LEVEL in $m$")
-        plt.xlabel("TIME in $h$")
-        plt.xlim(0, self.wn_env.time / 3600 + 1)
+
+        ax.plot(self.wn_env.recorder.hours_timestamps[:-1], tank_level)
+        ax.set_ylabel("TANK LEVEL in $m$")
+        ax.set_xlabel("TIME in $h$")
+        ax.set_xlim(0, self.wn_env.time / 3600 + 1)
         if save_dir is not None:
-            plt.savefig(save_dir / "tank_level.png")
+            fig.savefig(save_dir / "tank_level.png")
             return self
-        plt.show()
+        if ax is None:
+            plt.show()
         return self
 
-    def plot_tank_filled_ratio(self, save_dir: pl.Path | None = None) -> Self:
-        fig = plt.figure()
+    def plot_tank_filled_ratio(
+        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
         tank_filled_ratio = [
             self.wn_env.get_tank_filled_ratio(i) for i in range(self.len_results)
         ][1:]
-        plt.plot(self.wn_env.recorder.hours_timestamps[:-1], tank_filled_ratio)
-        plt.ylabel("TANK FILLED RATIO")
-        plt.xlabel("TIME in $h$")
+        ax.plot(self.wn_env.recorder.hours_timestamps[:-1], tank_filled_ratio)
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("TANK FILLED RATIO")
         if save_dir is not None:
-            plt.savefig(save_dir / "tank_filled_ratio.png")
+            fig.savefig(save_dir / "tank_filled_ratio.png")
             return self
-        plt.show()
+        if ax is None:
+            plt.show()
         return self
 
-    def plot_pump_efficiency(self, save_dir: pl.Path | None = None) -> Self:
-        fig = plt.figure()
+    def plot_pump_efficiency(
+        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
         pump_efficiency = [
             self.wn_env.get_pump_efficiency(i) for i in range(self.len_results)
         ]
-        plt.plot(
+        ax.plot(
             self.wn_env.recorder.hours_timestamps,
             pump_efficiency,
             drawstyle="steps-pre",
         )
-        plt.xlabel("TIME in $h$")
-        plt.ylabel("PUMP EFFICIENCY")
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("PUMP EFFICIENCY")
         if save_dir is not None:
-            plt.savefig(save_dir / "pump_efficiency.png")
+            fig.savefig(save_dir / "pump_efficiency.png")
             return self
-        plt.show()
+        if ax is None:
+            plt.show()
         return self
 
-    def plot_pump_curves_with_op(self, save_dir: pl.Path | None = None) -> Self:
-        fig, ax = plt.subplots()
-        plt.scatter(
+    def plot_pump_curves_with_op(
+        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+        ax.scatter(
             [
                 self.wn_env.recorder.get_operation_point_of_pump(self.wn_env.pump, i)[0]
                 for i in range(self.len_results)
@@ -92,48 +132,64 @@ class ResultPlotter:
         for pump_curve_name in self.wn_env.pump_curves.pump_curves:
             self.wn_env.pump.pump_curve_name = str(pump_curve_name)
             wntr.graphics.plot_pump_curve(self.wn_env.pump, ax=ax)
-        plt.xlabel("FLOW RATE in $m^3/s$")
-        plt.ylabel("HEAD in $m$")
+        ax.set_xlabel("FLOW RATE in $m^3/s$")
+        ax.set_ylabel("HEAD in $m$")
         if save_dir is not None:
-            plt.savefig(save_dir / "pump_curves_with_op.png")
+            fig.savefig(save_dir / "pump_curves_with_op.png")
             return self
-        plt.show()
+        if ax is None:
+            plt.show()
         return self
 
-    def plot_pump_flow_rate(self, save_dir: pl.Path | None = None) -> Self:
-        fig = plt.figure()
+    def plot_pump_flow_rate(
+        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
         flow_rate = [
             self.wn_env.recorder.get_flow_rate(self.wn_env.pump.name, i)
             for i in range(self.len_results)
         ]
-        plt.plot(
-            self.wn_env.recorder.hours_timestamps, flow_rate, drawstyle="steps-pre"
-        )
-        plt.ylabel("FLOW RATE in $m^3/s$")
-        plt.xlabel("TIME in $h$")
+        ax.plot(self.wn_env.recorder.hours_timestamps, flow_rate, drawstyle="steps-pre")
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("FLOW RATE in $m^3/s$")
         if save_dir is not None:
-            plt.savefig(save_dir / "pump_flow_rate.png")
+            fig.savefig(save_dir / "pump_flow_rate.png")
             return self
-        plt.show()
+        if ax is None:
+            plt.show()
         return self
 
-    def plot_pump_head(self, save_dir: pl.Path | None = None) -> Self:
-        fig = plt.figure()
+    def plot_pump_head(
+        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
         head = [
             self.wn_env.recorder.get_operation_point_of_pump(self.wn_env.pump, i)[1]
             for i in range(self.len_results)
         ]
-        plt.plot(self.wn_env.recorder.hours_timestamps, head, drawstyle="steps-pre")
-        plt.ylabel("HEAD in $m$")
-        plt.xlabel("TIME in $h$")
+        ax.plot(self.wn_env.recorder.hours_timestamps, head, drawstyle="steps-pre")
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("HEAD in $m$")
         if save_dir is not None:
-            plt.savefig(save_dir / "pump_head.png")
+            fig.savefig(save_dir / "pump_head.png")
             return self
-        plt.show()
+        if ax is None:
+            plt.show()
         return self
 
-    def plot_efficiency_curves_with_op(self, save_dir: pl.Path | None = None) -> Self:
-        fig = plt.figure()
+    def plot_efficiency_curves_with_op(
+        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
 
         flow_rates = [
             self.wn_env.recorder.get_flow_rate(self.wn_env.pump.name, i)
@@ -142,66 +198,85 @@ class ResultPlotter:
         pump_efficiency = [
             self.wn_env.get_pump_efficiency(i) for i in range(self.len_results)
         ]
-        plt.scatter(flow_rates, pump_efficiency)
+        ax.scatter(flow_rates, pump_efficiency)
         for pump_curve in self.wn_env.pump_curves.pump_curves.values():
             q, n = self._compute_efficiency_curve(
                 pump_curve.q_bep, pump_curve.n_max, pump_curve.zero_head_flow_rate
             )
-            plt.plot(q, n, label=pump_curve.name)
-        plt.xlabel("FLOW RATE in $m^3/s$")
-        plt.ylabel("PUMP EFFICIENCY")
-        plt.legend()
+            ax.plot(q, n, label=pump_curve.name)
+        ax.set_xlabel("FLOW RATE in $m^3/s$")
+        ax.set_ylabel("PUMP EFFICIENCY")
+        ax.legend()
         if save_dir is not None:
-            plt.savefig(save_dir / "efficiency_curves_with_op.png")
+            fig.savefig(save_dir / "efficiency_curves_with_op.png")
             return self
-        plt.show()
+        if ax is None:
+            plt.show()
         return self
 
-    def plot_power_consumption(self, save_dir: pl.Path | None = None) -> Self:
-        fig = plt.figure()
+    def plot_power_consumption(
+        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
         power_consumption = [
             self.wn_env.get_pump_power_consumption(i) / 1000
             for i in range(self.len_results)
         ]
-        plt.plot(
+        ax.plot(
             power_consumption,
             drawstyle="steps-pre",
         )
-        plt.ylabel("POWER CONSUMPTION in $kW$")
-        plt.xlabel("TIME in $h$")
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("POWER CONSUMPTION in $kW$")
         if save_dir is not None:
-            plt.savefig(save_dir / "power_consumption.png")
+            fig.savefig(save_dir / "power_consumption.png")
             return self
-        plt.show()
+        if ax is None:
+            plt.show()
         return self
 
-    def plot_tank_and_pump_status(self, save_dir: pl.Path | None = None) -> Self:
-        fig = plt.figure()
-        plt.plot(
+    def plot_tank_and_pump_status(
+        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+        ax.plot(
             self.wn_env.recorder.hours_timestamps,
             self.wn_env.recorder.tank_status,
             drawstyle="steps-pre",
             label="Tank",
         )
-        plt.plot(
+        ax.plot(
             self.wn_env.recorder.hours_timestamps,
             self.wn_env.recorder.pump_status,
             drawstyle="steps-pre",
             label="Pump",
         )
-        plt.ylabel("STATUS")
-        plt.xlabel("TIME in $h$")
-        plt.legend()
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("STATUS")
+        ax.legend()
         if save_dir is not None:
-            plt.savefig(save_dir / "tank_and_pump_status.png")
+            fig.savefig(save_dir / "tank_and_pump_status.png")
             return self
-        plt.show()
+        if ax is None:
+            plt.show()
         return self
 
     def plot_expected_demand(
-        self, junctions: list[str] | str | None = None, save_dir: pl.Path | None = None
+        self,
+        junctions: list[str] | str | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
     ) -> Self:
-        fig = plt.figure()
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
 
         junctions = [junctions] if isinstance(junctions, str) else junctions
         junctions = self.wn_env.junction_names if junctions is None else junctions
@@ -217,14 +292,14 @@ class ResultPlotter:
                 self.wn_env.recorder.get_demand(junction, i)
                 for i in range(self.len_results)
             ]
-            plt.plot(
+            ax.plot(
                 self.wn_env.recorder.hours_timestamps,
                 expected_demand,
                 label=junction,
                 c=color,
                 drawstyle="steps-pre",
             )
-            plt.plot(
+            ax.plot(
                 self.wn_env.recorder.hours_timestamps,
                 actual_demand,
                 label=f"{junction} actual",
@@ -233,19 +308,26 @@ class ResultPlotter:
                 drawstyle="steps-pre",
             )
 
-        plt.xlabel("TIME in $h$")
-        plt.ylabel("DEMAND in $m^3/s$")
-        plt.legend()
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("DEMAND in $m^3/s$")
+        ax.legend()
         if save_dir is not None:
-            plt.savefig(save_dir / "expected_demand.png")
+            fig.savefig(save_dir / "expected_demand.png")
             return self
-        plt.show()
+        if ax is None:
+            plt.show()
         return self
 
     def plot_water_usage(
-        self, junctions: list[str] | str | None = None, save_dir: pl.Path | None = None
+        self,
+        junctions: list[str] | str | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
     ) -> Self:
-        fig = plt.figure()
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
 
         junctions = [junctions] if isinstance(junctions, str) else junctions
         junctions = self.wn_env.junction_names if junctions is None else junctions
@@ -253,30 +335,33 @@ class ResultPlotter:
         colors = self._get_colors(len(junctions))
         for junction in junctions:
             color = next(colors)
-            plt.plot(
+            ax.plot(
                 self.wn_env.recorder.hours_timestamps,
                 self.wn_env.recorder.water_consumption_of_junctions[junction],
                 label=junction,
                 c=color,
             )
 
-        plt.xlabel("TIME in $h$")
-        plt.ylabel("WATER USAGE in $m^3$")
-        plt.legend()
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("WATER USAGE in $m^3$")
+        ax.legend()
         if save_dir is not None:
-            plt.savefig(save_dir / "water_usage.png")
+            fig.savefig(save_dir / "water_usage.png")
             return self
-        plt.show()
+        if ax is None:
+            plt.show()
         return self
 
-    def plot_weekly_water_usage(
-        self, junctions: list[str] | str | None = None, save_dir: pl.Path | None = None
-    ) -> Self: ...
-
     def plot_daily_water_usage(
-        self, junctions: list[str] | str | None = None, save_dir: pl.Path | None = None
+        self,
+        junctions: list[str] | str | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
     ) -> Self:
-        fig = plt.figure()
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
 
         junctions = [junctions] if isinstance(junctions, str) else junctions
         junctions = self.wn_env.junction_names if junctions is None else junctions
@@ -291,7 +376,7 @@ class ResultPlotter:
                 for log_step in range(self.len_results)
             ]
             color = next(colors)
-            plt.plot(
+            ax.plot(
                 self.wn_env.recorder.hours_timestamps,
                 daily_water_usage,
                 label=junction,
@@ -299,13 +384,14 @@ class ResultPlotter:
                 drawstyle="steps-pre",
             )
 
-        plt.xlabel("TIME in $h$")
-        plt.ylabel("WATER USAGE in $m^3$")
-        plt.legend()
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("WATER USAGE in $m^3$")
+        ax.legend()
         if save_dir is not None:
-            plt.savefig(save_dir / "daily_water_usage.png")
+            fig.savefig(save_dir / "daily_water_usage.png")
             return self
-        plt.show()
+        if ax is None:
+            plt.show()
         return self
 
     def _get_colors(self, num_colors: int) -> Iterator[tuple[float, float, float]]:

@@ -32,10 +32,10 @@ pump_points = [
     (0.115, 114.05),
     (0.12, 124.18),
 ]
-checkpoint_dir = RESULT_DIR / "PPO_2024-07-15_09-25-40"
 checkpoint_dir = RESULT_DIR / "PPO_2024-07-16_11-25-13"
-checkpoint_dir = RESULT_DIR / "PPO_2024-07-14_18-55-42"
 checkpoint_dir = RESULT_DIR / "PPO_2024-07-16_14-16-40"
+checkpoint_dir = RESULT_DIR / "PPO_2024-07-15_09-25-40"
+checkpoint_dir = RESULT_DIR / "PPO_2024-07-14_18-55-42"
 
 experiment = ExperimentAnalysis(checkpoint_dir)
 best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
@@ -51,7 +51,7 @@ restored_policy = Policy.from_checkpoint(best_checkpoint)
 # )
 
 config = restored_policy.config["env_config"]
-config["stop_time"] = 24 * 3600 * 7
+config["stop_time"] = 24 * 3600 * 2
 env = WaterNetworkM3FCEnv(config)
 options = {"init_tank_level_ratio": 0.5, "max_demand": 0.01}
 obs, _ = env.reset(options=options)
@@ -66,7 +66,6 @@ while not done:
     obs_2_one_hot[int(obs_2)] = 1
     obs = np.concatenate([obs_1, obs_2_one_hot])
     action = restored_policy.compute_single_action(obs, explore=False)
-    action = [(3, 1)]
     obs, reward, done, _, info = env.step(action[0])
     cumulative_reward += reward
     rewards.append(reward)

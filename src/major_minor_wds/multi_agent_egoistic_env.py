@@ -16,8 +16,10 @@ class WaterNetworkMultiAgentEgoisticEnv(MultiAgentEnv, BaseEnv):
         self,
         env_config: dict[str, Any],
     ):
-        super().__init__(env_config)
+        BaseEnv.__init__(self, env_config)
+        MultiAgentEnv.__init__(self)
 
+        self.usage_cost_factor: float = env_config.get("usage_cost_factor", 1.0)
         self.aggregate_minor_states = env_config.get("aggregate_minor_states", False)
         self.desired_demand_bins: int = env_config.get("desired_demand_bins", 11)
         self.max_demand: float = env_config.get("max_demand", 0.01)
@@ -246,9 +248,74 @@ class WaterNetworkMultiAgentEgoisticEnv(MultiAgentEnv, BaseEnv):
         actions_major_t: np.ndarray,
     ) -> float:
         pump_curve, _ = actions_major_t
-        flow_rate, _, n, tank_filled_ratio = major_states_t_1
+        (flow_rate, _, n, tank_filled_ratio), _ = major_states_t_1
+        _, pump_curve_last_step = major_states_t
+
         max_demand_cost = self.max_demand * self.num_agents
-        self._compute_demand_cost(minor_states_t_1[0], actions_minor_t, max_demand_cost)
+        demand_cost = self._compute_demand_cost(
+            minor_states_t_1[0], actions_minor_t, max_demand_cost
+        )
+        max_flow_rate = self.wn_env.get_max_flow_rate_of_pump(pump_curve)
+        unfeasible_simulation = self._is_simulation_infeasible(flow_rate, max_flow_rate)
+        efficiency_cost = self._compute_efficiency_cost(
+            unfeasible_simulation, self.wn_env.pump_curves.n_max_global, n, pump_curve
+        )
+        best_pump_curve = int(self.wn_env.pump_curves.get_best_pump_curve(flow_rate))
+        better_efficiency_available_cost = (
+            self._compute_better_efficiency_available_cost(pump_curve, best_pump_curve)
+        )
+        power_consumption_cost = self._compute_power_consumption_cost(
+            self.wn_env.get_pump_power_consumption(),
+            self.wn_env.pump_curves.max_power_consumption,
+            self.wn_env.pump_curves.min_power_consumption,
+        )
+        pump_switching_speed_cost = self._compute_pump_switching_speed_cost(
+            pump_curve, pump_curve_last_step
+        )
+
+        tank_filled_ratio_too_low_cost = min(-1 + 5 * tank_filled_ratio, 0)
+
+        demand_cost = self.demand_cost_factor * demand_cost
+        unfeasible_simulation_cost = (
+            self.unfeasible_simulation_cost_factor * unfeasible_simulation
+        )
+        efficiency_cost = self.efficiency_cost_factor * efficiency_cost
+        better_efficiency_available_cost = (
+            self.better_efficiency_available_cost_factor
+            * better_efficiency_available_cost
+        )
+        power_consumption_cost = (
+            self.power_consumption_cost_factor * power_consumption_cost
+        )
+        tank_filled_ratio_too_low_cost = (
+            self.tank_filled_ratio_too_low_cost_factor * tank_filled_ratio_too_low_cost
+        )
+        pump_switching_speed_cost = (
+            self.pump_switching_speed_cost_factor * pump_switching_speed_cost
+        )
+        reward = (
+            demand_cost
+            + unfeasible_simulation_cost
+            + efficiency_cost
+            + better_efficiency_available_cost
+            + tank_filled_ratio_too_low_cost
+            + power_consumption_cost
+            + pump_switching_speed_cost
+        )
+        self._print_rewards(
+            {
+                "demand_cost": demand_cost,
+                "unfeasible_simulation": unfeasible_simulation_cost,
+                "efficiency_cost": efficiency_cost,
+                "better_efficiency_available_cost": better_efficiency_available_cost,
+                "tank_filled_ratio_too_low_cost": tank_filled_ratio_too_low_cost,
+                "power_consumption_cost": power_consumption_cost,
+                "pump_switching_speed_cost": pump_switching_speed_cost,
+            },
+            reward,
+            self.wn_env.get_formatted_datetime(),
+        )
+        return reward
 
     def _get_minor_reward(
         self,
@@ -260,5 +327,11 @@ class WaterNetworkMultiAgentEgoisticEnv(MultiAgentEnv, BaseEnv):
         u: np.ndarray,
         mean_field: tuple[np.ndarray, np.ndarray],
     ) -> float:
-        # TODO: Implement the logic for calculating the minor agent reward
-        return 0.0
+        usage_cost = self._compute_single_agent_usage_cost(
+            xs_t_1[1],
+            self.wn_env.is_last_event_today(self.step_size),
+            self.normal_daily_water_usage,
+        )
+        usage_cost = self.usage_cost_factor * usage_cost
+        reward = usage_cost
+        return reward

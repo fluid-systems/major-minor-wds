@@ -123,6 +123,15 @@ class BaseEnv:
             -np.abs(water_usage - normal_daily_water_usage) / normal_daily_water_usage
         ).sum() / num_agents
 
+    def _compute_single_agent_usage_cost(
+        self,
+        water_usage: float,
+        normal_daily_water_usage: float,
+    ) -> float:
+        return (
+            -np.abs(water_usage - normal_daily_water_usage) / normal_daily_water_usage
+        )
+
     def _compute_pump_switching_speed_cost(
         self, current_pump_curve: int, last_pump_curve: int
     ) -> float:
@@ -132,3 +141,10 @@ class BaseEnv:
         self, power: float, max_power: float, min_power: float
     ) -> float:
         return max(min(-(min_power - power) / (min_power - max_power), 0), -1)
+
+    def _tank_full_and_pump_on_cost(
+        self, tank_filled_ratio: float, pump_curve: int
+    ) -> float:
+        if pump_curve == 0:
+            return 0
+        return -tank_filled_ratio if tank_filled_ratio > 0.9 else 0

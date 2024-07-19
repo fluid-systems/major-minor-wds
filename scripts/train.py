@@ -37,7 +37,7 @@ if __name__ == "__main__":
 
     register_env("MajorEnv", env_creator)
 
-    stop_time = 24 * 3600 * 2  # one episode is one week
+    stop_time = 24 * 3600 * 7  # one episode is one week
     major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
     minor_time_step = 3600  # minor agents are updated every hour
     steps_per_episode = int(stop_time / major_time_step)  # 1680 steps per episode
@@ -54,14 +54,15 @@ if __name__ == "__main__":
         "aggregate_demand": True,
         "demand_cost_factor": 2.0,
         "unfeasible_simulation_cost_factor": 2.0,
-        "efficiency_cost_factor": 0.5,
+        "efficiency_cost_factor": 1.0,
         "better_efficiency_available_cost_factor": 0.0,
         "tank_filled_ratio_too_low_cost_factor": 1.0,
-        "power_consumption_cost_factor": 1.0,
+        "power_consumption_cost_factor": 0,
         "pump_switching_speed_cost_factor": 0.1,
+        "normalize_observations": True,
     }
 
-    train_batch_size = int(steps_per_episode * 20)
+    train_batch_size = int(steps_per_episode * 10)
     sgd_minibatch_size = int(train_batch_size / 5)
     num_env_runners = 10
     num_envs_per_env_runner = 1
@@ -84,6 +85,7 @@ if __name__ == "__main__":
             sgd_minibatch_size=sgd_minibatch_size,
             num_sgd_iter=20,
             lr=0.0003,
+            gamma=0.99,
             clip_param=0.2,
             entropy_coeff_schedule=[
                 [0, 0.01],
@@ -91,7 +93,7 @@ if __name__ == "__main__":
                 [400_000, 0.001],
                 [600_000, 0],
             ],
-            model={"fcnet_hiddens": [256, 256], "fcnet_activation": "tanh"},
+            model={"fcnet_hiddens": [128, 128], "fcnet_activation": "tanh"},
         )
     )
 

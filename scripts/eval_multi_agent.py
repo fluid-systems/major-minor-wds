@@ -28,14 +28,41 @@ PLOT_DIR = ROOT_DIR / "plots"
 
 
 def _compute_single_actions(
-    obs: dict[str, tuple], policy_major: Policy, policy_minor: Policy
+    obs: dict[str, tuple],
+    policy_major: Policy,
+    policy_minor: Policy,
+    env: WaterNetworkMultiAgentCooperativeEnv,
 ) -> dict[str, tuple]:
     actions = {}
     for agent, agent_obs in obs.items():
         policy = policy_major if agent.startswith("major") else policy_minor
-        action = policy.compute_single_action(
-            flatten_to_single_ndarray(agent_obs), explore=False
-        )
+        if agent.startswith("major"):
+            (demand_mean_field, usage_mean_field), major_obs = agent_obs
+            major_states, pump_curve = major_obs
+            pump_curve_one_hot = np.zeros((env.major_state_space[-1].n,))
+            pump_curve_one_hot[int(pump_curve)] = 1
+            agent_obs = np.concatenate(
+                (demand_mean_field, usage_mean_field, major_states, pump_curve_one_hot)
+            )
+        else:
+            minor_states, mean_field, major_obs = agent_obs
+            demand_state, usage_state = minor_states
+            demand_mean_field, usage_mean_field = mean_field
+            major_states, pump_curve = major_obs
+            pump_curve_one_hot = np.zeros((env.major_state_space[-1].n,))
+            pump_curve_one_hot[int(pump_curve)] = 1
+            agent_obs = np.concatenate(
+                (
+                    demand_state,
+                    usage_state,
+                    demand_mean_field,
+                    usage_mean_field,
+                    major_states,
+                    pump_curve_one_hot,
+                )
+            )
+        explore = not agent.startswith("major")
+        action = policy.compute_single_action(agent_obs, explore=explore)
         if agent.startswith("minor"):
             action = unsquash_action(action[0], policy.action_space)
             action = clip_action(action, policy.action_space)
@@ -57,7 +84,7 @@ pump_points = [
     (0.115, 114.05),
     (0.12, 124.18),
 ]
-checkpoint_dir = RESULT_DIR / "PPO_2024-07-05_14-35-25"
+checkpoint_dir = RESULT_DIR / "PPO_2024-07-19_11-02-53"
 experiment = ExperimentAnalysis(checkpoint_dir)
 best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
 best_checkpoint_major = pl.Path(best_trial.checkpoint.path) / "policies" / "major"
@@ -69,26 +96,18 @@ restored_policy_minor = Policy.from_checkpoint(best_checkpoint_minor)
 stop_time = 24 * 3600 * 2  # one epoch is 24 hours
 major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
 minor_time_step = 3600  # minor agents are updated every hour
-env_config = {
-    "class": WaterNetworkEnv,
-    "network_file": DATA_DIR / "networks/Net1.inp",
-    "pump_curves": pump_points,
-    "q_bep_global": 0.095,
-    "n_bep_global": 0.9,
-    "major_time_step": major_time_step,
-    "minor_time_step": minor_time_step,
-    "stop_time": stop_time,
-    "max_demand": 0.01,
-    "aggregate_demand": True,
-}
-env = WaterNetworkMultiAgentCooperativeEnv(env_config)
+config = best_trial.config["env_config"]
+config["stop_time"] = 24 * 3600 * 2
+env = WaterNetworkMultiAgentCooperativeEnv(config)
 
 obs, _ = env.reset(options={"init_tank_level_ratio": 0.5, "max_demand": 0.01})
 done = {"__all__": False}
 cumulative_reward = 0
 rewards = []
 while not done["__all__"]:
-    actions = _compute_single_actions(obs, restored_policy_major, restored_policy_minor)
+    actions = _compute_single_actions(
+        obs, restored_policy_major, restored_policy_minor, env
+    )
     obs, reward, done, _, info = env.step(actions)
 
 

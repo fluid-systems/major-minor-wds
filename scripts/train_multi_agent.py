@@ -54,6 +54,14 @@ if __name__ == "__main__":
         "stop_time": stop_time,
         "max_demand": 0.01,
         "aggregate_demand": True,
+        "demand_cost_factor": 2.0,
+        "usage_cost_factor": 0.5 * steps_per_episode,
+        "unfeasible_simulation_cost_factor": 2.0,
+        "efficiency_cost_factor": 1.0,
+        "better_efficiency_available_cost_factor": 0.0,
+        "tank_filled_ratio_too_low_cost_factor": 1.0,
+        "power_consumption_cost_factor": 0,
+        "pump_switching_speed_cost_factor": 0.1,
     }
 
     train_batch_size = int(steps_per_episode * 20)
@@ -93,11 +101,11 @@ if __name__ == "__main__":
             num_sgd_iter=20,
             lr=0.0003,
             clip_param=0.2,
+            gamma=0.999,
             entropy_coeff_schedule=[
                 [0, 0.01],
-                [200_000, 0.005],
-                [400_000, 0.001],
-                [600_000, 0],
+                [1_000_000, 0.005],
+                [2_000_000, 0],
             ],
         )
     )
@@ -106,7 +114,7 @@ if __name__ == "__main__":
         "PPO",
         param_space=config.to_dict(),
         run_config=air.RunConfig(
-            stop={"training_iteration": 200},
+            stop={"training_iteration": 500},
             checkpoint_config=air.CheckpointConfig(
                 checkpoint_at_end=True,
                 checkpoint_frequency=1,
