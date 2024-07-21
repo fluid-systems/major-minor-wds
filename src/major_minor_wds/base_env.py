@@ -40,6 +40,9 @@ class BaseEnv:
         self.pump_switching_speed_cost_factor: float = env_config.get(
             "pump_switching_speed_cost_factor", 0.0
         )
+        self.tank_switching_cost_factor: float = env_config.get(
+            "tank_switching_cost_factor", 0.0
+        )
 
         # agent settings
         self.major_time_step: int = env_config.get("major_time_step", 360)
@@ -136,6 +139,11 @@ class BaseEnv:
         self, current_pump_curve: int, last_pump_curve: int
     ) -> float:
         return -float(current_pump_curve != last_pump_curve)
+
+    def _compute_tank_switching_cost(
+        self, current_tank_status: int, last_tank_status: int
+    ):
+        return -float(current_tank_status != last_tank_status)
 
     def _compute_power_consumption_cost(
         self, power: float, max_power: float, min_power: float

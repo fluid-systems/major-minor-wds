@@ -112,4 +112,4 @@ while not done["__all__"]:
 
 
 plotter = ResultPlotter(env.wn_env)
-plotter.plot_all()
+plotter.plot_all(combined=True)

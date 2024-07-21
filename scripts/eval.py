@@ -36,6 +36,7 @@ checkpoint_dir = RESULT_DIR / "PPO_2024-07-16_11-25-13"
 checkpoint_dir = RESULT_DIR / "PPO_2024-07-16_14-16-40"
 checkpoint_dir = RESULT_DIR / "PPO_2024-07-15_09-25-40"
 checkpoint_dir = RESULT_DIR / "PPO_2024-07-14_18-55-42"
+checkpoint_dir = RESULT_DIR / "PPO_2024-07-21_12-38-00"
 
 experiment = ExperimentAnalysis(checkpoint_dir)
 best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
@@ -53,18 +54,21 @@ restored_policy = Policy.from_checkpoint(best_checkpoint)
 config = restored_policy.config["env_config"]
 config["stop_time"] = 24 * 3600 * 2
 env = WaterNetworkM3FCEnv(config)
-options = {"init_tank_level_ratio": 0.5, "max_demand": 0.01}
+options = {"init_tank_level_ratio": 0.8, "max_demand": 0.01}
 obs, _ = env.reset(options=options)
 done = False
 cumulative_reward = 0
 rewards = []
 while not done:
     obs = flatten_to_single_ndarray(obs)
-    obs_1 = obs[:-1]
-    obs_2 = obs[-1]
-    obs_2_one_hot = np.zeros((env.major_state_space[-1].n,))
+    obs_1 = obs[:-2]
+    obs_2 = obs[-2]
+    obs_2_one_hot = np.zeros((env.major_state_space[-2].n,))
     obs_2_one_hot[int(obs_2)] = 1
-    obs = np.concatenate([obs_1, obs_2_one_hot])
+    obs_3 = obs[-1]
+    obs_3_one_hot = np.zeros((env.major_state_space[-1].n,))
+    obs_3_one_hot[int(obs_3)] = 1
+    obs = np.concatenate([obs_1, obs_2_one_hot, obs_3_one_hot])
     action = restored_policy.compute_single_action(obs, explore=False)
     obs, reward, done, _, info = env.step(action[0])
     cumulative_reward += reward
@@ -79,4 +83,4 @@ total_energy_consumption = (
 print(f"Total energy consumption: {total_energy_consumption} kWh")
 plotter = ResultPlotter(env.wn_env)
 plotter._plot_rewards(rewards)
-plotter.plot_all()
+plotter.plot_all(combined=True)

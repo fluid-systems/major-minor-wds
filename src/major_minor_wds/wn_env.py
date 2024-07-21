@@ -533,6 +533,8 @@ class WaterNetworkEnv:
     def get_tank_status(self, log_step: int | None = None) -> int:
         if log_step is None:
             log_step = self.log_step
+        if log_step == 0:
+            return self.tank_pipe.initial_status
         return self.recorder.tank_status[log_step]
 
     def get_tank_filled_ratio(self, log_step: int | None = None) -> float:

@@ -61,7 +61,7 @@ class ResultPlotter:
         ax.set_ylabel("TANK LEVEL in $m$")
         ax.set_xlabel("TIME in $h$")
         ax.set_xlim(0, self.wn_env.time / 3600 + 1)
-        if save_dir is not None:
+        if save_dir is not None and ax is None:
             fig.savefig(save_dir / "tank_level.png")
             return self
         if ax is None:
@@ -81,7 +81,7 @@ class ResultPlotter:
         ax.plot(self.wn_env.recorder.hours_timestamps[:-1], tank_filled_ratio)
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("TANK FILLED RATIO")
-        if save_dir is not None:
+        if save_dir is not None and ax is None:
             fig.savefig(save_dir / "tank_filled_ratio.png")
             return self
         if ax is None:
@@ -105,7 +105,7 @@ class ResultPlotter:
         )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("PUMP EFFICIENCY")
-        if save_dir is not None:
+        if save_dir is not None and ax is None:
             fig.savefig(save_dir / "pump_efficiency.png")
             return self
         if ax is None:
@@ -134,7 +134,7 @@ class ResultPlotter:
             wntr.graphics.plot_pump_curve(self.wn_env.pump, ax=ax)
         ax.set_xlabel("FLOW RATE in $m^3/s$")
         ax.set_ylabel("HEAD in $m$")
-        if save_dir is not None:
+        if save_dir is not None and ax is None:
             fig.savefig(save_dir / "pump_curves_with_op.png")
             return self
         if ax is None:
@@ -155,7 +155,7 @@ class ResultPlotter:
         ax.plot(self.wn_env.recorder.hours_timestamps, flow_rate, drawstyle="steps-pre")
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("FLOW RATE in $m^3/s$")
-        if save_dir is not None:
+        if save_dir is not None and ax is None:
             fig.savefig(save_dir / "pump_flow_rate.png")
             return self
         if ax is None:
@@ -176,7 +176,7 @@ class ResultPlotter:
         ax.plot(self.wn_env.recorder.hours_timestamps, head, drawstyle="steps-pre")
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("HEAD in $m$")
-        if save_dir is not None:
+        if save_dir is not None and ax is None:
             fig.savefig(save_dir / "pump_head.png")
             return self
         if ax is None:
@@ -207,7 +207,7 @@ class ResultPlotter:
         ax.set_xlabel("FLOW RATE in $m^3/s$")
         ax.set_ylabel("PUMP EFFICIENCY")
         ax.legend()
-        if save_dir is not None:
+        if save_dir is not None and ax is None:
             fig.savefig(save_dir / "efficiency_curves_with_op.png")
             return self
         if ax is None:
@@ -231,7 +231,7 @@ class ResultPlotter:
         )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("POWER CONSUMPTION in $kW$")
-        if save_dir is not None:
+        if save_dir is not None and ax is None:
             fig.savefig(save_dir / "power_consumption.png")
             return self
         if ax is None:
@@ -260,7 +260,7 @@ class ResultPlotter:
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("STATUS")
         ax.legend()
-        if save_dir is not None:
+        if save_dir is not None and ax is None:
             fig.savefig(save_dir / "tank_and_pump_status.png")
             return self
         if ax is None:
@@ -311,8 +311,39 @@ class ResultPlotter:
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("DEMAND in $m^3/s$")
         ax.legend()
-        if save_dir is not None:
+        if save_dir is not None and ax is None:
             fig.savefig(save_dir / "expected_demand.png")
+            return self
+        if ax is None:
+            plt.show()
+        return self
+
+    def plot_aggregate_demand(
+        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+        aggregate_demands_expected = [
+            self.wn_env.recorder.get_expected_demands(i).sum(axis=1).iloc[0]
+            for i in range(self.len_results)
+        ]
+        aggregate_demands_actual = [
+            self.wn_env.recorder.get_demands(i)[self.wn_env.junction_names]
+            .sum(axis=1)
+            .iloc[0]
+            for i in range(self.len_results)
+        ]
+        ax.plot(
+            self.wn_env.recorder.hours_timestamps,
+            aggregate_demands_expected,
+        )
+        ax.plot(self.wn_env.recorder.hours_timestamps, aggregate_demands_actual)
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("AGGREGATE DEMAND in $m^3/s$")
+        if save_dir is not None and ax is None:
+            fig.savefig(save_dir / "aggregate_demand.png")
             return self
         if ax is None:
             plt.show()
@@ -345,7 +376,7 @@ class ResultPlotter:
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("WATER USAGE in $m^3$")
         ax.legend()
-        if save_dir is not None:
+        if save_dir is not None and ax is None:
             fig.savefig(save_dir / "water_usage.png")
             return self
         if ax is None:
@@ -387,7 +418,7 @@ class ResultPlotter:
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("WATER USAGE in $m^3$")
         ax.legend()
-        if save_dir is not None:
+        if save_dir is not None and ax is None:
             fig.savefig(save_dir / "daily_water_usage.png")
             return self
         if ax is None:

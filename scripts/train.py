@@ -59,6 +59,7 @@ if __name__ == "__main__":
         "tank_filled_ratio_too_low_cost_factor": 1.0,
         "power_consumption_cost_factor": 0,
         "pump_switching_speed_cost_factor": 0.1,
+        "tank_switching_cost_factor": 0.1,
         "normalize_observations": True,
     }
 
@@ -84,14 +85,19 @@ if __name__ == "__main__":
             train_batch_size=train_batch_size,
             sgd_minibatch_size=sgd_minibatch_size,
             num_sgd_iter=20,
-            lr=0.0003,
+            lr=0.003,
+            lr_schedule=[
+                [0, 0.003],
+                [1_200_000, 0.003],
+                [1_300_000, 0.0003],
+            ],
             gamma=0.99,
             clip_param=0.2,
+            entropy_coeff=0.01,
             entropy_coeff_schedule=[
                 [0, 0.01],
-                [200_000, 0.005],
-                [400_000, 0.001],
-                [600_000, 0],
+                [1_200_000, 0.01],
+                [1_300_000, 0],
             ],
             model={"fcnet_hiddens": [128, 128], "fcnet_activation": "tanh"},
         )
@@ -101,7 +107,7 @@ if __name__ == "__main__":
         "PPO",
         param_space=config.to_dict(),
         run_config=air.RunConfig(
-            stop={"training_iteration": 200},
+            stop={"training_iteration": 400},
             checkpoint_config=air.CheckpointConfig(
                 checkpoint_at_end=True,
                 checkpoint_frequency=1,

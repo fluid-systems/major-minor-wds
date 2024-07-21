@@ -83,6 +83,7 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
                     shape=(4,),
                 ),
                 Discrete(len(self.pump_curves) + 1),
+                Discrete(2),
             ]
         )
         self.observation_space = Dict(
@@ -167,16 +168,24 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
     ) -> tuple[np.ndarray, int]:
         tank_filled_ratio = self.wn_env.get_tank_filled_ratio(log_step)
         if init:
-            return np.array(
-                [0, 0, 1, tank_filled_ratio],
-                dtype=np.float32,
-            ), 0
+            return (
+                np.array(
+                    [0, 0, 1, tank_filled_ratio],
+                    dtype=np.float32,
+                ),
+                0,
+                int(self.wn_env.get_tank_status()),
+            )
         q, h = self.wn_env.get_pump_operating_point(log_step)
         q = max(-1, q)
         h = max(-1, h)
         n = self.wn_env.get_pump_efficiency(log_step)
         pump_curve = int(self.wn_env.get_pump_curve(log_step))
-        return np.array([q, h, n, tank_filled_ratio], dtype=np.float32), pump_curve
+        return (
+            np.array([q, h, n, tank_filled_ratio], dtype=np.float32),
+            pump_curve,
+            int(self.wn_env.get_tank_status()),
+        )
 
     def _get_minor_states(
         self, log_step: int | None = None, init: bool = False
@@ -248,9 +257,9 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         actions_minor_t: np.ndarray,
         actions_major_t: np.ndarray,
     ) -> float:
-        pump_curve, _ = actions_major_t
-        (flow_rate, _, n, tank_filled_ratio), _ = major_states_t_1
-        _, pump_curve_last_step = major_states_t
+        pump_curve, tank_status = actions_major_t
+        flow_rate, _, n, tank_filled_ratio = major_states_t_1[0]
+        pump_curve_last_step, tank_status_last_step = major_states_t[1:]
 
         max_demand_cost = self.max_demand * self.num_agents
         demand_cost = self._compute_demand_cost(
@@ -279,6 +288,9 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         pump_switching_speed_cost = self._compute_pump_switching_speed_cost(
             pump_curve, pump_curve_last_step
         )
+        tank_switching_cost = self._compute_tank_switching_cost(
+            tank_status, tank_status_last_step
+        )
 
         tank_filled_ratio_too_low_cost = min(-1 + 5 * tank_filled_ratio, 0)
         demand_cost = self.demand_cost_factor * demand_cost
@@ -300,6 +312,7 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         pump_switching_speed_cost = (
             self.pump_switching_speed_cost_factor * pump_switching_speed_cost
         )
+        tank_switching_cost = self.tank_switching_cost_factor * tank_switching_cost
         reward = (
             demand_cost
             + usage_cost
@@ -309,6 +322,7 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
             + tank_filled_ratio_too_low_cost
             + power_consumption_cost
             + pump_switching_speed_cost
+            + tank_switching_cost
         )
         self._print_rewards(
             {
@@ -320,6 +334,7 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
                 "tank_filled_ratio_too_low_cost": tank_filled_ratio_too_low_cost,
                 "power_consumption_cost": power_consumption_cost,
                 "pump_switching_speed_cost": pump_switching_speed_cost,
+                "tank_switching_cost": tank_switching_cost,
             },
             reward,
             self.wn_env.get_formatted_datetime(),

@@ -11,7 +11,7 @@ from major_minor_wds.base_env import BaseEnv
 from major_minor_wds.wn_env import WaterNetworkEnv
 
 
-class WaterNetworkMultiAgentEgoisticEnv(MultiAgentEnv, BaseEnv):
+class WaterNetworkMultiAgentEgoisticEnv(BaseEnv, MultiAgentEnv):
     def __init__(
         self,
         env_config: dict[str, Any],
