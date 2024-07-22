@@ -39,7 +39,7 @@ if __name__ == "__main__":
 
     register_env("MultiAgentEnv", env_creator)
 
-    stop_time = 24 * 3600 * 2  # one episode is one week
+    stop_time = 24 * 3600 * 7  # one episode is one week
     major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
     minor_time_step = 3600  # minor agents are updated every hour
     steps_per_episode = int(stop_time / major_time_step)  # 1680 steps per episode
@@ -60,8 +60,9 @@ if __name__ == "__main__":
         "efficiency_cost_factor": 1.0,
         "better_efficiency_available_cost_factor": 0.0,
         "tank_filled_ratio_too_low_cost_factor": 1.0,
-        "power_consumption_cost_factor": 0,
+        "power_consumption_cost_factor": 1.0,
         "pump_switching_speed_cost_factor": 0.1,
+        "tank_switching_cost_factor": 0.1,
     }
 
     train_batch_size = int(steps_per_episode * 20)
@@ -74,7 +75,6 @@ if __name__ == "__main__":
         .environment(env="MultiAgentEnv", env_config=env_config)
         .framework("torch")
         .resources()
-        .fault_tolerance(ignore_env_runner_failures=True)
         .env_runners(
             num_env_runners=num_env_runners,
             num_envs_per_env_runner=num_envs_per_env_runner,
@@ -87,9 +87,15 @@ if __name__ == "__main__":
         .multi_agent(
             policies={
                 "major": PolicySpec(
-                    config={"lr": 0.0003, "gamma": 0.999},
+                    config={
+                        "model": {"fcnet_hiddens": [64, 64]},
+                    },
                 ),
-                "minor": PolicySpec(config={"lr": 0.0003, "gamma": 0.999}),
+                "minor": PolicySpec(
+                    config={
+                        "model": {"fcnet_hiddens": [64, 64]},
+                    }
+                ),
             },
             policy_mapping_fn=lambda agent_id, episode, worker, **kwargs: "major"
             if agent_id.startswith("major")
@@ -99,13 +105,19 @@ if __name__ == "__main__":
             train_batch_size=train_batch_size,
             sgd_minibatch_size=sgd_minibatch_size,
             num_sgd_iter=20,
-            lr=0.0003,
+            lr=0.003,
+            lr_schedule=[
+                [0, 0.003],
+                [1_200_000, 0.003],
+                [1_300_000, 0.0003],
+            ],
+            gamma=0.99,
             clip_param=0.2,
-            gamma=0.999,
+            entropy_coeff=0.01,
             entropy_coeff_schedule=[
                 [0, 0.01],
-                [1_000_000, 0.005],
-                [2_000_000, 0],
+                [1_200_000, 0.01],
+                [1_300_000, 0],
             ],
         )
     )

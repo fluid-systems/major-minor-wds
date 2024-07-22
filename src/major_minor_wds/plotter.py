@@ -65,7 +65,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "tank_level.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 
@@ -86,7 +86,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "tank_filled_ratio.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 
@@ -111,7 +111,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_efficiency.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 
@@ -141,7 +141,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_curves_with_op.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 
@@ -163,7 +163,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_flow_rate.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 
@@ -185,7 +185,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_head.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 
@@ -217,7 +217,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "efficiency_curves_with_op.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 
@@ -242,7 +242,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "power_consumption.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 
@@ -272,7 +272,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "tank_and_pump_status.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 
@@ -324,7 +324,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "expected_demand.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 
@@ -356,7 +356,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "aggregate_demand.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 
@@ -391,7 +391,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "water_usage.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 
@@ -434,7 +434,7 @@ class ResultPlotter:
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "daily_water_usage.png")
             return self
-        if ax is None:
+        if not _combined:
             plt.show()
         return self
 

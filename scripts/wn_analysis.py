@@ -35,11 +35,9 @@ pump_points = [
 if __name__ == "__main__":
     wn_env = WaterNetworkEnv.from_file(NETWORK_PATH, pump_points)
     demands = np.arange(0, 0.011, 0.001)
-    demands = [0.008]
-    curves = range(1, 0, -1)
+    curves = range(10, -1, -1)
     tank_filled_ratio = np.arange(0, 1.1, 0.1)
-    tank_filled_ratio = [0.4, 0.5, 0.6]
-    tank_status = [1]
+    tank_status = [1, 0]
     parameters = itertools.product(curves, demands, tank_status, tank_filled_ratio)
     i = 1
     for curve, demand, t_status, t_filled_ratio in parameters:

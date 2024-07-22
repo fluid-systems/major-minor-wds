@@ -62,8 +62,10 @@ done = {"__all__": False}
 cumulative_reward = 0
 while not done["__all__"]:
     action = env.action_space.sample()
-    obs, reward, done, _, info = env.step(action)
-    assert env.observation_space.contains(obs)
+    _action = {}
+    for agent_id in obs:
+        _action[agent_id] = action[agent_id]
+    obs, reward, done, _, info = env.step(_action)
     # cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")
 

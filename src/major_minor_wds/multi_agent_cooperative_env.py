@@ -1,14 +1,14 @@
-import pathlib as pl
 from typing import Any, SupportsFloat
 
-import gymnasium as gym
 import numpy as np
 from gymnasium.core import ActType, ObsType
-from gymnasium.spaces import Box, Discrete, Tuple, Dict
+from gymnasium.spaces import Box, Dict, Discrete, Tuple
 from ray.rllib.env.multi_agent_env import MultiAgentEnv
 
 from major_minor_wds.base_env import BaseEnv
-from major_minor_wds.wn_env import WaterNetworkEnv
+
+MAJOR_AGENT_ID_PREFIX = "major_agent_"
+MINOR_AGENT_ID_PREFIX = "minor_agent_"
 
 
 class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
@@ -22,17 +22,21 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         self.usage_cost_factor: float = env_config.get("usage_cost_factor", 1.0)
         self.aggregate_minor_states = env_config.get("aggregate_minor_states", False)
         self.desired_demand_bins: int = env_config.get("desired_demand_bins", 11)
-        self.max_demand: float = env_config.get("max_demand", 0.01)
+        self.max_demand: float = self.initial_max_demand
         self.number_of_water_usage_bins: int = env_config.get(
             "number_of_water_usage_bins", 11
         )
         self.max_daily_water_usage: float = env_config.get(
             "max_daily_water_usage", self.max_demand * 24 * 3600
         )
-        self.normal_daily_water_usage = self.max_daily_water_usage / 4
+        self.initial_normal_daily_water_usage = env_config.get(
+            "initial_normal_daily_water_usage",
+            sum([np.sin(np.pi / 24 * i) * self.max_demand * 3600 for i in range(24)]),
+        )
+        self.normal_daily_water_usage = self.initial_normal_daily_water_usage
         self.normal_daily_water_usage_tolerance = self.normal_daily_water_usage / 10
 
-        self._agent_ids = {"major_agent_0"} | {
+        self._agent_ids = {f"{MAJOR_AGENT_ID_PREFIX}0"} | {
             f"minor_agent_{i}" for i in range(self.num_agents)
         }
 
@@ -43,57 +47,92 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         )
 
         self._action_space_in_preferred_format = True
-        self.minor_action_space = Box(low=0, high=self.max_demand, shape=(1,))
+        self.action_space = self._get_action_space()
         self.actions_minor = np.zeros((self.num_agents,))
-        # first element pump curve/status. Curve 0 is the off curve
-        # second element is the tank status -> open or closed
-        self.major_action_space = Tuple(
-            [Discrete(len(self.pump_curves) + 1), Discrete(2)]
+
+        self.q_min = self.wn_env.get_min_pump_flow_rate()
+        self.q_max = self.wn_env.get_max_pump_flow_rate(self.initial_max_demand * 1.2)
+        self.h_min = self.wn_env.get_min_pump_head()
+        self.h_max = self.wn_env.get_max_pump_head()
+
+        self._obs_space_in_preferred_format = True
+        self.observation_space = self._get_observation_space()
+        self.minor_rewards = {
+            f"{MINOR_AGENT_ID_PREFIX}{i}": 0 for i in range(self.num_agents)
+        }
+
+    def _get_minor_action_space(self) -> Box:
+        return Box(low=0, high=self.max_demand, shape=(1,))
+
+    def _get_major_action_space(self) -> Tuple:
+        return Tuple(
+            [
+                Discrete(len(self.pump_curves) + 1),
+                Discrete(2),
+            ]
         )
 
-        self.action_space = Dict(
-            {"major_agent_0": self.major_action_space}
+    def _get_action_space(self) -> Dict:
+        return Dict(
+            {f"{MAJOR_AGENT_ID_PREFIX}0": self._get_major_action_space()}
             | {
-                f"minor_agent_{i}": self.minor_action_space
+                f"{MINOR_AGENT_ID_PREFIX}{i}": self._get_minor_action_space()
                 for i in range(self.num_agents)
             }
         )
 
-        self._obs_space_in_preferred_format = True
-        self.minor_state_space = Tuple(
+    def _get_major_state_space(self) -> Tuple:
+        self.normalize_observations = False
+        if self.normalize_observations:
+            low = np.full((4,), -1)
+            high = np.full((4,), 1)
+        else:
+            low = np.array([self.q_min, self.h_min, 0, 0])
+            high = np.array([self.q_max, self.h_max, 1, 1])
+        return Tuple(
             [
-                Box(low=0 - 1e-3, high=self.max_demand + 1e-3, shape=(1,)),
-                Box(low=0 - 1e-3, high=self.max_demand * 3600 * 24, shape=(1,)),
+                Box(low=low, high=high, shape=(4,)),
+                Discrete(len(self.pump_curves) + 1),  # pump curve
+                Discrete(2),  # tank status
             ]
         )
 
+    def _get_mean_field_space(self) -> Tuple:
         # TODO check dimensions: Should be self.actual_demand_bins+1
-        self.mean_field_space = Tuple(
+        return Tuple(
             [
                 Box(low=0, high=1, shape=(self.actual_demand_bins,)),
                 Box(low=0, high=1, shape=(self.number_of_water_usage_bins,)),
             ]
         )
 
-        self.major_state_space = Tuple(
+    def _get_minor_state_space(self) -> Tuple:
+        return Tuple(
             [
                 Box(
-                    low=np.array([-1, -1, 0, 0]),
-                    high=np.array([200, 200, 1, 1]),
-                    shape=(4,),
+                    low=0 - 1e-3, high=self.initial_max_demand * 1.2 + 1e-3, shape=(1,)
                 ),
-                Discrete(len(self.pump_curves) + 1),
-                Discrete(2),
+                Box(
+                    low=0 - 1e-3,
+                    high=self.initial_max_demand * 1.2 * 3600 * 24,
+                    shape=(1,),
+                ),
             ]
         )
-        self.observation_space = Dict(
-            {"major_agent_0": Tuple([self.mean_field_space, self.major_state_space])}
+
+    def _get_observation_space(self) -> Dict:
+        return Dict(
+            {
+                f"{MAJOR_AGENT_ID_PREFIX}0": Tuple(
+                    [self._get_mean_field_space(), self._get_major_state_space()]
+                )
+            }
             | {
-                f"minor_agent_{i}": Tuple(
+                f"{MINOR_AGENT_ID_PREFIX}{i}": Tuple(
                     [
-                        self.minor_state_space,
-                        self.mean_field_space,
-                        self.major_state_space,
+                        self._get_minor_state_space(),
+                        self._get_mean_field_space(),
+                        self._get_major_state_space(),
                     ]
                 )
                 for i in range(self.num_agents)
@@ -112,9 +151,16 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
             options = {}
         max_demand = options.get("max_demand", None)
         self._update_max_demand(max_demand)
+        self._update_normal_daily_water_usage()
         init_tank_level_ratio = options.get("init_tank_level_ratio", None)
         self._update_init_tank_level(init_tank_level_ratio)
         return self._get_observations(init=True), {}
+
+    def _update_normal_daily_water_usage(self) -> None:
+        self.normal_daily_water_usage = sum(
+            [np.sin(np.pi / 24 * i) * self.max_demand * 3600 for i in range(24)]
+        )
+        self.normal_daily_water_usage_tolerance = self.normal_daily_water_usage / 10
 
     def step(
         self, actions: ActType
@@ -135,14 +181,13 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         terminated["__all__"] = truncated["__all__"] = (
             self.wn_env.time >= self.stop_time
         )
-        reward = {"major_agent_0": _reward} | {
-            f"minor_agent_{i}": _reward for i in range(self.num_agents)
-        }
+        reward = self._buffer_reward(_reward)
+
         return obs, reward, terminated, truncated, {}
 
     def _get_observations(self, init: bool = False) -> dict[str, ObsType]:
         major_observations = {
-            "major_agent_0": (
+            f"{MAJOR_AGENT_ID_PREFIX}0": (
                 self._get_mean_field(init=init),
                 self._get_major_states(init=init),
             )
@@ -150,11 +195,11 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         # every hour the minor agents should compute new actions. The new actions
         # should be present for the next full hour so we return the minor observations
         # one step size before the full hour
-        # if self.wn_env.get_day_time().minute != (60 - self.step_size / 60):
-        #     return major_observations
+        if not init and self.wn_env.get_day_time().minute != 0:
+            return major_observations
         minor_states = self._get_minor_states(init=init)
         minor_observations = {
-            f"minor_agent_{i}": (
+            f"{MINOR_AGENT_ID_PREFIX}{i}": (
                 self._get_state_of_agent(i, minor_states),
                 self._get_mean_field(init=init),
                 self._get_major_states(init=init),
@@ -207,10 +252,13 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         )
 
     def _extract_actions(self, actions: ActType) -> tuple[np.ndarray, np.ndarray]:
-        actions_major = actions["major_agent_0"]
+        actions_major = actions[f"{MAJOR_AGENT_ID_PREFIX}0"]
         if self.wn_env.get_day_time().minute == 0:
             self.actions_minor = np.array(
-                [float(actions[f"minor_agent_{i}"][0]) for i in range(self.num_agents)]
+                [
+                    float(actions[f"{MINOR_AGENT_ID_PREFIX}{i}"][0])
+                    for i in range(self.num_agents)
+                ]
             )
         return self.actions_minor, actions_major
 
@@ -247,6 +295,21 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
 
     def render(self) -> None:
         pass
+
+    def _buffer_reward(self, reward: float) -> float:
+        major_reward = {f"{MAJOR_AGENT_ID_PREFIX}0": reward}
+        if self.wn_env.get_day_time().minute == 0:
+            self._reset_minor_rewards()
+        for i in range(self.num_agents):
+            self.minor_rewards[f"{MINOR_AGENT_ID_PREFIX}{i}"] += reward
+        if self.wn_env.get_day_time().minute != 0:
+            return major_reward
+        return major_reward | self.minor_rewards
+
+    def _reset_minor_rewards(self) -> None:
+        self.minor_rewards = {
+            f"{MINOR_AGENT_ID_PREFIX}{i}": 0 for i in range(self.num_agents)
+        }
 
     def _get_reward(
         self,
