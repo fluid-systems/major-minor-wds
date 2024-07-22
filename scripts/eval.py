@@ -36,6 +36,7 @@ checkpoint_dir = RESULT_DIR / "PPO_2024-07-16_11-25-13"
 checkpoint_dir = RESULT_DIR / "PPO_2024-07-16_14-16-40"
 checkpoint_dir = RESULT_DIR / "PPO_2024-07-15_09-25-40"
 checkpoint_dir = RESULT_DIR / "PPO_2024-07-14_18-55-42"
+checkpoint_dir = RESULT_DIR / "PPO_2024-07-21_16-25-57"
 checkpoint_dir = RESULT_DIR / "PPO_2024-07-21_12-38-00"
 
 experiment = ExperimentAnalysis(checkpoint_dir)
@@ -43,16 +44,9 @@ best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
 best_checkpoint = pl.Path(best_trial.checkpoint.path) / "policies" / "default_policy"
 assert best_checkpoint.exists(), "Checkpoint directory does not exist"
 restored_policy = Policy.from_checkpoint(best_checkpoint)
-# restored_policy = Policy.from_checkpoint(
-#     checkpoint_dir
-#     / "PPO_MajorEnv_fd80e_00000_0_2024-07-09_12-07-03"
-#     / "checkpoint_000109"
-#     / "policies"
-#     / "default_policy"
-# )
 
 config = restored_policy.config["env_config"]
-config["stop_time"] = 24 * 3600 * 2
+config["stop_time"] = 24 * 3600 * 7
 env = WaterNetworkM3FCEnv(config)
 options = {"init_tank_level_ratio": 0.8, "max_demand": 0.01}
 obs, _ = env.reset(options=options)
@@ -82,5 +76,5 @@ total_energy_consumption = (
 )
 print(f"Total energy consumption: {total_energy_consumption} kWh")
 plotter = ResultPlotter(env.wn_env)
-plotter._plot_rewards(rewards)
-plotter.plot_all(combined=True)
+# plotter._plot_rewards(rewards)
+plotter.plot_all(combined=True, save_dir=PLOT_DIR)
