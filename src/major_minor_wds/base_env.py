@@ -45,6 +45,9 @@ class BaseEnv:
         )
 
         # agent settings
+        self.normalize_observations: bool = env_config.get(
+            "normalize_observations", False
+        )
         self.major_time_step: int = env_config.get("major_time_step", 360)
         self.minor_time_step: int = env_config.get("minor_time_step", 3600)
         self.step_size = min(self.major_time_step, self.minor_time_step)

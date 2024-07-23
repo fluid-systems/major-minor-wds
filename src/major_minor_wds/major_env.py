@@ -43,7 +43,6 @@ class WaterNetworkM3FCEnv(
         self.h_min = self.wn_env.get_min_pump_head()
         self.h_max = self.wn_env.get_max_pump_head()
 
-        self.normalize_observations = env_config.get("normalize_observations", False)
         self.minor_state_space = self._get_minor_state_space()
         self.major_state_space = self._get_major_state_space()
 

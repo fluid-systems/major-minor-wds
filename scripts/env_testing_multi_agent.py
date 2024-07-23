@@ -56,18 +56,21 @@ env_config = {
 }
 env = WaterNetworkMultiAgentCooperativeEnv(env_config)
 
-obs, _ = env.reset()
-assert env.observation_space.contains(obs)
-done = {"__all__": False}
-cumulative_reward = 0
-while not done["__all__"]:
-    action = env.action_space.sample()
-    _action = {}
-    for agent_id in obs:
-        _action[agent_id] = action[agent_id]
-    obs, reward, done, _, info = env.step(_action)
-    # cumulative_reward += reward
-print(f"Episode reward: {cumulative_reward}")
+for _ in range(10):
+    obs, _ = env.reset()
+    assert env.observation_space.contains(obs)
+    done = {"__all__": False}
+    cumulative_reward = 0
+    while not done["__all__"]:
+        action = env.action_space.sample()
+        _action = {}
+        for agent_id in obs:
+            _action[agent_id] = action[agent_id]
+        obs, reward, done, _, info = env.step(_action)
+        if len(obs) > 1:
+            assert env.observation_space.contains(obs)
+        # cumulative_reward += reward
+    print(f"Episode reward: {cumulative_reward}")
 
 plotter = ResultPlotter(env.wn_env)
 plotter.plot_all()

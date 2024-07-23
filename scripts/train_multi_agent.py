@@ -4,11 +4,9 @@ import pathlib as pl
 import ray
 from ray import air, tune
 from ray.rllib.algorithms.ppo import PPOConfig
-from ray.rllib.policy.policy import Policy, PolicySpec
-from ray.tune.analysis import ExperimentAnalysis
+from ray.rllib.policy.policy import PolicySpec
 from ray.tune.registry import register_env
 
-from major_minor_wds.major_env import WaterNetworkM3FCEnv
 from major_minor_wds.multi_agent_cooperative_env import (
     WaterNetworkMultiAgentCooperativeEnv,
 )
@@ -53,7 +51,7 @@ if __name__ == "__main__":
         "minor_time_step": minor_time_step,
         "stop_time": stop_time,
         "max_demand": 0.01,
-        "aggregate_demand": True,
+        "aggregate_demand": False,
         "demand_cost_factor": 2.0,
         "usage_cost_factor": 0.5 * steps_per_episode,
         "unfeasible_simulation_cost_factor": 2.0,
@@ -63,6 +61,7 @@ if __name__ == "__main__":
         "power_consumption_cost_factor": 1.0,
         "pump_switching_speed_cost_factor": 0.1,
         "tank_switching_cost_factor": 0.1,
+        "normalize_observations": True,
     }
 
     train_batch_size = int(steps_per_episode * 20)
