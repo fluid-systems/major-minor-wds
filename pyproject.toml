@@ -20,11 +20,15 @@ documentation = "https://git.rwth-aachen.de/fst-tuda/projects/emergencity/major-
 
 [tool.poetry.dependencies]
 python = "3.11.6"
-ray = { version = "2.32.0", extras = ["rllib", "default"] }
+ray = { version = "2.33.0", extras = ["rllib", "default"] }
 wntr = "^1.1.0"
 setuptools = "^70.0.0"
 tensorboard = "^2.16.2"
-torch = "==2.2.2"
+torch = [
+    { version = "==2.3.1", platform = "win32", source = "pytorch-gpu" },
+    { version = "==2.3.1", platform = "darwin", source = "PyPI" },
+    { version = "==2.3.1", platform = "linux", source = "pytorch-gpu" },
+]
 gputil = "^1.4.0"
 
 
@@ -36,6 +40,11 @@ pytest = "^8.1.1"
 pre-commit = "^3.7.1"
 ruff = "^0.4.6"
 syrupy = "^4.6.1"
+
+[[tool.poetry.source]]
+name = "pytorch-gpu"
+url = "https://download.pytorch.org/whl/cu121"
+priority = "explicit"
 
 [tool.mypy]
 strict = true
