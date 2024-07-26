@@ -87,12 +87,12 @@ if __name__ == "__main__":
             policies={
                 "major": PolicySpec(
                     config={
-                        "model": {"fcnet_hiddens": [64, 64]},
+                        "model": {"fcnet_hiddens": [128, 128]},
                     },
                 ),
                 "minor": PolicySpec(
                     config={
-                        "model": {"fcnet_hiddens": [64, 64]},
+                        "model": {"fcnet_hiddens": [128, 128]},
                     }
                 ),
             },

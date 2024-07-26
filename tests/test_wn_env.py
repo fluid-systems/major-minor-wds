@@ -57,3 +57,25 @@ def test_get_best_pump_curve(wn_env: WaterNetworkEnv):
     for q, best_curve in best_curves_q_pairs:
         curve = pump_curves.get_best_pump_curve(q)
         assert curve == best_curve
+
+
+def test_total_water_consumption(wn_env: WaterNetworkEnv):
+    wn_env.reset()
+    time_step = 3600
+    demand = 0.004
+    for _ in range(10):
+        wn_env.step(np.full((9,), demand), [5, 1], time_step=time_step)
+    total_water_consumption = np.array(
+        [
+            wn_env.recorder.get_total_water_consumption_of_junction(
+                junction, wn_env.log_step
+            )
+            for junction in wn_env.junctions
+        ]
+    )
+    assert np.isclose(
+        total_water_consumption,
+        np.full((9,), demand * wn_env.log_step * time_step),
+        rtol=1e-6,
+        atol=1e-6,
+    ).all()

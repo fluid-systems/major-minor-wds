@@ -36,21 +36,32 @@ def _compute_single_actions(
     actions = {}
     for agent, agent_obs in obs.items():
         policy = policy_major if agent.startswith("major") else policy_minor
+        major_state_space = env._get_major_state_space()
         if agent.startswith("major"):
             (demand_mean_field, usage_mean_field), major_obs = agent_obs
-            major_states, pump_curve = major_obs
-            pump_curve_one_hot = np.zeros((env.major_state_space[-1].n,))
+            major_states, pump_curve, tank_status = major_obs
+            pump_curve_one_hot = np.zeros((major_state_space[-2].n,))
             pump_curve_one_hot[int(pump_curve)] = 1
+            tank_status_one_hot = np.zeros((major_state_space[-1].n,))
+            tank_status_one_hot[int(tank_status)] = 1
             agent_obs = np.concatenate(
-                (demand_mean_field, usage_mean_field, major_states, pump_curve_one_hot)
+                (
+                    demand_mean_field,
+                    usage_mean_field,
+                    major_states,
+                    pump_curve_one_hot,
+                    tank_status_one_hot,
+                )
             )
         else:
             minor_states, mean_field, major_obs = agent_obs
             demand_state, usage_state = minor_states
             demand_mean_field, usage_mean_field = mean_field
-            major_states, pump_curve = major_obs
-            pump_curve_one_hot = np.zeros((env.major_state_space[-1].n,))
+            major_states, pump_curve, tank_status = major_obs
+            pump_curve_one_hot = np.zeros((major_state_space[-2].n,))
             pump_curve_one_hot[int(pump_curve)] = 1
+            tank_status_one_hot = np.zeros((major_state_space[-1].n,))
+            tank_status_one_hot[int(tank_status)] = 1
             agent_obs = np.concatenate(
                 (
                     demand_state,
@@ -59,16 +70,12 @@ def _compute_single_actions(
                     usage_mean_field,
                     major_states,
                     pump_curve_one_hot,
+                    tank_status_one_hot,
                 )
             )
         explore = not agent.startswith("major")
         action = policy.compute_single_action(agent_obs, explore=explore)
-        if agent.startswith("minor"):
-            action = unsquash_action(action[0], policy.action_space)
-            action = clip_action(action, policy.action_space)
-        else:
-            action = action[0]
-        actions[agent] = action
+        actions[agent] = action[0]
     return actions
 
 
@@ -84,7 +91,7 @@ pump_points = [
     (0.115, 114.05),
     (0.12, 124.18),
 ]
-checkpoint_dir = RESULT_DIR / "PPO_2024-07-19_11-02-53"
+checkpoint_dir = RESULT_DIR / "PPO_2024-07-25_22-20-43"
 experiment = ExperimentAnalysis(checkpoint_dir)
 best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
 best_checkpoint_major = pl.Path(best_trial.checkpoint.path) / "policies" / "major"
@@ -110,6 +117,18 @@ while not done["__all__"]:
     )
     obs, reward, done, _, info = env.step(actions)
 
-
+total_energy_consumption = (
+    sum([env.wn_env.get_pump_energy_consumption(i) for i in range(env.wn_env.log_step)])
+    / 3600
+    / 1000
+)
+print(f"Total energy consumption: {total_energy_consumption} kWh")
+total_water_usage = sum(
+    env.wn_env.recorder.get_total_water_consumption_of_junction(
+        junction, env.wn_env.log_step
+    )
+    for junction in env.wn_env.junctions
+)
+print(f"Total water usage: {total_water_usage} m^3")
 plotter = ResultPlotter(env.wn_env)
 plotter.plot_all(combined=True)

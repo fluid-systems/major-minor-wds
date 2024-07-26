@@ -148,18 +148,15 @@ class WaterNetworkM3FCEnv(
         if self.aggregate_demand:
             x_max = (self.max_demand + 1e-6) * self.num_agents
             x_min = 0
-        return 2 * (minor_obs - x_min) / (x_max - x_min) - 1
+        return self._normalize(minor_obs, x_min, x_max)
 
     def _normalize_major_observation(
         self, major_obs: tuple[np.ndarray, int]
     ) -> tuple[np.ndarray, int]:
         x_min = np.array([self.q_min, self.h_min, 0, 0], dtype=np.float32)
         x_max = np.array([self.q_max, self.h_max, 1, 1], dtype=np.float32)
-        return (
-            2 * (major_obs[0] - x_min) / (x_max - x_min) - 1,
-            major_obs[1],
-            major_obs[2],
-        )
+
+        return self._normalize(major_obs[0], x_min, x_max), major_obs[1], major_obs[2]
 
     def _get_major_states(
         self, log_step: int | None = None, init: bool = False

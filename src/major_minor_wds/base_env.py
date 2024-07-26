@@ -48,6 +48,13 @@ class BaseEnv:
         self.normalize_observations: bool = env_config.get(
             "normalize_observations", False
         )
+        self.normalization_lower_bound: float = env_config.get(
+            "normalization_lower_bound", -1.0
+        )
+        self.normalization_upper_bound: float = env_config.get(
+            "normalization_upper_bound", 1.0
+        )
+
         self.major_time_step: int = env_config.get("major_time_step", 360)
         self.minor_time_step: int = env_config.get("minor_time_step", 3600)
         self.step_size = min(self.major_time_step, self.minor_time_step)
@@ -67,6 +74,16 @@ class BaseEnv:
             self.wn_env.set_init_tank_level_ratio(tank_level_ratio)
         else:
             self.wn_env.set_init_tank_level_ratio(np.random.uniform(0.2, 1))
+
+    def _normalize(
+        self,
+        x: np.ndarray | float,
+        x_min: np.ndarray | float,
+        x_max: np.ndarray | float,
+    ) -> np.ndarray:
+        return (self.normalization_upper_bound - self.normalization_lower_bound) * (
+            x - x_min
+        ) / (x_max - x_min) + self.normalization_lower_bound
 
     def _print_rewards(
         self,

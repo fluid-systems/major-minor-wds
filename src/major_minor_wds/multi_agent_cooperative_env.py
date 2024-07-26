@@ -37,9 +37,12 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         self.normal_daily_water_usage_tolerance = self.normal_daily_water_usage / 10
 
         self._agent_ids = {f"{MAJOR_AGENT_ID_PREFIX}0"} | {
-            f"minor_agent_{i}" for i in range(self.num_agents)
+            f"{MINOR_AGENT_ID_PREFIX}{i}" for i in range(self.num_agents)
         }
 
+        self.bins_demand_desired = np.linspace(
+            0, self.max_demand, self.desired_demand_bins
+        )
         self.actual_demand_bins = self.desired_demand_bins
         self.bins_demand = np.linspace(0, self.max_demand, self.actual_demand_bins)
         self.water_usage_bins = np.linspace(
@@ -61,8 +64,8 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
             f"{MINOR_AGENT_ID_PREFIX}{i}": 0 for i in range(self.num_agents)
         }
 
-    def _get_minor_action_space(self) -> Box:
-        return Box(low=0, high=self.max_demand, shape=(1,))
+    def _get_minor_action_space(self) -> Discrete:
+        return Discrete(self.desired_demand_bins)
 
     def _get_major_action_space(self) -> Tuple:
         return Tuple(
@@ -236,7 +239,7 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         if self.normalize_observations:
             x_min = np.array([self.q_min, self.h_min, 0, 0], dtype=np.float32)
             x_max = np.array([self.q_max, self.h_max, 1, 1], dtype=np.float32)
-            states = 2 * (states - x_min) / (x_max - x_min) - 1
+            states = self._normalize(states, x_min, x_max)
         return (
             states,
             pump_curve,
@@ -247,9 +250,9 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         self, log_step: int | None = None, init: bool = False
     ) -> tuple[np.ndarray, np.ndarray]:
         if init:
-            init_demand = np.random.uniform(0, self.max_demand, self.num_agents).astype(
-                np.float32
-            )
+            init_demand = np.random.choice(
+                self.bins_demand_desired, size=self.num_agents, replace=True
+            ).astype(np.float32)
             return init_demand, np.zeros((self.num_agents,), dtype=np.float32)
         return self.wn_env.get_demand_of_junctions(
             log_step
@@ -263,10 +266,8 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         if self.normalize_observations:
             min_demand, max_demand = 0, self.max_demand + 1e-6
             min_usage, max_usage = 0, self.max_daily_water_usage + 1e-6
-            demand_state = (
-                2 * (demand_state - min_demand) / (max_demand - min_demand) - 1
-            )
-            usage_state = 2 * (usage_state - min_usage) / (max_usage - min_usage) - 1
+            demand_state = self._normalize(demand_state, min_demand, max_demand)
+            usage_state = self._normalize(usage_state, min_usage, max_usage)
         return demand_state, usage_state
 
     def _extract_actions(self, actions: ActType) -> tuple[np.ndarray, np.ndarray]:
@@ -274,7 +275,7 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         if self.wn_env.get_day_time().minute == 0:
             self.actions_minor = np.array(
                 [
-                    float(actions[f"{MINOR_AGENT_ID_PREFIX}{i}"][0])
+                    self.bins_demand_desired[actions[f"{MINOR_AGENT_ID_PREFIX}{i}"]]
                     for i in range(self.num_agents)
                 ]
             )
@@ -292,8 +293,8 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         )
         if self.normalize_observations:
             x_min, x_max = 0, 1
-            demand_mean_field = 2 * (demand_mean_field - x_min) / (x_max - x_min) - 1
-            usage_mean_field = 2 * (usage_mean_field - x_min) / (x_max - x_min) - 1
+            demand_mean_field = self._normalize(demand_mean_field, x_min, x_max)
+            usage_mean_field = self._normalize(usage_mean_field, x_min, x_max)
         return demand_mean_field, usage_mean_field
 
     def _get_mean_field_from_states_dist(
