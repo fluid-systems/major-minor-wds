@@ -53,15 +53,17 @@ if __name__ == "__main__":
         "max_demand": 0.01,
         "aggregate_demand": False,
         "demand_cost_factor": 2.0,
-        "usage_cost_factor": 0.5 * steps_per_episode,
+        "usage_cost_factor": 1 * steps_per_episode,
         "unfeasible_simulation_cost_factor": 2.0,
         "efficiency_cost_factor": 1.0,
         "better_efficiency_available_cost_factor": 0.0,
         "tank_filled_ratio_too_low_cost_factor": 1.0,
         "power_consumption_cost_factor": 1.0,
         "pump_switching_speed_cost_factor": 0.1,
-        "tank_switching_cost_factor": 0.1,
+        "tank_switching_cost_factor": 0.2,
         "normalize_observations": True,
+        "normalization_lower_bound": -1,
+        "normalization_upper_bound": 1,
     }
 
     train_batch_size = int(steps_per_episode * 20)
@@ -73,7 +75,7 @@ if __name__ == "__main__":
         PPOConfig()
         .environment(env="MultiAgentEnv", env_config=env_config)
         .framework("torch")
-        .resources()
+        .resources(num_gpus=1)
         .env_runners(
             num_env_runners=num_env_runners,
             num_envs_per_env_runner=num_envs_per_env_runner,
@@ -81,18 +83,26 @@ if __name__ == "__main__":
                 steps_per_episode
             ),  # see https://github.com/ray-project/ray/issues/10179
             batch_mode="complete_episodes",
-            sample_timeout_s=100_000,
+            sample_timeout_s=600,
         )
         .multi_agent(
             policies={
                 "major": PolicySpec(
                     config={
-                        "model": {"fcnet_hiddens": [128, 128]},
+                        "model": {
+                            "fcnet_hiddens": [128, 128],
+                            "fcnet_activation": "tanh",
+                        },
+                        "gamma": 0.99,
                     },
                 ),
                 "minor": PolicySpec(
                     config={
-                        "model": {"fcnet_hiddens": [128, 128]},
+                        "model": {
+                            "fcnet_hiddens": [128, 128],
+                            "fcnet_activation": "tanh",
+                        },
+                        "gamma": 0.999,
                     }
                 ),
             },

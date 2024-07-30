@@ -12,14 +12,24 @@ import major_minor_wds.wn_env as wn_env
 
 
 @dataclasses.dataclass
+class PlotConfig:
+    style_sheet_path: pl.Path | None = None
+    xticks_step_size: int = 24
+
+
+@dataclasses.dataclass
 class ResultPlotter:
     wn_env: wn_env.WaterNetworkEnv
+    style_sheet_path: pl.Path | None = None
+    config: PlotConfig = dataclasses.field(default_factory=PlotConfig)
 
     @property
     def len_results(self) -> int:
         return len(self.wn_env.recorder.head)
 
     def plot_all(self, combined: bool = False, save_dir: pl.Path | None = None) -> Self:
+        if self.style_sheet_path is not None:
+            plt.style.use(self.style_sheet_path)
         methods = [
             method
             for method in dir(self)
@@ -59,6 +69,13 @@ class ResultPlotter:
         ][1:]
 
         ax.plot(self.wn_env.recorder.hours_timestamps[:-1], tank_level)
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
         ax.set_ylabel("TANK LEVEL in $m$")
         ax.set_xlabel("TIME in $h$")
         ax.set_xlim(0, self.wn_env.time / 3600 + 1)
@@ -81,7 +98,15 @@ class ResultPlotter:
             self.wn_env.get_tank_filled_ratio(i) for i in range(self.len_results)
         ][1:]
         ax.plot(self.wn_env.recorder.hours_timestamps[:-1], tank_filled_ratio)
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
         ax.set_xlabel("TIME in $h$")
+        ax.set_ylim(0, 1)
         ax.set_ylabel("TANK FILLED RATIO")
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "tank_filled_ratio.png")
@@ -106,7 +131,15 @@ class ResultPlotter:
             pump_efficiency,
             drawstyle="steps-pre",
         )
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
         ax.set_xlabel("TIME in $h$")
+        ax.set_ylim(0, 1)
         ax.set_ylabel("PUMP EFFICIENCY")
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_efficiency.png")
@@ -158,6 +191,13 @@ class ResultPlotter:
             for i in range(self.len_results)
         ]
         ax.plot(self.wn_env.recorder.hours_timestamps, flow_rate, drawstyle="steps-pre")
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("FLOW RATE in $m^3/s$")
         if save_dir is not None and not _combined:
@@ -180,6 +220,13 @@ class ResultPlotter:
             for i in range(self.len_results)
         ]
         ax.plot(self.wn_env.recorder.hours_timestamps, head, drawstyle="steps-pre")
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("HEAD in $m$")
         if save_dir is not None and not _combined:
@@ -234,8 +281,16 @@ class ResultPlotter:
             for i in range(self.len_results)
         ]
         ax.plot(
+            self.wn_env.recorder.hours_timestamps,
             power_consumption,
             drawstyle="steps-pre",
+        )
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
         )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("POWER CONSUMPTION in $kW$")
@@ -265,6 +320,13 @@ class ResultPlotter:
             self.wn_env.recorder.pump_status,
             drawstyle="steps-pre",
             label="Pump",
+        )
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
         )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("STATUS")
@@ -317,7 +379,13 @@ class ResultPlotter:
                 c=color,
                 drawstyle="steps-pre",
             )
-
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("DEMAND in $m^3/s$")
         ax.legend()
@@ -351,6 +419,13 @@ class ResultPlotter:
             aggregate_demands_expected,
         )
         ax.plot(self.wn_env.recorder.hours_timestamps, aggregate_demands_actual)
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("AGGREGATE DEMAND in $m^3/s$")
         if save_dir is not None and not _combined:
@@ -384,7 +459,13 @@ class ResultPlotter:
                 label=junction,
                 c=color,
             )
-
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("WATER USAGE in $m^3$")
         ax.legend()
@@ -427,7 +508,13 @@ class ResultPlotter:
                 c=color,
                 drawstyle="steps-pre",
             )
-
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("WATER USAGE in $m^3$")
         ax.legend()

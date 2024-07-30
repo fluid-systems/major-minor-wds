@@ -253,6 +253,7 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
             init_demand = np.random.choice(
                 self.bins_demand_desired, size=self.num_agents, replace=True
             ).astype(np.float32)
+            init_demand = np.zeros((self.num_agents,), dtype=np.float32)
             return init_demand, np.zeros((self.num_agents,), dtype=np.float32)
         return self.wn_env.get_demand_of_junctions(
             log_step

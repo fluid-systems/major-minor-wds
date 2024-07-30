@@ -79,7 +79,7 @@ if __name__ == "__main__":
                 steps_per_episode
             ),  # see https://github.com/ray-project/ray/issues/10179
             batch_mode="complete_episodes",
-            sample_timeout_s=100_000,
+            sample_timeout_s=600,
         )
         .training(
             train_batch_size=train_batch_size,

@@ -74,7 +74,7 @@ def _compute_single_actions(
                 )
             )
         explore = not agent.startswith("major")
-        action = policy.compute_single_action(agent_obs, explore=explore)
+        action = policy.compute_single_action(agent_obs, explore=False)
         actions[agent] = action[0]
     return actions
 
@@ -92,6 +92,7 @@ pump_points = [
     (0.12, 124.18),
 ]
 checkpoint_dir = RESULT_DIR / "PPO_2024-07-25_22-20-43"
+
 experiment = ExperimentAnalysis(checkpoint_dir)
 best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
 best_checkpoint_major = pl.Path(best_trial.checkpoint.path) / "policies" / "major"
@@ -104,10 +105,10 @@ stop_time = 24 * 3600 * 2  # one epoch is 24 hours
 major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
 minor_time_step = 3600  # minor agents are updated every hour
 config = best_trial.config["env_config"]
-config["stop_time"] = 24 * 3600 * 2
+config["stop_time"] = 24 * 3600 * 7
 env = WaterNetworkMultiAgentCooperativeEnv(config)
 
-obs, _ = env.reset(options={"init_tank_level_ratio": 0.5, "max_demand": 0.01})
+obs, _ = env.reset(options={"init_tank_level_ratio": 1, "max_demand": 0.01})
 done = {"__all__": False}
 cumulative_reward = 0
 rewards = []
@@ -131,4 +132,4 @@ total_water_usage = sum(
 )
 print(f"Total water usage: {total_water_usage} m^3")
 plotter = ResultPlotter(env.wn_env)
-plotter.plot_all(combined=True)
+plotter.plot_all(combined=False)

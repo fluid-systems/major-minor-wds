@@ -83,6 +83,7 @@ class WaterNetworkM3FCEnv(
         self.wn_env.reset()
         if options is None:
             options = {}
+        self.seed = seed
         max_demand = options.get("max_demand", None)
         self._update_max_demand(max_demand)
         init_tank_level_ratio = options.get("init_tank_level_ratio", None)

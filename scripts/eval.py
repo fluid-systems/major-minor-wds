@@ -46,10 +46,10 @@ assert best_checkpoint.exists(), "Checkpoint directory does not exist"
 restored_policy = Policy.from_checkpoint(best_checkpoint)
 
 config = restored_policy.config["env_config"]
-config["stop_time"] = 24 * 3600 * 2
+config["stop_time"] = 24 * 3600 * 7
 env = WaterNetworkM3FCEnv(config)
-options = {"init_tank_level_ratio": 0.5, "max_demand": 0.01}
-obs, _ = env.reset(options=options)
+options = {"init_tank_level_ratio": 0.7, "max_demand": 0.01}
+obs, _ = env.reset(options=options, seed=42)
 done = False
 cumulative_reward = 0
 rewards = []
@@ -64,6 +64,7 @@ while not done:
     obs_3_one_hot[int(obs_3)] = 1
     obs = np.concatenate([obs_1, obs_2_one_hot, obs_3_one_hot])
     action = restored_policy.compute_single_action(obs, explore=False)
+    action = [(4, 0)]
     obs, reward, done, _, info = env.step(action[0])
     cumulative_reward += reward
     rewards.append(reward)
@@ -82,6 +83,6 @@ total_water_usage = sum(
     for junction in env.wn_env.junctions
 )
 print(f"Total water usage: {total_water_usage} m^3")
-plotter = ResultPlotter(env.wn_env)
+plotter = ResultPlotter(env.wn_env, DATA_DIR / "FST.mplstyle")
 # plotter._plot_rewards(rewards)
-plotter.plot_all(combined=True, save_dir=PLOT_DIR)
+plotter.plot_all(combined=False, save_dir=PLOT_DIR)
