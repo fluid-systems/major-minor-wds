@@ -5,10 +5,8 @@ from gymnasium.core import ActType, ObsType
 from gymnasium.spaces import Box, Dict, Discrete, Tuple
 from ray.rllib.env.multi_agent_env import MultiAgentEnv
 
+import major_minor_wds.common as co
 from major_minor_wds.base_env import BaseEnv
-
-MAJOR_AGENT_ID_PREFIX = "major_agent_"
-MINOR_AGENT_ID_PREFIX = "minor_agent_"
 
 
 class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
@@ -36,8 +34,8 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         self.normal_daily_water_usage = self.initial_normal_daily_water_usage
         self.normal_daily_water_usage_tolerance = self.normal_daily_water_usage / 10
 
-        self._agent_ids = {f"{MAJOR_AGENT_ID_PREFIX}0"} | {
-            f"{MINOR_AGENT_ID_PREFIX}{i}" for i in range(self.num_agents)
+        self._agent_ids = {f"{co.MAJOR_AGENT_ID_PREFIX}0"} | {
+            f"{co.MINOR_AGENT_ID_PREFIX}{i}" for i in range(self.num_agents)
         }
 
         self.bins_demand_desired = np.linspace(
@@ -61,7 +59,7 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         self._obs_space_in_preferred_format = True
         self.observation_space = self._get_observation_space()
         self.minor_rewards = {
-            f"{MINOR_AGENT_ID_PREFIX}{i}": 0 for i in range(self.num_agents)
+            f"{co.MINOR_AGENT_ID_PREFIX}{i}": 0 for i in range(self.num_agents)
         }
 
     def _get_minor_action_space(self) -> Discrete:
@@ -77,9 +75,9 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
 
     def _get_action_space(self) -> Dict:
         return Dict(
-            {f"{MAJOR_AGENT_ID_PREFIX}0": self._get_major_action_space()}
+            {f"{co.MAJOR_AGENT_ID_PREFIX}0": self._get_major_action_space()}
             | {
-                f"{MINOR_AGENT_ID_PREFIX}{i}": self._get_minor_action_space()
+                f"{co.MINOR_AGENT_ID_PREFIX}{i}": self._get_minor_action_space()
                 for i in range(self.num_agents)
             }
         )
@@ -131,12 +129,12 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
     def _get_observation_space(self) -> Dict:
         return Dict(
             {
-                f"{MAJOR_AGENT_ID_PREFIX}0": Tuple(
+                f"{co.MAJOR_AGENT_ID_PREFIX}0": Tuple(
                     [self._get_mean_field_space(), self._get_major_state_space()]
                 )
             }
             | {
-                f"{MINOR_AGENT_ID_PREFIX}{i}": Tuple(
+                f"{co.MINOR_AGENT_ID_PREFIX}{i}": Tuple(
                     [
                         self._get_minor_state_space(),
                         self._get_mean_field_space(),
@@ -196,7 +194,7 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
 
     def _get_observations(self, init: bool = False) -> ObsType:
         major_observations = {
-            f"{MAJOR_AGENT_ID_PREFIX}0": (
+            f"{co.MAJOR_AGENT_ID_PREFIX}0": (
                 self._get_mean_field(init=init),
                 self._get_major_states(init=init),
             )
@@ -208,7 +206,7 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
             return major_observations
         minor_states = self._get_minor_states(init=init)
         minor_observations = {
-            f"{MINOR_AGENT_ID_PREFIX}{i}": (
+            f"{co.MINOR_AGENT_ID_PREFIX}{i}": (
                 self._get_state_of_agent(i, minor_states),
                 self._get_mean_field(init=init),
                 self._get_major_states(init=init),
@@ -272,11 +270,11 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
         return demand_state, usage_state
 
     def _extract_actions(self, actions: ActType) -> tuple[np.ndarray, np.ndarray]:
-        actions_major = actions[f"{MAJOR_AGENT_ID_PREFIX}0"]
+        actions_major = actions[f"{co.MAJOR_AGENT_ID_PREFIX}0"]
         if self.wn_env.get_day_time().minute == 0:
             self.actions_minor = np.array(
                 [
-                    self.bins_demand_desired[actions[f"{MINOR_AGENT_ID_PREFIX}{i}"]]
+                    self.bins_demand_desired[actions[f"{co.MINOR_AGENT_ID_PREFIX}{i}"]]
                     for i in range(self.num_agents)
                 ]
             )
@@ -324,18 +322,18 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
 
     def _buffer_reward(self, reward: float) -> float:
         # see https://github.com/ray-project/ray/issues/9029
-        major_reward = {f"{MAJOR_AGENT_ID_PREFIX}0": reward}
+        major_reward = {f"{co.MAJOR_AGENT_ID_PREFIX}0": reward}
         if self.wn_env.get_day_time().minute == 0:
             self._reset_minor_rewards()
         for i in range(self.num_agents):
-            self.minor_rewards[f"{MINOR_AGENT_ID_PREFIX}{i}"] += reward
+            self.minor_rewards[f"{co.MINOR_AGENT_ID_PREFIX}{i}"] += reward
         if self.wn_env.get_day_time().minute != 0:
             return major_reward
         return major_reward | self.minor_rewards
 
     def _reset_minor_rewards(self) -> None:
         self.minor_rewards = {
-            f"{MINOR_AGENT_ID_PREFIX}{i}": 0 for i in range(self.num_agents)
+            f"{co.MINOR_AGENT_ID_PREFIX}{i}": 0 for i in range(self.num_agents)
         }
 
     def _get_reward(

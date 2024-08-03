@@ -5,10 +5,9 @@ import ray
 from ray import air, tune
 from ray.rllib.algorithms.ppo import PPOConfig
 from ray.rllib.policy.policy import Policy, PolicySpec
-from ray.tune.analysis import ExperimentAnalysis
 from ray.tune.registry import register_env
 
-from major_minor_wds.major_env import WaterNetworkM3FCEnv
+import major_minor_wds.common as co
 from major_minor_wds.multi_agent_egoistic_env import (
     WaterNetworkMultiAgentEgoisticEnv,
 )
@@ -54,15 +53,19 @@ if __name__ == "__main__":
         "minor_time_step": minor_time_step,
         "stop_time": stop_time,
         "max_demand": 0.01,
-        "aggregate_demand": True,
+        "aggregate_demand": False,
         "demand_cost_factor": 2.0,
-        "usage_cost_factor": 0.5 * steps_per_episode,
+        "usage_cost_factor": 1 * steps_per_episode,
         "unfeasible_simulation_cost_factor": 2.0,
         "efficiency_cost_factor": 1.0,
         "better_efficiency_available_cost_factor": 0.0,
         "tank_filled_ratio_too_low_cost_factor": 1.0,
-        "power_consumption_cost_factor": 0,
+        "power_consumption_cost_factor": 1.0,
         "pump_switching_speed_cost_factor": 0.1,
+        "tank_switching_cost_factor": 0.2,
+        "normalize_observations": True,
+        "normalization_lower_bound": -1,
+        "normalization_upper_bound": 1,
     }
 
     train_batch_size = int(steps_per_episode * 20)
@@ -88,11 +91,25 @@ if __name__ == "__main__":
         .multi_agent(
             policies={
                 "major": PolicySpec(
-                    config={"lr": 0.0003, "gamma": 0.99},
+                    config={
+                        "model": {
+                            "fcnet_hiddens": [128, 128],
+                            "fcnet_activation": "tanh",
+                        },
+                        "gamma": 0.99,
+                    },
                 ),
             }
             | {
-                f"minor_agent_{i}": PolicySpec(config={"lr": 0.0003, "gamma": 0.999})
+                f"{co.MINOR_AGENT_ID_PREFIX}{i}": PolicySpec(
+                    config={
+                        "model": {
+                            "fcnet_hiddens": [128, 128],
+                            "fcnet_activation": "tanh",
+                        },
+                        "gamma": 0.999,
+                    }
+                )
                 for i in range(number_agents)
             },
             policy_mapping_fn=lambda agent_id, episode, worker, **kwargs: "major"
@@ -103,13 +120,19 @@ if __name__ == "__main__":
             train_batch_size=train_batch_size,
             sgd_minibatch_size=sgd_minibatch_size,
             num_sgd_iter=20,
-            lr=0.0003,
+            lr=0.003,
+            lr_schedule=[
+                [0, 0.003],
+                [1_200_000, 0.003],
+                [1_300_000, 0.0003],
+            ],
+            gamma=0.99,
             clip_param=0.2,
-            gamma=0.999,
+            entropy_coeff=0.01,
             entropy_coeff_schedule=[
                 [0, 0.01],
-                [1_000_000, 0.005],
-                [2_000_000, 0],
+                [1_200_000, 0.01],
+                [1_300_000, 0],
             ],
         )
     )

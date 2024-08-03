@@ -13,9 +13,11 @@ ROOT_DIR = pl.Path(__file__).parents[1]
 DATA_DIR = ROOT_DIR / "data"
 NETWORK_DIR = DATA_DIR / "networks"
 
-wn_path = NETWORK_DIR / "Net1_KL.inp"
+wn_path = NETWORK_DIR / "Net1.inp"
 
 wn = wntr.network.WaterNetworkModel(wn_path)
 
-wntr.graphics.plot_network(wn, node_labels=True, link_labels=False)
+tank_names = wn.tank_name_list
+pump_names = wn.pump_name_list
+wntr.graphics.plot_network(wn, node_attribute=tank_names, link_attribute=pump_names)
 plt.show()

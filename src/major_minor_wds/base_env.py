@@ -149,8 +149,11 @@ class BaseEnv:
     def _compute_single_agent_usage_cost(
         self,
         water_usage: float,
+        last_event_today: bool,
         normal_daily_water_usage: float,
     ) -> float:
+        if not last_event_today:
+            return 0.0
         return (
             -np.abs(water_usage - normal_daily_water_usage) / normal_daily_water_usage
         )

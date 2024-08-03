@@ -52,6 +52,8 @@ env_config = {
     "power_consumption_cost_factor": 0,
     "pump_switching_speed_cost_factor": 0.1,
     "normalize_observations": True,
+    "normalization_lower_bound": 0,
+    "normalization_upper_bound": 1,
 }
 env = WaterNetworkMultiAgentEgoisticEnv(env_config)
 
@@ -61,10 +63,19 @@ done = {"__all__": False}
 cumulative_reward = 0
 while not done["__all__"]:
     action = env.action_space.sample()
+    # action = {agent_id: 5 for agent_id in obs if agent_id.startswith("minor")} | {
+    #     "major_agent_0": (5, 1)
+    # }
+    _action = {}
+    for agent_id in obs:
+        _action[agent_id] = action[agent_id]
     obs, reward, done, _, info = env.step(action)
-    assert env.observation_space.contains(obs)
+    if len(obs) > 1:
+        assert env.observation_space.contains(obs)
+    if "minor_agent_0" in obs:
+        print(f"Minor agent 0: {obs['minor_agent_0']}")
     # cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")
 
 plotter = ResultPlotter(env.wn_env)
-plotter.plot_all()
+plotter.plot_all(combined=True)
