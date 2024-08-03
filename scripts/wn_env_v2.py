@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import wntr
 
-import major_minor_wds.plotter
+import major_minor_wds.plotter_v2
 from major_minor_wds.wn_env_v2 import WaterNetworkEnv
 
 ROOT_DIR = pl.Path(__file__).parents[1]
@@ -15,6 +15,7 @@ NETWORK_DIR = DATA_DIR / "networks"
 PLOT_DIR = ROOT_DIR / "plots"
 
 NETWORK_PATH = NETWORK_DIR / "Net1.inp"
+NETWORK_PATH = NETWORK_DIR / "L-TOWN.inp"
 
 THRESHOLD_MIN = 33.528
 THRESHOLD_MAX = 42.672
@@ -46,10 +47,11 @@ if __name__ == "__main__":
     total_power = []
     stop_time = 24 * 3600 * 1
     demand = 0.02
-    curve = [3]
+    curve = [7]
     tank_status = [1]
     while stop_time >= wn_env.time:
-        wn_env.step(np.full((9,), demand), (curve, tank_status), 3600)
+        print(wn_env.time)
+        wn_env.step(np.full((782,), demand), (curve, tank_status), 3600)
 
-    plotter = major_minor_wds.plotter.ResultPlotter(wn_env)
-    plotter.plot_all()
+    plotter = major_minor_wds.plotter_v2.ResultPlotter(wn_env)
+    plotter.plot_all(combined=True)
