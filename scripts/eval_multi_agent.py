@@ -5,10 +5,10 @@ from gymnasium.utils.env_checker import check_env
 from ray.rllib.algorithms import ppo
 from ray.rllib.policy.policy import Policy
 from ray.rllib.utils.spaces.space_utils import (
+    clip_action,
     flatten_space,
     flatten_to_single_ndarray,
     unsquash_action,
-    clip_action,
 )
 from ray.tune.analysis import ExperimentAnalysis
 from ray.tune.logger import pretty_print
@@ -91,6 +91,7 @@ pump_points = [
     (0.115, 114.05),
     (0.12, 124.18),
 ]
+checkpoint_dir = RESULT_DIR / "PPO_2024-07-23_10-49-55"
 checkpoint_dir = RESULT_DIR / "PPO_2024-07-25_22-20-43"
 
 experiment = ExperimentAnalysis(checkpoint_dir)
@@ -108,7 +109,7 @@ config = best_trial.config["env_config"]
 config["stop_time"] = 24 * 3600 * 7
 env = WaterNetworkMultiAgentCooperativeEnv(config)
 
-obs, _ = env.reset(options={"init_tank_level_ratio": 1, "max_demand": 0.01})
+obs, _ = env.reset(options={"init_tank_level_ratio": 0.5, "max_demand": 0.01})
 done = {"__all__": False}
 cumulative_reward = 0
 rewards = []
@@ -131,5 +132,5 @@ total_water_usage = sum(
     for junction in env.wn_env.junctions
 )
 print(f"Total water usage: {total_water_usage} m^3")
-plotter = ResultPlotter(env.wn_env)
-plotter.plot_all(combined=False)
+plotter = ResultPlotter(env.wn_env, style_sheet_path=DATA_DIR / "FST.mplstyle")
+plotter.plot_all(combined=False, save_dir=PLOT_DIR)

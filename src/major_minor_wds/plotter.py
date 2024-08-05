@@ -168,7 +168,7 @@ class ResultPlotter:
         )
         for pump_curve_name in self.wn_env.pump_curves.pump_curves:
             self.wn_env.pump.pump_curve_name = str(pump_curve_name)
-            wntr.graphics.plot_pump_curve(self.wn_env.pump, ax=ax)
+            wntr.graphics.plot_pump_curve(self.wn_env.pump, ax=ax, title="")
         ax.set_xlabel("FLOW RATE in $m^3/s$")
         ax.set_ylabel("HEAD in $m$")
         if save_dir is not None and not _combined:

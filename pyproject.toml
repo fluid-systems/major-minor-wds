@@ -40,6 +40,7 @@ pytest = "^8.1.1"
 pre-commit = "^3.7.1"
 ruff = "^0.4.6"
 syrupy = "^4.6.1"
+mypy = "^1.11.1"
 
 [[tool.poetry.source]]
 name = "pytorch-gpu"

@@ -217,7 +217,7 @@ class WaterNetworkMultiAgentCooperativeEnv(BaseEnv, MultiAgentEnv):
 
     def _get_major_states(
         self, log_step: int | None = None, init: bool = False
-    ) -> tuple[np.ndarray, int]:
+    ) -> tuple[np.ndarray, int, int]:
         tank_filled_ratio = self.wn_env.get_tank_filled_ratio(log_step)
         if init:
             return (

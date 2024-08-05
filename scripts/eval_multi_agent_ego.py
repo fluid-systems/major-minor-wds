@@ -113,6 +113,7 @@ cumulative_reward = 0
 rewards = []
 while not done["__all__"]:
     actions = _compute_single_actions(obs, policies, env)
+    actions[f"{co.MAJOR_AGENT_ID_PREFIX}0"] = (4, 0)
     obs, reward, done, _, info = env.step(actions)
 
 total_energy_consumption = (
@@ -129,4 +130,4 @@ total_water_usage = sum(
 )
 print(f"Total water usage: {total_water_usage} m^3")
 plotter = ResultPlotter(env.wn_env)
-plotter.plot_all(combined=False)
+plotter.plot_all(combined=True)
