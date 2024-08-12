@@ -4,10 +4,6 @@ import pathlib as pl
 import numpy as np
 
 from major_minor_wds.major_env import WaterNetworkM3FCEnv
-from major_minor_wds.cooperative_env import WaterNetworkCooperativeEnv
-from major_minor_wds.multi_agent_cooperative_env import (
-    WaterNetworkMultiAgentCooperativeEnv,
-)
 from major_minor_wds.plotter import ResultPlotter
 from major_minor_wds.wn_env import WaterNetworkEnv
 

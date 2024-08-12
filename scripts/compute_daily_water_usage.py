@@ -39,10 +39,21 @@ print("Daily water usage:", water_usage)
 
 # plt.figure(figsize=calcFigsize(1.5))
 plt.style.use(STYLE_SHEET)
-plt.plot([np.sin(np.pi / 24 * time) * max_demand for time in range(25)])
-plt.xlabel("TIME in h")
-plt.ylabel("WATER USAGE in  $m^3/s$")
+x = range(25)
+y = np.array([np.sin(np.pi / 24 * time) * max_demand for time in range(25)])
+plt.plot(x, y, color="black")
+std_y = 0.001
+plt.fill_between(
+    x,
+    y - std_y,
+    y + std_y,
+    color="black",
+    alpha=0.1,
+)
+plt.xlabel("ZEIT in h")
 plt.yticks([0, max_demand], ["0", "MAX"])
 plt.xticks(range(0, 25, 6))
+plt.xlim(0, 24)
+plt.ylim(0, max_demand + 0.001)
 # plt.show()
 plt.savefig(PLOT_DIR / "daily_water_usage_dist.png")

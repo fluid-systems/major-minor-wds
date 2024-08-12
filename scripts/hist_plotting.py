@@ -17,8 +17,18 @@ bin_labels = [f"{bins[i]} - {bins[i+1]}" for i in range(len(bins) - 1)]
 # Create the bar plot
 plt.bar(bin_labels, values)
 
-plt.xlabel("DEMAND in L/h")
-plt.ylabel("FREQUENCY DENSITY")
+plt.xlabel("BEDARF in l/h")
+plt.ylabel("HÄUFIGKEITSDICHTE in h/l")
 plt.ylim(0, 1)
 # plt.show()
 plt.savefig(ROOT_DIR / "plots" / "demand_distribution.png")
+
+agents = range(1, 11)
+demands = [5, 3, 9, 3, 16, 8, 20, 11, 4, 1]
+plt.figure()
+plt.scatter(agents, demands, marker="x")
+plt.xlabel("AGENT")
+plt.ylabel("BEDARF in l/h")
+plt.xticks(agents)
+# plt.show()
+plt.savefig(ROOT_DIR / "plots" / "demand_scatter.png")

@@ -106,7 +106,7 @@ stop_time = 24 * 3600 * 2  # one epoch is 24 hours
 major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
 minor_time_step = 3600  # minor agents are updated every hour
 config = best_trial.config["env_config"]
-config["stop_time"] = 24 * 3600 * 7
+config["stop_time"] = 24 * 3600 * 2
 env = WaterNetworkMultiAgentCooperativeEnv(config)
 
 obs, _ = env.reset(options={"init_tank_level_ratio": 0.5, "max_demand": 0.01})

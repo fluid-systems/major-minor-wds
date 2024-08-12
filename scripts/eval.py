@@ -1,18 +1,12 @@
 import pathlib as pl
 
 import numpy as np
-import ray
-from gymnasium.utils.env_checker import check_env
-from ray.rllib.algorithms import ppo
 from ray.rllib.policy.policy import Policy
-from ray.tune.analysis import ExperimentAnalysis
-from ray.tune.logger import pretty_print
-from ray.tune.registry import register_env
 from ray.rllib.utils.spaces.space_utils import flatten_to_single_ndarray
+from ray.tune.analysis import ExperimentAnalysis
+
 from major_minor_wds.major_env import WaterNetworkM3FCEnv
-from major_minor_wds.wn_env import WaterNetworkEnv
 from major_minor_wds.plotter import ResultPlotter
-from major_minor_wds.cooperative_env import WaterNetworkCooperativeEnv
 
 ROOT_DIR = pl.Path(__file__).parents[1]
 DATA_DIR = ROOT_DIR / "data"
@@ -46,7 +40,7 @@ assert best_checkpoint.exists(), "Checkpoint directory does not exist"
 restored_policy = Policy.from_checkpoint(best_checkpoint)
 
 config = restored_policy.config["env_config"]
-config["stop_time"] = 24 * 3600 * 7
+config["stop_time"] = 24 * 3600 * 2
 env = WaterNetworkM3FCEnv(config)
 options = {"init_tank_level_ratio": 0.5, "max_demand": 0.01}
 obs, _ = env.reset(options=options, seed=42)
@@ -64,6 +58,7 @@ while not done:
     obs_3_one_hot[int(obs_3)] = 1
     obs = np.concatenate([obs_1, obs_2_one_hot, obs_3_one_hot])
     action = restored_policy.compute_single_action(obs, explore=False)
+    # action = [(3, 0)]
     obs, reward, done, _, info = env.step(action[0])
     cumulative_reward += reward
     rewards.append(reward)
@@ -84,4 +79,5 @@ total_water_usage = sum(
 print(f"Total water usage: {total_water_usage} m^3")
 plotter = ResultPlotter(env.wn_env, DATA_DIR / "FST.mplstyle")
 # plotter._plot_rewards(rewards)
-plotter.plot_all(combined=True, save_dir=None)
+# plotter.plot_pump_efficiency()
+plotter.plot_all(combined=False, save_dir=PLOT_DIR)

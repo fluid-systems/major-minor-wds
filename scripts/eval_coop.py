@@ -12,7 +12,9 @@ from ray.tune.registry import register_env
 from major_minor_wds.major_env import WaterNetworkM3FCEnv
 from major_minor_wds.wn_env import WaterNetworkEnv
 from major_minor_wds.plotter import ResultPlotter
-from major_minor_wds.cooperative_env import WaterNetworkCooperativeEnv
+from major_minor_wds.multi_agent_cooperative_env import (
+    WaterNetworkMultiAgentCooperativeEnv,
+)
 
 ROOT_DIR = pl.Path(__file__).parents[1]
 DATA_DIR = ROOT_DIR / "data"
@@ -50,7 +52,7 @@ env_config = {
     "stop_time": stop_time,
     "max_demand": 0.01,
 }
-env = WaterNetworkCooperativeEnv(env_config)
+env = WaterNetworkMultiAgentCooperativeEnv(env_config)
 
 obs, _ = env.reset(options={"init_tank_level_ratio": 0.2, "max_demand": 0.01})
 done = False
@@ -65,5 +67,6 @@ while not done:
 print(f"Episode reward: {cumulative_reward}")
 
 plotter = ResultPlotter(env.wn_env)
-plotter._plot_rewards(rewards)
-plotter.plot_all()
+plotter.plot_all(
+    combined=False,
+)

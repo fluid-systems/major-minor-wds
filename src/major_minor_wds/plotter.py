@@ -4,6 +4,7 @@ import pathlib as pl
 from collections.abc import Iterator
 from typing import Self
 
+import matplotlib.lines as mlines
 import matplotlib.pyplot as plt
 import numpy as np
 import wntr
@@ -97,7 +98,9 @@ class ResultPlotter:
         tank_filled_ratio = [
             self.wn_env.get_tank_filled_ratio(i) for i in range(self.len_results)
         ][1:]
-        ax.plot(self.wn_env.recorder.hours_timestamps[:-1], tank_filled_ratio)
+        ax.plot(
+            self.wn_env.recorder.hours_timestamps[:-1], tank_filled_ratio, color="black"
+        )
         ax.set_xticks(
             range(
                 0,
@@ -105,9 +108,9 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
+        ax.set_xlabel("ZEIT in $h$")
         ax.set_ylim(0, 1)
-        ax.set_ylabel("TANK FILLED RATIO")
+        ax.set_ylabel("FÜLLSTAND")
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "tank_filled_ratio.png")
             return self
@@ -126,10 +129,15 @@ class ResultPlotter:
         pump_efficiency = [
             self.wn_env.get_pump_efficiency(i) for i in range(self.len_results)
         ]
+        ax.scatter(
+            self.wn_env.recorder.hours_timestamps[::10],
+            pump_efficiency[::10],
+            marker="x",
+        )
         ax.plot(
-            self.wn_env.recorder.hours_timestamps,
-            pump_efficiency,
-            drawstyle="steps-pre",
+            self.wn_env.recorder.hours_timestamps[::10],
+            pump_efficiency[::10],
+            linestyle="--",
         )
         ax.set_xticks(
             range(
@@ -139,7 +147,7 @@ class ResultPlotter:
             )
         )
         ax.set_xlabel("TIME in $h$")
-        ax.set_ylim(0, 1)
+        ax.set_ylim(0, 1.1)
         ax.set_ylabel("PUMP EFFICIENCY")
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_efficiency.png")
@@ -149,28 +157,73 @@ class ResultPlotter:
         return self
 
     def plot_pump_curves_with_op(
-        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+        self,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+        filter_zero_flow_ops: bool = False,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
             fig, ax = plt.subplots()
         else:
             fig = ax.figure
+        filter_zero_flow_ops = True
+        op_points = [
+            self.wn_env.recorder.get_operation_point_of_pump(self.wn_env.pump, i)
+            for i in range(self.len_results)
+        ]
+        if filter_zero_flow_ops:
+            op_points = [op_point for op_point in op_points if op_point[0] > 0]
+        flow_rate = [op_point[0] for op_point in op_points]
+        head = [op_point[1] for op_point in op_points]
         ax.scatter(
-            [
-                self.wn_env.recorder.get_operation_point_of_pump(self.wn_env.pump, i)[0]
-                for i in range(self.len_results)
-            ],
-            [
-                self.wn_env.recorder.get_operation_point_of_pump(self.wn_env.pump, i)[1]
-                for i in range(self.len_results)
-            ],
+            flow_rate, head, marker="o", facecolors="w", edgecolors="black", zorder=10
         )
-        for pump_curve_name in self.wn_env.pump_curves.pump_curves:
-            self.wn_env.pump.pump_curve_name = str(pump_curve_name)
-            wntr.graphics.plot_pump_curve(self.wn_env.pump, ax=ax, title="")
-        ax.set_xlabel("FLOW RATE in $m^3/s$")
-        ax.set_ylabel("HEAD in $m$")
+        for i, pump_curve_name in enumerate(self.wn_env.pump_curves.pump_curves):
+            if i > 5:
+                break
+            flow_rate = np.linspace(
+                0,
+                self.wn_env.pump_curves.pump_curves[
+                    pump_curve_name
+                ].zero_head_flow_rate,
+                50,
+            )
+            head = self.wn_env.pump_curves.pump_curves[pump_curve_name].get_h(flow_rate)
+            ax.plot(flow_rate, head, color="black")
+            ax.scatter(
+                [self.wn_env.pump_curves.pump_curves[pump_curve_name].q_bep],
+                [self.wn_env.pump_curves.pump_curves[pump_curve_name].h_bep],
+                marker="x",
+                color="black",
+                zorder=11,
+            )
+        bep_label = mlines.Line2D(
+            [],
+            [],
+            color="black",
+            marker="x",
+            linestyle="None",
+            markersize=10,
+            label="BEP",
+        )
+        op_label = mlines.Line2D(
+            [],
+            [],
+            color="black",
+            marker="o",
+            linestyle="None",
+            fillstyle="none",
+            markersize=10,
+            label="Betriebspunkt",
+        )
+
+        plt.legend(handles=[bep_label, op_label])
+        ax.set_xlabel("VOLUMENSTROM in $m^3/s$")
+        x_ticks = ax.get_xticks()
+        ax.set_xticks(x_ticks[::2])
+        ax.set_xlim(0, 0.2)
+        ax.set_ylabel("FÖRDERHÖHE in $m$")
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_curves_with_op.png")
             return self
@@ -237,7 +290,10 @@ class ResultPlotter:
         return self
 
     def plot_efficiency_curves_with_op(
-        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+        self,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+        filter_zero_flow_efficiencies: bool = False,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -245,22 +301,40 @@ class ResultPlotter:
         else:
             fig = ax.figure
 
-        flow_rates = [
-            self.wn_env.recorder.get_flow_rate(self.wn_env.pump.name, i)
+        filter_zero_flow_efficiencies = True
+        flow_eff_points = [
+            (
+                self.wn_env.recorder.get_flow_rate(self.wn_env.pump.name, i),
+                self.wn_env.get_pump_efficiency(i),
+            )
             for i in range(self.len_results)
         ]
-        pump_efficiency = [
-            self.wn_env.get_pump_efficiency(i) for i in range(self.len_results)
-        ]
-        ax.scatter(flow_rates, pump_efficiency)
-        for pump_curve in self.wn_env.pump_curves.pump_curves.values():
+        if filter_zero_flow_efficiencies:
+            flow_eff_points = [
+                flow_eff_point
+                for flow_eff_point in flow_eff_points
+                if flow_eff_point[0] > 0
+            ]
+        flow_rates = [flow_eff_point[0] for flow_eff_point in flow_eff_points]
+        pump_efficiency = [flow_eff_point[1] for flow_eff_point in flow_eff_points]
+        ax.scatter(
+            flow_rates,
+            pump_efficiency,
+            marker="o",
+            facecolors="w",
+            edgecolors="black",
+            zorder=10,
+        )
+        for i, pump_curve in enumerate(self.wn_env.pump_curves.pump_curves.values()):
+            if i > 5:
+                break
             q, n = self._compute_efficiency_curve(
                 pump_curve.q_bep, pump_curve.n_max, pump_curve.zero_head_flow_rate
             )
-            ax.plot(q, n, label=pump_curve.name)
-        ax.set_xlabel("FLOW RATE in $m^3/s$")
-        ax.set_ylabel("PUMP EFFICIENCY")
-        ax.legend()
+            ax.plot(q, n, color="black")
+        ax.set_xlabel("VOLUMENSTROM in $m^3/s$")
+        ax.set_ylabel("EFFIZIENZ")
+        ax.set_ylim(0, 1)
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "efficiency_curves_with_op.png")
             return self

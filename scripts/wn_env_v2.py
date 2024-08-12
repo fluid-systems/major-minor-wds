@@ -15,7 +15,7 @@ NETWORK_DIR = DATA_DIR / "networks"
 PLOT_DIR = ROOT_DIR / "plots"
 
 NETWORK_PATH = NETWORK_DIR / "Net1.inp"
-NETWORK_PATH = NETWORK_DIR / "L-TOWN.inp"
+NETWORK_PATH = NETWORK_DIR / "CTOWN.inp"
 
 THRESHOLD_MIN = 33.528
 THRESHOLD_MAX = 42.672
@@ -46,12 +46,12 @@ if __name__ == "__main__":
     wn_env = WaterNetworkEnv.from_file(NETWORK_PATH, pump_points)
     total_power = []
     stop_time = 24 * 3600 * 1
-    demand = 0.02
+    demand = 0.00003
     curve = [7]
-    tank_status = [1]
+    tank_status = [1] * 7
     while stop_time >= wn_env.time:
         print(wn_env.time)
-        wn_env.step(np.full((782,), demand), (curve, tank_status), 3600)
+        wn_env.step(np.full((388,), demand), (curve, tank_status), 3600)
 
     plotter = major_minor_wds.plotter_v2.ResultPlotter(wn_env)
-    plotter.plot_all(combined=True)
+    plotter.plot_tank_filled_ratio()

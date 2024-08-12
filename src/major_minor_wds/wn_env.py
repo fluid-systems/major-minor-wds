@@ -114,7 +114,7 @@ class PumpCurve:
         c = 2
         return a, b, c
 
-    def get_h(self, q: float) -> float:
+    def get_h(self, q: float | np.ndarray) -> float | np.ndarray:
         a, b, c = self.get_coefficients()
         return a - b * q**c
 

@@ -254,7 +254,14 @@ class WaterNetworkEnv:
             or p.end_node_name in set(wn.tank_name_list)
         ]
         # get the same order as the tank_pipes
-        tanks = [wn.get_node(tank_pipe.start_node_name) for tank_pipe in tank_pipes]
+        tanks = [
+            wn.get_node(tank_pipe.start_node_name)
+            if isinstance(
+                wn.get_node(tank_pipe.start_node_name), wntr.network.elements.Tank
+            )
+            else wn.get_node(tank_pipe.end_node_name)
+            for tank_pipe in tank_pipes
+        ]
         assert len(tank_pipes) == len(tanks)
         simulator = wntr.sim.WNTRSimulator(wn)
         return cls(
@@ -344,7 +351,7 @@ class WaterNetworkEnv:
         time_step: int,
     ) -> None:
         pump_curves, tank_status = major_actions
-        self.set_speed_for_pumps(pump_curves)
+        # self.set_speed_for_pumps(pump_curves)
         self.set_status_for_tanks(tank_status)
         self.set_expected_demands(self.junctions, minor_actions, time_step)
 
