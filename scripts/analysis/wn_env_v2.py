@@ -6,7 +6,7 @@ import numpy as np
 import wntr
 
 import major_minor_wds.plotter_v2
-from major_minor_wds.wn_env_v2 import WaterNetworkEnv
+from major_minor_wds.env.wn_env_v2 import WaterNetworkEnv
 
 ROOT_DIR = pl.Path(__file__).parents[1]
 DATA_DIR = ROOT_DIR / "data"

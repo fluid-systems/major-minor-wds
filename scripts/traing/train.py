@@ -8,7 +8,6 @@ from ray.rllib.policy.policy import Policy
 from ray.tune.analysis import ExperimentAnalysis
 from ray.tune.registry import register_env
 
-from major_minor_wds.cooperative_env import WaterNetworkCooperativeEnv
 from major_minor_wds.major_env import WaterNetworkM3FCEnv
 from major_minor_wds.wn_env import WaterNetworkEnv
 

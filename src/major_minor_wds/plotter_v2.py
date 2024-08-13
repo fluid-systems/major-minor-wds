@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import wntr
 
-import major_minor_wds.wn_env_v2 as wn_env
+import major_minor_wds.env.wn_env_v2 as wn_env
 
 
 @dataclasses.dataclass
