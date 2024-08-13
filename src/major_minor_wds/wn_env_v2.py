@@ -2,13 +2,15 @@ import dataclasses
 import datetime
 import enum
 import pathlib as pl
-from typing import Literal, Self
+from typing import Literal, NamedTuple, Self
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import wntr
 import wntr.metrics.economic
+
+import major_minor_wds.utils as utils
 
 
 class TimePeriod(enum.Enum):
@@ -95,28 +97,36 @@ class Recorder:
 @dataclasses.dataclass
 class PumpCurve:
     name: str
+    points: list[tuple[float, float]]
+    a: float
+    b: float
+    c: float
     q_bep: float
     h_bep: float
     n_max: float
 
+    @classmethod
+    def from_points(
+        cls,
+        name: str,
+        points: list[tuple[float, float]],
+        n_max: float,
+    ) -> Self:
+        middle_index = len(points) // 2
+        q_bep, h_bep = points[middle_index]
+        a, b, c = utils.get_pump_coefficients(points)
+        return cls(name, points, a, b, c, q_bep, h_bep, n_max)
+
     @property
     def zero_head_flow_rate(self) -> float:
-        a, b, c = self.get_coefficients()
-        return (a / b) ** (1 / c)
+        return (self.a / self.b) ** (1 / self.c)
 
     @property
     def zero_flow_head(self) -> float:
         return (4.0 / 3.0) * self.h_bep
 
-    def get_coefficients(self) -> tuple[float, float, float]:
-        a = (4.0 / 3.0) * self.h_bep
-        b = (1.0 / 3.0) * (self.h_bep / (self.q_bep**2))
-        c = 2
-        return a, b, c
-
     def get_h(self, q: float) -> float:
-        a, b, c = self.get_coefficients()
-        return a - b * q**c
+        return self.a - self.b * q**self.c
 
     def get_efficiency(self, q: float) -> float:
         return max(self.n_max / self.q_bep * (2 - q / self.q_bep) * q, 0.05)
@@ -148,29 +158,33 @@ class PumpCurve:
 
 @dataclasses.dataclass
 class PumpCurves:
+    pump_name: str
     pump_curves: dict[str, PumpCurve]
     n_max_global: float
 
     @classmethod
-    def from_bep_points(
+    def from_base_curve_points(
         cls,
-        bep_points: list[tuple[float, float]],
-        q_peb_global: float,
-        n_max_global: float,
+        pump_name: str,
+        base_pump_curve_points: list[tuple[float, float]],
+        n_lower_curves: int = 5,
+        n_higher_curves: int = 5,
+        increment: float = 0.1,
+        n_max_global: float = 0.9,
     ):
-        bep_points_sorted = sorted(bep_points)
-        return cls(
-            pump_curves={
-                str(i): PumpCurve(
-                    str(i),
-                    q,
-                    h,
-                    cls.get_n_max(q, q_peb_global, n_max_global),
-                )
-                for i, (q, h) in enumerate(bep_points_sorted, start=1)
-            },
-            n_max_global=n_max_global,
+        curves = utils.generate_curve_points_from_base_curve(
+            base_pump_curve_points, n_lower_curves, n_higher_curves, increment
         )
+        q_bep_global = base_pump_curve_points[len(base_pump_curve_points) // 2][0]
+        pump_curves = {
+            str(i): PumpCurve.from_points(
+                str(i),
+                curve,
+                cls.get_n_max(curve[len(curve) // 2][0], q_bep_global, n_max_global),
+            )
+            for i, curve in enumerate(curves, start=1)
+        }
+        return cls(pump_name, pump_curves, n_max_global)
 
     @property
     def min_speed_curve(self) -> PumpCurve:
@@ -215,7 +229,7 @@ class PumpCurves:
 class WaterNetworkEnv:
     wn: wntr.network.WaterNetworkModel
     simulator: wntr.sim.WNTRSimulator
-    pump_curves: PumpCurves
+    pump_pump_curves_mapping: dict[str, PumpCurves]
     pumps: list[wntr.network.elements.HeadPump]
     tank_pipes: list[wntr.network.elements.Pipe]
     tanks: list[wntr.network.elements.Tank]
@@ -227,23 +241,25 @@ class WaterNetworkEnv:
     def from_file(
         cls,
         wn_path: pl.Path,
-        pump_points: list[tuple[float, float]],
-        q_peb_global: float = 0.095,
-        n_max_global: float = 0.9,
-    ):
+        pump_base_curve_mapping: dict[str, list[tuple[float, float]]],
+    ) -> Self:
         wn = wntr.network.WaterNetworkModel(wn_path)
-        for name in wn.control_name_list:
-            wn.remove_control(name)
 
-        pump_curves = PumpCurves.from_bep_points(
-            pump_points, q_peb_global, n_max_global
-        )
-        for name, pump_curve in pump_curves.pump_curves.items():
-            wn.add_curve(
-                name=name,
-                curve_type="HEAD",
-                xy_tuples_list=[(pump_curve.q_bep, pump_curve.h_bep)],
+        utils.remove_initial_settings(wn)
+
+        pump_pump_curves_mapping: dict[str, PumpCurves] = {}
+        for pump_name, base_curve_points in pump_base_curve_mapping.items():
+            pump_pump_curves_mapping[pump_name] = PumpCurves.from_base_curve_points(
+                pump_name, base_curve_points
             )
+            for name, pump_curve in pump_pump_curves_mapping[
+                pump_name
+            ].pump_curves.items():
+                wn.add_curve(
+                    name=f"{pump_name}_{name}",
+                    curve_type="HEAD",
+                    xy_tuples_list=pump_curve.points,
+                )
 
         pumps = [pump[1] for pump in wn.pumps()]
         pipes: list[wntr.network.elements.Pipe] = [p[1] for p in wn.pipes()]
@@ -254,7 +270,7 @@ class WaterNetworkEnv:
             or p.end_node_name in set(wn.tank_name_list)
         ]
         # get the same order as the tank_pipes
-        tanks = [
+        tanks: list[wntr.network.elements.Tank] = [
             wn.get_node(tank_pipe.start_node_name)
             if isinstance(
                 wn.get_node(tank_pipe.start_node_name), wntr.network.elements.Tank
@@ -267,7 +283,7 @@ class WaterNetworkEnv:
         return cls(
             wn=wn,
             simulator=simulator,
-            pump_curves=pump_curves,
+            pump_pump_curves_mapping=pump_pump_curves_mapping,
             recorder=Recorder(),
             pumps=pumps,
             tank_pipes=tank_pipes,
@@ -351,7 +367,7 @@ class WaterNetworkEnv:
         time_step: int,
     ) -> None:
         pump_curves, tank_status = major_actions
-        # self.set_speed_for_pumps(pump_curves)
+        self.set_speed_for_pumps(pump_curves)
         self.set_status_for_tanks(tank_status)
         self.set_expected_demands(self.junctions, minor_actions, time_step)
 
@@ -601,7 +617,7 @@ class WaterNetworkEnv:
             return
         pump._user_status = wntr.network.base.LinkStatus.Open
         pump._internal_status = wntr.network.base.LinkStatus.Active
-        pump.pump_curve_name = str(pump_curve)
+        pump.pump_curve_name = f"{pump.name}_{pump_curve}"
 
     def get_pump_curve(self, log_step: int | None = None) -> str:
         if log_step is None:

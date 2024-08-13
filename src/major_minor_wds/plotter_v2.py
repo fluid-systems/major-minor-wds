@@ -70,7 +70,12 @@ class ResultPlotter:
                 self.wn_env.recorder.get_tank_level(tank, i)
                 for i in range(self.len_results)
             ][1:]
-            ax.plot(self.wn_env.recorder.hours_timestamps[:-1], tank_level, c=color)
+            ax.plot(
+                self.wn_env.recorder.hours_timestamps[:-1],
+                tank_level,
+                c=color,
+                label=tank.name,
+            )
         ax.set_xticks(
             range(
                 0,
@@ -81,6 +86,7 @@ class ResultPlotter:
         ax.set_ylabel("TANK LEVEL in $m$")
         ax.set_xlabel("TIME in $h$")
         ax.set_xlim(0, self.wn_env.time / 3600 + 1)
+        ax.legend()
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "tank_level.png")
             return self

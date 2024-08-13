@@ -19,7 +19,16 @@ wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
 
 tank_names = wn.tank_name_list
 pump_names = wn.pump_name_list
-wntr.graphics.plot_network(wn, node_attribute=tank_names, link_attribute=pump_names)
+valve_names = wn.valve_name_list
+ax = wntr.graphics.plot_network(
+    wn,
+    node_labels=True,
+    link_labels=True,
+    title=wn.name,
+    node_size=20,
+    link_width=2,
+    link_attribute=valve_names,
+)
 plt.show()
 fig = plt.figure()
 ax = fig.add_subplot(111)
