@@ -10,12 +10,13 @@ import major_minor_wds.common as co
 import major_minor_wds.config as _config
 from major_minor_wds import utils
 from major_minor_wds.environment.wn_env_v2 import Pump, WaterNetworkEnv
+from major_minor_wds.reward import Reward
 
 PumpState: TypeAlias = tuple[npt.NDArray[np.float32], int]
 TankState: TypeAlias = tuple[npt.NDArray[np.float32], int]
 MajorStates: TypeAlias = tuple[list[PumpState], list[TankState]]
 MinorStates: TypeAlias = tuple[npt.NDArray[np.float32], ...]
-MajorAction: TypeAlias = tuple[tuple[int, ...], tuple[int, ...]]
+MajorActions: TypeAlias = tuple[tuple[int, ...], tuple[int, ...]]
 MinorActions: TypeAlias = npt.NDArray[np.int32]
 
 
@@ -215,10 +216,16 @@ class MinorAgents:
     action_space: Discrete
     single_agent_state_space: Tuple
     state_space: Tuple
+    aggregation_method: _config.AggregationMethod
+    minor_policy: _config.MinorPolicy
 
     @property
     def num_agents(self) -> int:
         return self.config.minor_agent.num_agents
+
+    @property
+    def max_demand(self) -> float:
+        return self.config.minor_agent.demand_state.max
 
     @classmethod
     def from_config(cls, config: _config.EnvConfig) -> Self:
@@ -230,6 +237,8 @@ class MinorAgents:
             actions_space,
             single_agent_state_space,
             state_space,
+            config.scenario.aggregation_method,
+            config.scenario.minor_policy,
         )
 
     @classmethod
@@ -276,7 +285,7 @@ class MinorAgents:
             config.agents.normalization_lower_bound,
             config.agents.normalization_upper_bound,
         )
-        match config.agents.minor_agent.aggregation_method:
+        match config.scenario.aggregation_method:
             case _config.AggregationMethod.SUM:
                 if not config.agents.normalize_observations:
                     low, high = (
@@ -288,6 +297,30 @@ class MinorAgents:
                 if not config.agents.normalize_observations:
                     low, high = 0, 1
                 return Box(low=low, high=high, shape=(state_config.n_bins + 1,))
+            case _config.AggregationMethod.LOCAL_MEAN_FIELD:
+                raise NotImplementedError
+            case _:
+                raise ValueError("Invalid aggregation method")
+
+    def get_aggregated_states(
+        self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
+    ) -> tuple[npt.NDArray[np.float32], ...]:
+        states = self.get_states(wn_env, log_step, init)
+        return tuple(
+            self._get_aggregated_state(state, state_config)
+            for state, state_config in zip(
+                states, self.config.minor_agent.states.values(), strict=True
+            )
+        )
+
+    def _get_aggregated_state(
+        self, state: npt.NDArray[np.float32], state_config: _config.MinorStateConfig
+    ) -> npt.NDArray[np.float32]:
+        match self.aggregation_method:
+            case _config.AggregationMethod.SUM:
+                return np.array([state.sum()])
+            case _config.AggregationMethod.MEAN_FIELD:
+                return self._get_mean_field(state, state_config)
             case _config.AggregationMethod.LOCAL_MEAN_FIELD:
                 raise NotImplementedError
             case _:
@@ -378,6 +411,14 @@ class BaseEnv:
         )
         self.major_agent = MajorAgent.from_config(self.config, self.wn_env)
         self.minor_agents = MinorAgents.from_config(self.config)
+        self.reward = Reward(self.config.reward)
+
+    def _update_init_tank_levels(
+        self, init_tank_levels: npt.NDArray[np.float32] | None
+    ) -> None:
+        if init_tank_levels is None:
+            init_tank_levels = np.random.uniform(0.2, 1.0, len(self.wn_env.tanks))
+        self.wn_env.set_init_level_ratio_for_tanks(init_tank_levels)
 
 
 if __name__ == "__main__":
@@ -403,11 +444,17 @@ if __name__ == "__main__":
     }
 
     env_config = {
-        "scenario": _config.Scenario.FIXED,
+        "scenario": {
+            "minor_policy": _config.MinorPolicy.FIXED,
+            "aggregation_method": _config.AggregationMethod.MEAN_FIELD,
+        },
         "wn_env": {
             "network_file": co.NETWORK_DIR / "CTOWN.inp",
             "pump_names": list(PUMP_CURVE_MAPPING),
             "pump_base_curve_mapping": PUMP_CURVE_MAPPING,
+        },
+        "simulation": {
+            "stop_time": 24 * 3600,
         },
         "agents": {
             "minor_agent": {
@@ -426,7 +473,6 @@ if __name__ == "__main__":
                         "initial_state": _config.InitialState.RANDOM,
                     },
                 },
-                "aggregation_method": _config.AggregationMethod.MEAN_FIELD,
                 "num_agents": 200,
                 "n_desired_demand_bins": 11,
                 "minor_time_step": 3600,
@@ -444,5 +490,4 @@ if __name__ == "__main__":
     }
 
     env = BaseEnv(env_config)
-    print(env)
     env.minor_agents.get_mean_fields(env.wn_env, init=True)

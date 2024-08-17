@@ -8,7 +8,7 @@ import numpy.typing as npt
 import pydantic
 
 
-class Scenario(enum.Enum):
+class MinorPolicy(enum.Enum):
     FIXED = "fixed"
     COOPERATIVE = "cooperative"
     EGOISTIC = "egoistic"
@@ -21,11 +21,6 @@ class AggregationMethod(enum.Enum):
     LOCAL_SUM = "local_sum"
 
 
-class MinorStateSelection(enum.Enum):
-    ONLY_DEMAND = "only_demand"
-    WITH_WATER_USAGE = "with_water_usage"
-
-
 class InitialState(enum.Enum):
     ZERO = "zero"
     RANDOM = "random"
@@ -34,6 +29,11 @@ class InitialState(enum.Enum):
 class BaseConfig(pydantic.BaseModel):
     class Config:
         extra = "forbid"
+
+
+class Scenario(BaseConfig):
+    minor_policy: MinorPolicy
+    aggregation_method: AggregationMethod
 
 
 class WaterNetworkEnvConfig(BaseConfig):
@@ -90,7 +90,6 @@ class MinorStateConfig(BaseConfig):
 
 class MinorAgentConfig(BaseConfig):
     states: dict[str, MinorStateConfig]
-    aggregation_method: AggregationMethod
     num_agents: int
     n_desired_demand_bins: int
     minor_time_step: int = 3600
@@ -128,7 +127,13 @@ class SimulationConfig(BaseConfig):
 
 class EnvConfig(BaseConfig):
     scenario: Scenario
-    seed: int | None = None
+    simulation: SimulationConfig
     wn_env: WaterNetworkEnvConfig
     agents: AgentConfig
     reward: RewardConfig
+
+    @property
+    def step_size(self) -> int:
+        return min(
+            self.agents.minor_agent.minor_time_step, self.agents.major_agent.time_step
+        )

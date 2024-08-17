@@ -23,12 +23,12 @@ class CostFactorNames(enum.StrEnum):
 @dataclasses.dataclass
 class Reward:
     config: config.RewardConfig
-    minor_states_t: states.MinorStates
-    minor_states_t_1: states.MinorStates
-    major_states_t: states.MajorStates
-    major_states_t_1: states.MajorStates
-    actions_minor_t: actions.MinorActions
-    actions_major_t: actions.MajorActions
+    minor_states_t: states.MinorStates | None = None
+    minor_states_t_1: states.MinorStates | None = None
+    major_states_t: states.MajorStates | None = None
+    major_states_t_1: states.MajorStates | None = None
+    actions_minor_t: actions.MinorActions | None = None
+    actions_major_t: actions.MajorActions | None = None
 
     @property
     def pump_curves(self) -> list[int]:
