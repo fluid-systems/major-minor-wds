@@ -13,6 +13,10 @@ from major_minor_wds.environment.wn_env_v2 import Pump, WaterNetworkEnv
 
 PumpState: TypeAlias = tuple[npt.NDArray[np.float32], int]
 TankState: TypeAlias = tuple[npt.NDArray[np.float32], int]
+MajorStates: TypeAlias = tuple[list[PumpState], list[TankState]]
+MinorStates: TypeAlias = tuple[npt.NDArray[np.float32], ...]
+MajorAction: TypeAlias = tuple[tuple[int, ...], tuple[int, ...]]
+MinorActions: TypeAlias = npt.NDArray[np.int32]
 
 
 @dataclasses.dataclass
@@ -151,7 +155,7 @@ class MajorAgent:
 
     def get_states(
         self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
-    ) -> tuple[list[PumpState], list[TankState]]:
+    ) -> MajorStates:
         pump_states = tuple(
             self.get_pump_state(wn_env, pump, init, log_step)
             for pump in wn_env.pumps.values()
@@ -209,8 +213,8 @@ class MajorAgent:
 class MinorAgents:
     config: _config.AgentConfig
     action_space: Discrete
-    minor_state_space: Tuple
-    mean_field_state_space: Tuple
+    single_agent_state_space: Tuple
+    state_space: Tuple
 
     @property
     def num_agents(self) -> int:
@@ -219,13 +223,13 @@ class MinorAgents:
     @classmethod
     def from_config(cls, config: _config.EnvConfig) -> Self:
         actions_space = cls._get_minor_action_space(config)
-        minor_state_space = cls._get_minor_state_spaces(config)
-        mean_field_state_space = cls._get_mean_field_state_spaces(config)
+        single_agent_state_space = cls._get_minor_state_spaces(config)
+        state_space = cls._get_mean_field_state_spaces(config)
         return cls(
             config.agents,
             actions_space,
-            minor_state_space,
-            mean_field_state_space,
+            single_agent_state_space,
+            state_space,
         )
 
     @classmethod
