@@ -316,7 +316,7 @@ class WaterNetworkEnv:
 
     @property
     def tank_index_mapping(self) -> dict[str, int]:
-        return {tank_pipe.name: i for i, tank_pipe in enumerate(self.tank_pipes)}
+        return {tank.name: i for i, tank in enumerate(self.tanks)}
 
     @property
     def is_new_day(self) -> bool:
@@ -583,10 +583,12 @@ class WaterNetworkEnv:
             return np.array([p.initial_status for p in self.tank_pipes], dtype=np.int32)
         return np.array(self.recorder.tank_status[log_step], dtype=np.int32)
 
-    def get_tank_status(self, tank_name: str, log_step: int | None = None) -> int:
+    def get_tank_status(
+        self, tank: wntr.network.elements.Tank, log_step: int | None = None
+    ) -> int:
         if log_step is None:
             log_step = self.log_step
-        index = self.tank_index_mapping[tank_name]
+        index = self.tank_index_mapping[tank.name]
         return self.get_status_of_tanks(log_step=log_step)[index]
 
     def get_filled_ratios_of_tanks(self, log_step: int | None = None) -> np.ndarray:
@@ -627,10 +629,11 @@ class WaterNetworkEnv:
         pump._internal_status = wntr.network.base.LinkStatus.Active
         pump.pump_curve_name = f"{pump.name}_{pump_curve}"
 
-    def get_pump_curve(self, log_step: int | None = None) -> str:
+    def get_pump_curve(self, pump: Pump, log_step: int | None = None) -> str:
         if log_step is None:
             log_step = self.log_step
-        return self.recorder.pump_curve[log_step]
+        index = self.pump_index_mapping[pump.name]
+        return self.recorder.pump_curve[log_step][index]
 
     def get_pump_efficiencies(self, log_step: int | None = None) -> np.ndarray:
         if log_step is None:
@@ -643,7 +646,7 @@ class WaterNetworkEnv:
     def get_pump_efficiency(self, pump: Pump, log_step: int | None = None) -> float:
         if log_step is None:
             log_step = self.log_step
-        q, _ = self.get_pump_operating_point(pump.pump, log_step)
+        q, _ = self.get_pump_operating_point(pump, log_step)
         index = self.pump_index_mapping[pump.name]
         pump_curve = self.recorder.pump_curve[log_step][index]
         if pump_curve == "0":
@@ -651,11 +654,11 @@ class WaterNetworkEnv:
         return pump.get_efficiency(pump_curve, q)
 
     def get_pump_operating_point(
-        self, pump: wntr.network.elements.HeadPump, log_step: int | None = None
+        self, pump: Pump, log_step: int | None = None
     ) -> tuple[float, float]:
         if log_step is None:
             log_step = self.log_step
-        return self.recorder.get_operation_point_of_pump(pump, log_step)
+        return self.recorder.get_operation_point_of_pump(pump.pump, log_step)
 
     def get_max_flow_rate_of_pump(self, pump_curve_name: str | int) -> float:
         pump_curve_name = str(pump_curve_name)
@@ -679,7 +682,7 @@ class WaterNetworkEnv:
     ) -> float:
         if log_step is None:
             log_step = self.log_step
-        q, _ = self.get_pump_operating_point(pump.pump, log_step)
+        q, _ = self.get_pump_operating_point(pump, log_step)
         index = self.pump_index_mapping[pump.name]
         pump_curve = self.recorder.pump_curve[log_step][index]
         if pump_curve == "0":
@@ -705,14 +708,25 @@ class WaterNetworkEnv:
     def get_max_pump_flow_rate(
         self, pump_id: str, max_demand_per_junction: float
     ) -> float:
+        # TODO
+        return 100.0
         # only call this method before the simulation starts
         assert self.log_step == 0
-        tank_status, tank_filled_ratio = 1, 0
-        curve = int(self.pump_curves.max_speed_curve.name)
-        self.set_init_tank_level_ratio(tank_filled_ratio)
-        self.step(np.full((9,), max_demand_per_junction), [curve, tank_status], 3600)
+        curve = np.array(
+            [int(pump.max_speed_curve.name) for pump in self.pumps.values()],
+            dtype=np.int32,
+        )
+        tank_status = np.ones(len(self.tanks), dtype=np.int32)
+        for tank in self.tanks:
+            self.set_init_tank_level_ratio(tank, 0)
+        self.step(
+            np.full((len(self.junctions),), max_demand_per_junction),
+            (curve, tank_status),
+            3600,
+        )
         max_flow_rate = max(
-            self.recorder.get_flow_rate(self.pump.name, i) for i in range(self.log_step)
+            self.recorder.get_flow_rate(self.pumps[pump_id].name, i)
+            for i in range(self.log_step)
         )
         self.reset()
         return max_flow_rate
@@ -733,6 +747,8 @@ class WaterNetworkEnv:
         return min_flow_rate
 
     def get_max_pump_head(self, pump_id: str) -> float:
+        # TODO
+        return 300.0
         assert self.log_step == 0
         tank_status, tank_filled_ratio = 1, 1
         curve = int(self.pump_curves.max_speed_curve.name)

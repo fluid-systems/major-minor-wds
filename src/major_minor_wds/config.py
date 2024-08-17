@@ -1,7 +1,10 @@
 import enum
+import functools
 import pathlib as pl
 from typing import Any
 
+import numpy as np
+import numpy.typing as npt
 import pydantic
 
 
@@ -23,23 +26,28 @@ class MinorStateSelection(enum.Enum):
     WITH_WATER_USAGE = "with_water_usage"
 
 
-class WaterNetworkEnvConfig(pydantic.BaseModel):
+class InitialState(enum.Enum):
+    ZERO = "zero"
+    RANDOM = "random"
+
+
+class BaseConfig(pydantic.BaseModel):
+    class Config:
+        extra = "forbid"
+
+
+class WaterNetworkEnvConfig(BaseConfig):
     network_file: pl.Path
     pump_names: list[str]
     pump_base_curve_mapping: dict[str, list[tuple[float, float]]]
     n_max_global: float = 0.9
 
-    @pydantic.field_validator("pump_base_curve_mapping")
-    @classmethod
-    def check_pump_name_in_mapping(
-        cls, field_value: dict[str, list[tuple[float, float]]], values: dict[str, Any]
-    ) -> dict[str, list[tuple[float, float]]]:
-        pump_names = values["pump_names"]
-        assert set(pump_names) == set(field_value)
-        return field_value
+    @property
+    def pump_names(self) -> list[str]:
+        return list(self.pump_base_curve_mapping)
 
 
-class RewardConfig(pydantic.BaseModel):
+class RewardConfig(BaseConfig):
     demand_cost_factor: float = 0.0
     unfeasible_simulation_cost_factor: float = 0.0
     efficiency_cost_factor: float = 0.0
@@ -51,40 +59,74 @@ class RewardConfig(pydantic.BaseModel):
     usage_cost_factor: float = 0.0
 
 
-class MinorAgentConfig(pydantic.BaseModel):
-    state_selection: MinorStateSelection
+class MinorStateConfig(BaseConfig):
+    min: float = 0.0
+    max: float
+    n_bins: int
+    method_to_call: str
+    initial_state: InitialState = InitialState.ZERO
+
+    @functools.cached_property
+    def bins(self) -> npt.NDArray[np.float32]:
+        return np.linspace(self.min, self.max, self.n_bins, dtype=np.float32)
+
+    def get_initial_state(self, num_agents: int) -> npt.NDArray[np.float32]:
+        match self.initial_state:
+            case InitialState.ZERO:
+                return self.get_initial_zero_state(num_agents)
+            case InitialState.RANDOM:
+                return self.get_initial_random_state(num_agents)
+
+    def get_initial_zero_state(self, num_agents: int) -> npt.NDArray[np.float32]:
+        return np.zeros((num_agents,), dtype=np.float32)
+
+    def get_initial_random_state(self, num_agents: int) -> npt.NDArray[np.float32]:
+        return np.random.choice(
+            self.bins,
+            size=num_agents,
+            replace=True,
+        ).astype(np.float32)
+
+
+class MinorAgentConfig(BaseConfig):
+    states: dict[str, MinorStateConfig]
     aggregation_method: AggregationMethod
-    n_actual_demand_bins: int
-    n_water_usage_bins: int
     num_agents: int
     n_desired_demand_bins: int
     minor_time_step: int = 3600
     initial_max_demand: float = 0.01
-    max_demand: float = 0.01
-    max_daily_water_usage: float = 0.01
+
+    @property
+    def demand_state(self) -> MinorStateConfig:
+        return self.states["demand"]
+
+    @property
+    def water_usage_state(self) -> MinorStateConfig:
+        return self.states["water_usage"]
 
 
-class MajorAgentConfig(pydantic.BaseModel):
+class MajorAgentConfig(BaseConfig):
     time_step: int = 360
     n_pumps: int
     n_pump_curves: int
     n_tanks: int
 
 
-class AgentConfig(pydantic.BaseModel):
+class AgentConfig(BaseConfig):
     minor_agent: MinorAgentConfig
     major_agent: MajorAgentConfig
+    multi_agent: bool
     normalize_observations: bool = False
-    normalization_lower_bound: float = -1.0
-    normalization_upper_bound: float = 1.0
+    normalization_lower_bound: float = 1.0
+    normalization_upper_bound: float = -1.0
 
 
-class SimulationConfig(pydantic.BaseModel):
+class SimulationConfig(BaseConfig):
     stop_time: int = 24 * 3600
     seed: int | None = None
 
 
-class EnvConfig(pydantic.BaseModel):
+class EnvConfig(BaseConfig):
     scenario: Scenario
     seed: int | None = None
     wn_env: WaterNetworkEnvConfig
