@@ -5,6 +5,7 @@ import pathlib as pl
 from typing import Literal, Self
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 import wntr
 import wntr.metrics.economic
@@ -653,6 +654,12 @@ class WaterNetworkEnv:
             return 1.0
         return pump.get_efficiency(pump_curve, q)
 
+    def get_pump_best_efficiencies(self) -> npt.NDArray[np.float32]:
+        return np.array(
+            [pump.n_max_global for pump in self.pumps.values()],
+            dtype=np.float32,
+        )
+
     def get_pump_operating_point(
         self, pump: Pump, log_step: int | None = None
     ) -> tuple[float, float]:
@@ -660,13 +667,26 @@ class WaterNetworkEnv:
             log_step = self.log_step
         return self.recorder.get_operation_point_of_pump(pump.pump, log_step)
 
-    def get_max_flow_rate_of_pump(self, pump_curve_name: str | int) -> float:
-        pump_curve_name = str(pump_curve_name)
-        if pump_curve_name == "0":
-            return 0
-        return self.pumps.pump_curves[pump_curve_name].zero_head_flow_rate
+    def get_pump_max_flow_rates(
+        self, pump_curves: npt.NDArray[np.int32]
+    ) -> npt.NDArray[np.float32]:
+        return np.array(
+            [
+                self.get_pump_max_flow_rate(pump, curve)
+                for pump, curve in zip(self.pumps.values(), pump_curves, strict=True)
+            ],
+            dtype=np.float32,
+        )
 
-    def get_power_consumption_of_pumps(self, log_step: int | None = None) -> np.ndarray:
+    def get_pump_max_flow_rate(self, pump: Pump, curve: int | str) -> float:
+        pump_curve = str(curve)
+        if pump_curve == "0":
+            return 0.0
+        return pump.pump_curves[pump_curve].zero_head_flow_rate
+
+    def get_pump_power_consumptions(
+        self, log_step: int | None = None
+    ) -> npt.NDArray[np.float32]:
         if log_step is None:
             log_step = self.log_step
         return np.array(
@@ -688,6 +708,18 @@ class WaterNetworkEnv:
         if pump_curve == "0":
             return 0.0
         return pump.get_power_consumption(pump_curve, q)  # in W
+
+    def get_pump_max_power_consumptions(self) -> npt.NDArray[np.float32]:
+        return np.array(
+            [pump.max_power_consumption for pump in self.pumps.values()],
+            dtype=np.float32,
+        )
+
+    def get_pump_min_power_consumptions(self) -> npt.NDArray[np.float32]:
+        return np.array(
+            [pump.min_power_consumption for pump in self.pumps.values()],
+            dtype=np.float32,
+        )
 
     def get_pump_energy_consumption(self, log_step: int | None = None) -> float:
         if log_step is None:

@@ -16,7 +16,7 @@ from major_minor_wds.reward import Reward
 
 PumpState: TypeAlias = tuple[npt.NDArray[np.float32], int]
 TankState: TypeAlias = tuple[npt.NDArray[np.float32], int]
-MajorStates: TypeAlias = tuple[list[PumpState], list[TankState]]
+MajorStates: TypeAlias = tuple[tuple[PumpState, ...], tuple[TankState, ...]]
 MinorStates: TypeAlias = tuple[npt.NDArray[np.float32], ...]
 MajorActions: TypeAlias = tuple[tuple[int, ...], tuple[int, ...]]
 MinorActions: TypeAlias = npt.NDArray[np.int32]
@@ -38,6 +38,50 @@ class BaseEnv:
         if init_tank_levels is None:
             init_tank_levels = np.random.uniform(0.2, 1.0, len(self.wn_env.tanks))
         self.wn_env.set_init_level_ratio_for_tanks(init_tank_levels)
+
+    def _extract_flow_rate(self, major_states: MajorStates) -> npt.NDArray[np.float32]:
+        pump_states = major_states[0]
+        return np.array(
+            [pump_state[0][0] for pump_state in pump_states], dtype=np.float32
+        )
+
+    def _extract_head(self, major_states: MajorStates) -> npt.NDArray[np.float32]:
+        pump_states = major_states[0]
+        return np.array(
+            [pump_state[0][1] for pump_state in pump_states], dtype=np.float32
+        )
+
+    def _extract_efficiency(self, major_states: MajorStates) -> npt.NDArray[np.float32]:
+        pump_states = major_states[0]
+        return np.array(
+            [pump_state[0][2] for pump_state in pump_states], dtype=np.float32
+        )
+
+    def _extract_pump_curve(self, major_states: MajorStates) -> npt.NDArray[np.int32]:
+        pump_states = major_states[0]
+        return np.array([pump_state[1] for pump_state in pump_states], dtype=np.int32)
+
+    def _extract_actual_demand(
+        self, minor_states: MinorStates
+    ) -> npt.NDArray[np.float32]:
+        return minor_states[0]
+
+    def _extract_desired_demand(
+        self, minor_actions: MinorActions
+    ) -> npt.NDArray[np.float32]:
+        return minor_actions
+
+    def _extract_tank_levels(
+        self, major_states: MajorStates
+    ) -> npt.NDArray[np.float32]:
+        tank_states = major_states[1]
+        return np.array(
+            [tank_state[0][0] for tank_state in tank_states], dtype=np.float32
+        )
+
+    def _extract_tank_status(self, major_states: MajorStates) -> npt.NDArray[np.int32]:
+        tank_states = major_states[1]
+        return np.array([tank_state[1] for tank_state in tank_states], dtype=np.int32)
 
 
 if __name__ == "__main__":

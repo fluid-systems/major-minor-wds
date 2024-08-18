@@ -138,7 +138,7 @@ class MinorAgents:
 
     def get_states(
         self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
-    ) -> tuple[npt.NDArray[np.float32], ...]:
+    ) -> MinorStates:
         return tuple(
             self._get_state(wn_env, state_config, log_step, init)
             for state_config in self.config.minor_agent.states.values()

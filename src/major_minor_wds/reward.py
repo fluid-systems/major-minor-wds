@@ -2,11 +2,13 @@ import dataclasses
 import enum
 from typing import Callable, ClassVar, Self
 
+import numpy.typing as npt
 import numpy as np
 
 import major_minor_wds.actions as actions
 import major_minor_wds.config as _config
 import major_minor_wds.states as states
+from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 
 
 class CostFactorNames(enum.StrEnum):
@@ -22,62 +24,93 @@ class CostFactorNames(enum.StrEnum):
 
 @dataclasses.dataclass
 class Reward:
-    config: _config.EnvConfig
-    minor_states_t: states.MinorStates | None = None
-    minor_states_t_1: states.MinorStates | None = None
-    major_states_t: states.MajorStates | None = None
-    major_states_t_1: states.MajorStates | None = None
-    actions_minor_t: actions.MinorActions | None = None
-    actions_major_t: actions.MajorActions | None = None
+    config: _config.RewardConfig
+    _log: list[str] = dataclasses.field(default_factory=list)
+    _cumulative_reward: float = 0.0
 
-    @property
-    def reward_config(self) -> _config.RewardConfig:
-        return self.config.reward
-
-    @property
-    def pump_curves(self) -> list[int]:
-        return self.actions_major_t.pump_curves
-
-    @property
-    def tank_status(self) -> list[int]:
-        return self.actions_major_t.tank_status
-
-    @property
-    def pump_curves_last_step(self) -> list[int]:
-        return self.major_states_t.pump_curves
-
-    @property
-    def tank_status_last_step(self) -> list[int]:
-        return self.major_states_t.tank_statuses
-
-    def update_states(
+    def compute_infeasible_simulation_cost(
         self,
-        minor_states_t: states.MinorStates,
-        minor_states_t_1: states.MinorStates,
-        major_states_t: states.MajorStates,
-        major_states_t_1: states.MajorStates,
+        pump_flow_rates: npt.NDArray[np.float32],
+        max_flow_rates: npt.NDArray[np.float32],
     ) -> None:
-        self.minor_states_t = minor_states_t
-        self.minor_states_t_1 = minor_states_t_1
-        self.major_states_t = major_states_t
-        self.major_states_t_1 = major_states_t_1
+        cost = -any(pump_flow_rates > max_flow_rates)
+        self._log.append(f"Infeasible cost: {cost:.3f}")
+        self._cumulative_reward += self.config.unfeasible_simulation_cost_factor * cost
 
-    def update_actions(
+    def compute_demand_cost(
         self,
-        actions_minor_t: actions.MinorActions,
-        actions_major_t: actions.MajorActions,
+        actual_demand: npt.NDArray[np.float32],
+        desired_demand: npt.NDArray[np.float32],
+        max_demand: float,
+        number_agents: float,
     ) -> None:
-        self.actions_minor_t = actions_minor_t
-        self.actions_major_t = actions_major_t
+        max_demand_cost = max_demand * number_agents
+        cost = (
+            min(round((actual_demand - desired_demand).sum(), 5), 0) / max_demand_cost
+        )
+        self._log.append(f"Demand cost: {cost:.3f}")
+        self._cumulative_reward += self.config.demand_cost_factor * cost
 
-    def compute(self) -> float:
-        methods: list[Callable[[Reward], float]] = [
-            getattr(self, method)
-            for method in dir(self)
-            if method.startswith("compute_")
-        ]
+    def compute_efficiency_cost(
+        self,
+        efficiency: npt.NDArray[np.float32],
+        best_efficiency: npt.NDArray[np.float32],
+    ) -> None:
+        cost = np.mean(-(best_efficiency - efficiency) / best_efficiency)
+        self._log.append(f"Efficiency cost: {cost:.3f}")
+        self._cumulative_reward += self.config.efficiency_cost_factor * cost
 
-        return sum([method(self) for method in methods])
+    def compute_pump_switching_cost(
+        self,
+        current_pump_curves: npt.NDArray[np.int32],
+        last_pump_curves: npt.NDArray[np.int32],
+    ) -> None:
+        cost = -np.mean(current_pump_curves != last_pump_curves)
+        self._log.append(f"Pump switching cost: {cost:.3f}")
+        self._cumulative_reward += self.config.pump_switching_speed_cost_factor * cost
 
-    def compute_tank_switching_cost(self) -> float:
-        current_tank_status = self.major_states_t
+    def compute_tank_switching_cost(
+        self,
+        current_tank_statuses: npt.NDArray[np.int32],
+        last_tank_statuses: npt.NDArray[np.int32],
+    ) -> None:
+        cost = -np.mean(current_tank_statuses != last_tank_statuses)
+        self._log.append(f"Tank switching cost: {cost:.3f}")
+        self._cumulative_reward += self.config.tank_switching_cost_factor * cost
+
+    def compute_power_consumption_cost(
+        self,
+        power_consumption: npt.NDArray[np.float32],
+        max_power_consumption: npt.NDArray[np.float32],
+        min_power_consumption: npt.NDArray[np.float32],
+    ) -> None:
+        cost = max(
+            min(
+                np.mean(
+                    -(min_power_consumption - power_consumption)
+                    / (min_power_consumption - max_power_consumption)
+                ),
+                0,
+            ),
+            -1,
+        )
+        self._log.append(f"Power consumption cost: {cost:.3f}")
+        self._cumulative_reward += self.config.power_consumption_cost_factor * cost
+
+    def compute_tank_level_too_low(self, tank_levels: npt.NDArray[np.float32]) -> None:
+        cost = -np.mean(tank_levels < 0.2)
+        self._log.append(f"Tank level too low cost: {cost:.3f}")
+        self._cumulative_reward += (
+            self.config.tank_filled_ratio_too_low_cost_factor * cost
+        )
+
+    def display(self) -> None:
+        if self.config.print_reward:
+            print("Reward: ", ", ".join(self._log))
+            print(f"Cumulative reward: {self._cumulative_reward:.3f}")
+            self._log.clear()
+
+    def collect(self) -> float:
+        reward = self._cumulative_reward
+        self._cumulative_reward = 0.0
+        return reward

@@ -57,6 +57,7 @@ class RewardConfig(BaseConfig):
     pump_switching_speed_cost_factor: float = 0.0
     tank_switching_cost_factor: float = 0.0
     usage_cost_factor: float = 0.0
+    print_reward: bool = True
 
 
 class MinorStateConfig(BaseConfig):

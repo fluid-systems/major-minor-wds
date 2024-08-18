@@ -38,6 +38,8 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
         seed: int | None = None,
         options: dict[str, Any] | None = None,
     ) -> tuple[ObsType, dict[str, Any]]:
+        if options is None:
+            options = {}
         super().reset(seed=seed, options=options)
         self.wn_env.reset()
         # TODO do the same for max demand? but spaces need to be adjusted accordingly
@@ -55,7 +57,14 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
         actions_minor = self._sample_minor_actions()
         self.wn_env.step(actions_minor, actions_major, self.config.step_size)
         obs = self.get_observations()
-        reward = self._get_reward(actions_minor, actions_major)
+        reward = self._get_reward(
+            self.minor_agents.get_states(self.wn_env, self.wn_env.log_step - 1),
+            self.minor_agents.get_states(self.wn_env, self.wn_env.log_step),
+            self.major_agent.get_states(self.wn_env, self.wn_env.log_step - 1),
+            self.major_agent.get_states(self.wn_env, self.wn_env.log_step),
+            actions_minor,
+            actions_major,
+        )
         terminated = truncated = self.wn_env.time >= self.config.simulation.stop_time
         return obs, reward, terminated, truncated, {}
 
@@ -69,24 +78,64 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
         normal_water_demand = np.sin(np.pi / 24 * time) * self.minor_agents.max_demand
         desired_demand = np.zeros((self.minor_agents.num_agents,))
         generator = np.random.default_rng(self.config.simulation.seed)
-        for i in range(self.num_agents):
+        for i in range(self.minor_agents.num_agents):
             desired_demand[i] = min(
-                max(0, generator.normal(normal_water_demand, self.max_demand / 10)),
-                self.max_demand,
+                max(
+                    0,
+                    generator.normal(
+                        normal_water_demand, self.minor_agents.max_demand / 10
+                    ),
+                ),
+                self.minor_agents.max_demand,
             )
         self._actions_minor = desired_demand
         return desired_demand
 
     def _get_reward(
-        self, actions_minor: MinorActions, actions_major: MajorActions
+        self,
+        minor_states_t: MinorStates,
+        minor_states_t_1: MinorStates,
+        major_states_t: MajorStates,
+        major_states_t_1: MajorStates,
+        actions_minor: MinorActions,
+        actions_major: MajorActions,
     ) -> float:
-        t = self.wn_env.log_step - 1
-        t_1 = self.wn_env.log_step
-        self.reward.update_actions(actions_minor, actions_major)
-        self.reward.update_states(
-            minor_states_t=self.minor_agents.get_states(self.wn_env, log_step=t),
-            minor_states_t_1=self.minor_agents.get_states(self.wn_env, log_step=t_1),
-            major_states_t=self.major_agent.get_states(self.wn_env, log_step=t),
-            major_states_t_1=self.major_agent.get_states(self.wn_env, log_step=t_1),
+        # extract major agent states and actions
+        # pump states
+        pump_curve_t_1 = self._extract_pump_curve(major_states_t_1)
+        pump_curve_t = self._extract_pump_curve(major_states_t)
+        flow_rates = self._extract_flow_rate(major_states_t_1)
+        max_flow_rates = self.wn_env.get_pump_max_flow_rates(pump_curve_t_1)
+        efficiencies = self._extract_efficiency(major_states_t_1)
+        best_efficiencies = self.wn_env.get_pump_best_efficiencies()
+        power_consumption = self.wn_env.get_pump_power_consumptions()
+        max_power_consumption = self.wn_env.get_pump_max_power_consumptions()
+        min_power_consumption = self.wn_env.get_pump_min_power_consumptions()
+        # tank states
+        tank_levels = self._extract_tank_levels(major_states_t_1)
+        tank_status_t = self._extract_tank_status(major_states_t)
+        tank_status_t_1 = self._extract_tank_status(major_states_t_1)
+
+        # extract minor agent states and actions
+        actual_demand = self._extract_actual_demand(minor_states_t_1)
+        desired_demand = self._extract_desired_demand(actions_minor)
+
+        # compute reward components
+        self.reward.compute_efficiency_cost(efficiencies, best_efficiencies)
+        self.reward.compute_power_consumption_cost(
+            power_consumption, max_power_consumption, min_power_consumption
         )
-        return self.reward.compute()
+        self.reward.compute_demand_cost(
+            actual_demand,
+            desired_demand,
+            self.minor_agents.max_demand,
+            self.minor_agents.num_agents,
+        )
+        self.reward.compute_infeasible_simulation_cost(flow_rates, max_flow_rates)
+        self.reward.compute_pump_switching_cost(pump_curve_t_1, pump_curve_t)
+        self.reward.compute_tank_switching_cost(tank_status_t_1, tank_status_t)
+        self.reward.compute_tank_level_too_low(tank_levels)
+
+        self.reward.display()
+
+        return self.reward.collect()
