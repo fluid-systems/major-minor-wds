@@ -5,8 +5,8 @@ from typing import Callable, ClassVar, Self
 import numpy as np
 
 import major_minor_wds.actions as actions
+import major_minor_wds.config as _config
 import major_minor_wds.states as states
-import major_minor_wds.config as config
 
 
 class CostFactorNames(enum.StrEnum):
@@ -22,13 +22,17 @@ class CostFactorNames(enum.StrEnum):
 
 @dataclasses.dataclass
 class Reward:
-    config: config.RewardConfig
+    config: _config.EnvConfig
     minor_states_t: states.MinorStates | None = None
     minor_states_t_1: states.MinorStates | None = None
     major_states_t: states.MajorStates | None = None
     major_states_t_1: states.MajorStates | None = None
     actions_minor_t: actions.MinorActions | None = None
     actions_major_t: actions.MajorActions | None = None
+
+    @property
+    def reward_config(self) -> _config.RewardConfig:
+        return self.config.reward
 
     @property
     def pump_curves(self) -> list[int]:
@@ -74,3 +78,6 @@ class Reward:
         ]
 
         return sum([method(self) for method in methods])
+
+    def compute_tank_switching_cost(self) -> float:
+        current_tank_status = self.major_states_t
