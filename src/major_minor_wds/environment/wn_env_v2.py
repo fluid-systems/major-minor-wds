@@ -2,7 +2,7 @@ import dataclasses
 import datetime
 import enum
 import pathlib as pl
-from typing import Literal, Self
+from typing import Callable, Literal, Self
 
 import numpy as np
 import numpy.typing as npt
@@ -96,8 +96,21 @@ class Recorder:
 
 
 @dataclasses.dataclass
+class Curve:
+    a: float
+    b: float
+    c: float
+    definition: Callable[[float, float, float, float], float]
+
+    def __call__(self, x: float) -> float:
+        return self.definition(self.a, self.b, self.c, x)
+
+
+@dataclasses.dataclass
 class PumpCurve:
     name: str
+    efficiency_curve: Curve
+    head_flow_rate_curve: Curve
     points: list[tuple[float, float]]
     a: float
     b: float

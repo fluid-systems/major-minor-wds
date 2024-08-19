@@ -31,9 +31,14 @@ class BaseConfig(pydantic.BaseModel):
         extra = "forbid"
 
 
+class OutageConfig(BaseConfig):
+    active: bool = False
+
+
 class Scenario(BaseConfig):
     minor_policy: MinorPolicy
     aggregation_method: AggregationMethod
+    outage: OutageConfig = OutageConfig()
 
 
 class WaterNetworkEnvConfig(BaseConfig):
