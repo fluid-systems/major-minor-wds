@@ -93,7 +93,7 @@ class MinorAgentConfig(BaseConfig):
     states: dict[str, MinorStateConfig]
     num_agents: int
     n_desired_demand_bins: int
-    minor_time_step: int = 3600
+    time_step: int = 3600
     initial_max_demand: float = 0.01
 
     @property
@@ -135,6 +135,4 @@ class EnvConfig(BaseConfig):
 
     @property
     def step_size(self) -> int:
-        return min(
-            self.agents.minor_agent.minor_time_step, self.agents.major_agent.time_step
-        )
+        return min(self.agents.minor_agent.time_step, self.agents.major_agent.time_step)

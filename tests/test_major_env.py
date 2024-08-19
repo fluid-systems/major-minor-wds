@@ -16,8 +16,10 @@ from syrupy.types import (
     SerializedData,
 )
 
-from major_minor_wds.major_env import WaterNetworkM3FCEnv
-from major_minor_wds.wn_env import WaterNetworkEnv
+import major_minor_wds.common as co
+import major_minor_wds.config as _config
+from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
+from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 
 ROOT_DIR = pl.Path(__file__).parent.parent
 DATA_DIR = ROOT_DIR / "data"
@@ -54,7 +56,7 @@ def env_results_snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
 
 
 @pytest.fixture
-def env_config():
+def _env_config():
     config = {
         "class": WaterNetworkEnv,
         "network_file": DATA_DIR / "networks" / "Net1.inp",
@@ -89,24 +91,81 @@ def env_config():
     return config
 
 
+@pytest.fixture
+def env_config():
+    PUMP_CURVE_MAPPING = {
+        "9": [((0.095, 77.83))],
+    }
+    return {
+        "scenario": {
+            "minor_policy": _config.MinorPolicy.FIXED,
+            "aggregation_method": _config.AggregationMethod.MEAN_FIELD,
+        },
+        "wn_env": {
+            "network_file": co.NETWORK_DIR / "Net1.inp",
+            "pump_names": list(PUMP_CURVE_MAPPING),
+            "pump_base_curve_mapping": PUMP_CURVE_MAPPING,
+        },
+        "simulation": {
+            "stop_time": 24 * 3600,
+            "seed": 42,
+        },
+        "agents": {
+            "minor_agent": {
+                "states": {
+                    "demand": {
+                        "min": 0.0,
+                        "max": 0.01,
+                        "n_bins": 11,
+                        "method_to_call": "get_demand_of_junctions",
+                    },
+                },
+                "num_agents": 9,
+                "n_desired_demand_bins": 11,
+                "time_step": 3600,
+                "initial_max_demand": 0.01,
+            },
+            "major_agent": {
+                "time_step": 360,
+                "n_pumps": 1,
+                "n_pump_curves": 11,
+                "n_tanks": 1,
+            },
+            "multi_agent": False,
+        },
+        "reward": _config.RewardConfig(
+            demand_cost_factor=2.0,
+            unfeasible_simulation_cost_factor=1.0,
+            efficiency_cost_factor=1.0,
+            tank_filled_ratio_too_low_cost_factor=1.0,
+            power_consumption_cost_factor=0.0,
+        ),
+    }
+
+
 @pytest.mark.parametrize("aggregate_demand", [True, False])
 def test_results_matches_snapshot(
     env_config: dict[str, Any],
     env_results_snapshot: SnapshotAssertion,
     aggregate_demand: bool,
 ):
-    env_config["aggregate_demand"] = aggregate_demand
-    major_env = WaterNetworkM3FCEnv(env_config)
-    major_env.reset(
-        seed=major_env.seed, options={"max_demand": 0.01, "init_tank_level_ratio": 0.3}
+    env_config["scenario"]["aggregation_method"] = (
+        _config.AggregationMethod.SUM
+        if aggregate_demand
+        else _config.AggregationMethod.MEAN_FIELD
+    )
+    env = BaseScenarioEnv(env_config)
+    env.reset(
+        seed=env.config.simulation.seed,
+        options={"max_demand": 0.01, "init_tank_level_ratio": 0.3},
     )
     all_obs = np.zeros(
-        (24, flatten_to_single_ndarray(major_env.observation_space.sample()).shape[0])
+        (24, flatten_to_single_ndarray(env.observation_space.sample()).shape[0])
     )
     rewards = np.zeros(24)
     for i in range(24):
-        actions = (5, 1)
-        obs, reward, _, _, _ = major_env.step(actions)
+        actions = ((5,), (1,))
+        obs, reward, _, _, _ = env.step(actions)
         all_obs[i, :] = flatten_to_single_ndarray(obs)
         rewards[i] = reward
     buffer_obs = io.BytesIO()

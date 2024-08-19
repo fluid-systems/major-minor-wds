@@ -241,7 +241,7 @@ class WaterNetworkEnv:
                 curve_type="HEAD",
                 xy_tuples_list=[(pump_curve.q_bep, pump_curve.h_bep)],
             )
-        wn.get_node(wn.tank_name_list[0]).min_level = 0
+        # wn.get_node(wn.tank_name_list[0]).min_level = 0
         simulator = wntr.sim.WNTRSimulator(wn)
         return cls(
             wn=wn,

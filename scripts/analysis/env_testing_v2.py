@@ -75,7 +75,7 @@ env_config = {
             },
             "num_agents": 388,
             "n_desired_demand_bins": 11,
-            "minor_time_step": 3600,
+            "time_step": 3600,
             "initial_max_demand": 0.01,
         },
         "major_agent": {

@@ -1,14 +1,10 @@
 import dataclasses
 import enum
-from typing import Callable, ClassVar, Self
 
-import numpy.typing as npt
 import numpy as np
+import numpy.typing as npt
 
-import major_minor_wds.actions as actions
 import major_minor_wds.config as _config
-import major_minor_wds.states as states
-from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 
 
 class CostFactorNames(enum.StrEnum):
@@ -104,9 +100,9 @@ class Reward:
             self.config.tank_filled_ratio_too_low_cost_factor * cost
         )
 
-    def display(self) -> None:
+    def display(self, formatted_time: str) -> None:
         if self.config.print_reward:
-            print("Reward: ", ", ".join(self._log))
+            print(f"{formatted_time} - Reward: ", ", ".join(self._log))
             print(f"Cumulative reward: {self._cumulative_reward:.3f}")
             self._log.clear()
 

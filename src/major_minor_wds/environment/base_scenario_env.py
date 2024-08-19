@@ -72,7 +72,7 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
         return actions_major
 
     def _sample_minor_actions(self) -> MinorActions:
-        if self.wn_env.get_day_time().hour != 0:
+        if self.wn_env.get_day_time().minute != 0:
             return self._actions_minor
         time = self.wn_env.get_day_time().hour
         normal_water_demand = np.sin(np.pi / 24 * time) * self.minor_agents.max_demand
@@ -136,6 +136,6 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
         self.reward.compute_tank_switching_cost(tank_status_t_1, tank_status_t)
         self.reward.compute_tank_level_too_low(tank_levels)
 
-        self.reward.display()
+        self.reward.display(self.wn_env.get_formatted_datetime())
 
         return self.reward.collect()

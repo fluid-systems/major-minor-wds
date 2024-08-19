@@ -168,7 +168,7 @@ class Pump:
         cls,
         pump: wntr.network.elements.HeadPump,
         base_pump_curve_points: list[tuple[float, float]],
-        n_lower_curves: int = 5,
+        n_lower_curves: int = 4,
         n_higher_curves: int = 5,
         increment: float = 0.1,
         n_max_global: float = 0.9,
