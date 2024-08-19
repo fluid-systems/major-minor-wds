@@ -21,9 +21,6 @@ import major_minor_wds.config as _config
 from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
 from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 
-ROOT_DIR = pl.Path(__file__).parent.parent
-DATA_DIR = ROOT_DIR / "data"
-
 
 class CustomSnapshotExtension(SingleFileSnapshotExtension):
     _file_extension = "csv"
@@ -53,42 +50,6 @@ class CustomSnapshotExtension(SingleFileSnapshotExtension):
 @pytest.fixture
 def env_results_snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
     return snapshot.use_extension(CustomSnapshotExtension)
-
-
-@pytest.fixture
-def _env_config():
-    config = {
-        "class": WaterNetworkEnv,
-        "network_file": DATA_DIR / "networks" / "Net1.inp",
-        "pump_curves": [
-            (0.05, 21.56),
-            (0.07, 42.26),
-            (0.08, 55.20),
-            (0.09, 69.85),
-            (0.095, 77.83),
-            (0.1, 86.24),
-            (0.105, 95.08),
-            (0.11, 104.35),
-            (0.115, 114.05),
-            (0.12, 124.18),
-        ],
-        "q_bep_global": 0.095,
-        "n_bep_global": 0.9,
-        "major_time_step": 360,
-        "minor_time_step": 3600,
-        "stop_time": 24 * 3600,
-        "max_demand": 0.01,
-        "aggregate_demand": True,
-        "seed": 42,
-        "demand_cost_factor": 2.0,
-        "unfeasible_simulation_cost_factor": 2.0,
-        "efficiency_cost_factor": 1.0,
-        "better_efficiency_available_cost_factor": 0.0,
-        "tank_filled_ratio_too_low_cost_factor": 1.0,
-        "power_consumption_cost_factor": 0.0,
-        "pump_switching_speed_cost_factor": 0.0,
-    }
-    return config
 
 
 @pytest.fixture
@@ -128,7 +89,7 @@ def env_config():
             "major_agent": {
                 "time_step": 360,
                 "n_pumps": 1,
-                "n_pump_curves": 11,
+                "n_pump_curves": 10,
                 "n_tanks": 1,
             },
             "multi_agent": False,
@@ -157,7 +118,7 @@ def test_results_matches_snapshot(
     env = BaseScenarioEnv(env_config)
     env.reset(
         seed=env.config.simulation.seed,
-        options={"max_demand": 0.01, "init_tank_level_ratio": 0.3},
+        options={"max_demand": 0.01, "init_tank_level_ratios": [0.3]},
     )
     all_obs = np.zeros(
         (24, flatten_to_single_ndarray(env.observation_space.sample()).shape[0])
