@@ -41,15 +41,26 @@ class Scenario(BaseConfig):
     outage: OutageConfig = OutageConfig()
 
 
-class WaterNetworkEnvConfig(BaseConfig):
-    network_file: pl.Path
-    pump_names: list[str]
-    pump_base_curve_mapping: dict[str, list[tuple[float, float]]]
-    n_max_global: float = 0.9
+class PumpConfig(BaseConfig):
+    name: str
+    base_curve_points: list[tuple[float, float]]
+    q_bep: float
+    n_bep: float
+    n_0: float
+    n_lower_curves: int
+    n_higher_curves: int
+    increment: float
 
     @property
-    def pump_names(self) -> list[str]:
-        return list(self.pump_base_curve_mapping)
+    def num_curves(self) -> int:
+        return self.n_lower_curves + self.n_higher_curves + 1
+
+
+class WaterNetworkEnvConfig(BaseConfig):
+    network_file: pl.Path
+    pump_configs: dict[str, PumpConfig]
+    pump_config_mapping: dict[str, str]
+    n_tanks: int
 
 
 class RewardConfig(BaseConfig):
@@ -112,9 +123,6 @@ class MinorAgentConfig(BaseConfig):
 
 class MajorAgentConfig(BaseConfig):
     time_step: int = 360
-    n_pumps: int
-    n_pump_curves: int
-    n_tanks: int
 
 
 class AgentConfig(BaseConfig):

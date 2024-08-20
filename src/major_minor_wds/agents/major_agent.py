@@ -1,15 +1,15 @@
 import dataclasses
-from typing import Any, Self, TypeAlias
+from typing import Self, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
 import wntr
 from gymnasium.spaces import Box, Discrete, Tuple
 
-import major_minor_wds.common as co
 import major_minor_wds.config as _config
+import major_minor_wds.pump as _pump
 from major_minor_wds import utils
-from major_minor_wds.environment.wn_env_v2 import Pump, WaterNetworkEnv
+from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 
 PumpState: TypeAlias = tuple[npt.NDArray[np.float32], int]
 TankState: TypeAlias = tuple[npt.NDArray[np.float32], int]
@@ -46,26 +46,30 @@ class MajorAgent:
 
     @classmethod
     def from_config(cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv) -> Self:
-        action_space = cls._get_action_space(config.agents.major_agent)
+        action_space = cls._get_action_space(config)
         pump_state_bounds = cls._get_pump_state_bounds(config, wn_env)
         state_space = cls._get_state_space(config, pump_state_bounds)
         return cls(config.agents, action_space, state_space, pump_state_bounds)
 
     @classmethod
-    def _get_action_space(cls, config: _config.MajorAgentConfig) -> Tuple:
+    def _get_action_space(cls, config: _config.EnvConfig) -> Tuple:
         pump_action_space = cls._get_pumps_action_space(config)
         tank_action_space = cls._get_tanks_action_space(config)
         return Tuple([pump_action_space, tank_action_space])
 
     @classmethod
-    def _get_pumps_action_space(cls, config: _config.MajorAgentConfig) -> Tuple:
+    def _get_pumps_action_space(cls, config: _config.EnvConfig) -> Tuple:
+        wn_env_config = config.wn_env
         return Tuple(
-            [Discrete(config.n_pump_curves + 1) for _ in range(config.n_pumps)]
+            [
+                wn_env_config.pump_configs[config_name].num_curves + 1
+                for config_name in wn_env_config.pump_config_mapping.values()
+            ]
         )
 
     @classmethod
-    def _get_tanks_action_space(cls, config: _config.MajorAgentConfig) -> Tuple:
-        return Tuple([Discrete(2) for _ in range(config.n_tanks)])
+    def _get_tanks_action_space(cls, config: _config.EnvConfig) -> Tuple:
+        return Tuple([Discrete(2) for _ in range(config.wn_env.n_tanks)])
 
     @classmethod
     def _get_state_space(
@@ -168,7 +172,7 @@ class MajorAgent:
     def get_pump_state(
         self,
         wn_env: WaterNetworkEnv,
-        pump: Pump,
+        pump: _pump.Pump,
         init: bool = False,
         log_step: int | None = None,
     ) -> PumpState:

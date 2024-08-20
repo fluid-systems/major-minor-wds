@@ -11,6 +11,7 @@ import wntr
 import wntr.metrics.economic
 
 import major_minor_wds.config as _config
+import major_minor_wds.pump as _pump
 import major_minor_wds.utils as utils
 
 
@@ -96,85 +97,10 @@ class Recorder:
 
 
 @dataclasses.dataclass
-class Pump:
-    pump: wntr.network.elements.HeadPump
-    pump_curves: dict[str, PumpCurve]
-    n_max_global: float
-
-    @classmethod
-    def from_base_curve_points(
-        cls,
-        pump: wntr.network.elements.HeadPump,
-        base_pump_curve_points: list[tuple[float, float]],
-        n_lower_curves: int = 4,
-        n_higher_curves: int = 5,
-        increment: float = 0.1,
-        n_max_global: float = 0.9,
-    ) -> Self:
-        curves = utils.generate_curve_points_from_base_curve(
-            base_pump_curve_points, n_lower_curves, n_higher_curves, increment
-        )
-        q_bep_global = base_pump_curve_points[len(base_pump_curve_points) // 2][0]
-        pump_curves = {
-            str(i): PumpCurve.from_points(
-                str(i),
-                curve,
-                cls.get_n_max(curve[len(curve) // 2][0], q_bep_global, n_max_global),
-            )
-            for i, curve in enumerate(curves, start=1)
-        }
-        return cls(pump, pump_curves, n_max_global)
-
-    @property
-    def name(self) -> str:
-        # TODO why is this necessary?
-        assert isinstance(self.pump, wntr.network.elements.HeadPump)
-        return self.pump.name
-
-    @property
-    def min_speed_curve(self) -> PumpCurve:
-        return min(self.pump_curves.values(), key=lambda pump_curve: pump_curve.q_bep)
-
-    @property
-    def max_speed_curve(self) -> PumpCurve:
-        return max(self.pump_curves.values(), key=lambda pump_curve: pump_curve.q_bep)
-
-    @staticmethod
-    def get_n_max(q_bep: float, q_bep_global: float, n_max_global: float) -> float:
-        return n_max_global / q_bep_global * (2 - q_bep / q_bep_global) * q_bep
-
-    @property
-    def max_power_consumption(self) -> float:
-        return max(
-            pump_curve.get_max_power_consumption()
-            for pump_curve in self.pump_curves.values()
-        )
-
-    @property
-    def min_power_consumption(self) -> float:
-        return min(
-            pump_curve.get_min_power_consumption()
-            for pump_curve in self.pump_curves.values()
-        )
-
-    def get_efficiency(self, pump_curve: str, q: float) -> float:
-        return self.pump_curves[pump_curve].get_efficiency(q)
-
-    def get_best_pump_curve(self, q: float) -> str:
-        return max(
-            self.pump_curves.values(),
-            key=lambda pump_curve: pump_curve.get_efficiency(q),
-        ).name
-
-    def get_power_consumption(self, pump_curve: str, q: float) -> float:
-        return self.pump_curves[pump_curve].get_power_consumption(q)
-
-
-@dataclasses.dataclass
 class WaterNetworkEnv:
     wn: wntr.network.WaterNetworkModel
     simulator: wntr.sim.WNTRSimulator
-    pumps: dict[str, Pump]
+    pumps: dict[str, _pump.Pump]
     tank_pipes: list[wntr.network.elements.Pipe]
     tanks: list[wntr.network.elements.Tank]
     recorder: Recorder
@@ -185,7 +111,8 @@ class WaterNetworkEnv:
     def from_file(
         cls,
         wn_path: pl.Path,
-        pump_base_curve_mapping: dict[str, list[tuple[float, float]]],
+        pump_configs: dict[str, _config.PumpConfig],
+        pump_config_mappings: dict[str, str],
     ) -> Self:
         wn = wntr.network.WaterNetworkModel(wn_path)
 
@@ -194,17 +121,19 @@ class WaterNetworkEnv:
         wntr_pumps: list[wntr.network.elements.HeadPump] = [
             pump[1] for pump in wn.pumps()
         ]
-        pumps: dict[str, Pump] = {}
-        for wntr_pump in wntr_pumps:
+        pumps: dict[str, _pump.Pump] = {}
+        for wntr_pump, (_pump_name, config_name) in zip(
+            wntr_pumps, pump_config_mappings.items(), strict=True
+        ):
             pump_name = wntr_pump.name
-            pump = Pump.from_base_curve_points(
-                wntr_pump, pump_base_curve_mapping[pump_name]
-            )
+            assert pump_name == _pump_name
+            pump_config = pump_configs[config_name]
+            pump = _pump.Pump.from_pump_config(wntr_pump, pump_config)
             for name, pump_curve in pump.pump_curves.items():
                 wn.add_curve(
                     name=f"{pump_name}_{name}",
                     curve_type="HEAD",
-                    xy_tuples_list=pump_curve.points,
+                    xy_tuples_list=pump_curve.q_h_points,
                 )
             pumps[pump_name] = pump
 
@@ -238,7 +167,9 @@ class WaterNetworkEnv:
     @classmethod
     def from_env_config(cls, env_config: _config.WaterNetworkEnvConfig) -> Self:
         return cls.from_file(
-            env_config.network_file, env_config.pump_base_curve_mapping
+            env_config.network_file,
+            env_config.pump_configs,
+            env_config.pump_config_mapping,
         )
 
     @property
@@ -568,7 +499,7 @@ class WaterNetworkEnv:
         pump._internal_status = wntr.network.base.LinkStatus.Active
         pump.pump_curve_name = f"{pump.name}_{pump_curve}"
 
-    def get_pump_curve(self, pump: Pump, log_step: int | None = None) -> str:
+    def get_pump_curve(self, pump: _pump.Pump, log_step: int | None = None) -> str:
         if log_step is None:
             log_step = self.log_step
         index = self.pump_index_mapping[pump.name]
@@ -582,7 +513,9 @@ class WaterNetworkEnv:
             dtype=np.float32,
         )
 
-    def get_pump_efficiency(self, pump: Pump, log_step: int | None = None) -> float:
+    def get_pump_efficiency(
+        self, pump: _pump.Pump, log_step: int | None = None
+    ) -> float:
         if log_step is None:
             log_step = self.log_step
         q, _ = self.get_pump_operating_point(pump, log_step)
@@ -599,7 +532,7 @@ class WaterNetworkEnv:
         )
 
     def get_pump_operating_point(
-        self, pump: Pump, log_step: int | None = None
+        self, pump: _pump.Pump, log_step: int | None = None
     ) -> tuple[float, float]:
         if log_step is None:
             log_step = self.log_step
@@ -616,7 +549,7 @@ class WaterNetworkEnv:
             dtype=np.float32,
         )
 
-    def get_pump_max_flow_rate(self, pump: Pump, curve: int | str) -> float:
+    def get_pump_max_flow_rate(self, pump: _pump.Pump, curve: int | str) -> float:
         pump_curve = str(curve)
         if pump_curve == "0":
             return 0.0
@@ -636,7 +569,7 @@ class WaterNetworkEnv:
         )
 
     def get_pump_power_consumption(
-        self, pump: Pump, log_step: int | None = None
+        self, pump: _pump.Pump, log_step: int | None = None
     ) -> float:
         if log_step is None:
             log_step = self.log_step
