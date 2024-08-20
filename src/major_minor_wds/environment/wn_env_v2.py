@@ -2,7 +2,7 @@ import dataclasses
 import datetime
 import enum
 import pathlib as pl
-from typing import Callable, Literal, Self
+from typing import Literal, Self
 
 import numpy as np
 import numpy.typing as npt
@@ -10,8 +10,8 @@ import pandas as pd
 import wntr
 import wntr.metrics.economic
 
-import major_minor_wds.utils as utils
 import major_minor_wds.config as _config
+import major_minor_wds.utils as utils
 
 
 class TimePeriod(enum.Enum):
@@ -93,81 +93,6 @@ class Recorder:
         head_end_node = self.get_head(pump.end_node_name, log_step)
         delta_head = head_end_node - head_start_node
         return flow_rate, delta_head
-
-
-@dataclasses.dataclass
-class Curve:
-    a: float
-    b: float
-    c: float
-    definition: Callable[[float, float, float, float], float]
-
-    def __call__(self, x: float) -> float:
-        return self.definition(self.a, self.b, self.c, x)
-
-
-@dataclasses.dataclass
-class PumpCurve:
-    name: str
-    efficiency_curve: Curve
-    head_flow_rate_curve: Curve
-    points: list[tuple[float, float]]
-    a: float
-    b: float
-    c: float
-    q_bep: float
-    h_bep: float
-    n_max: float
-
-    @classmethod
-    def from_points(
-        cls,
-        name: str,
-        points: list[tuple[float, float]],
-        n_max: float,
-    ) -> Self:
-        middle_index = len(points) // 2
-        q_bep, h_bep = points[middle_index]
-        a, b, c = utils.get_pump_coefficients(points)
-        return cls(name, points, a, b, c, q_bep, h_bep, n_max)
-
-    @property
-    def zero_head_flow_rate(self) -> float:
-        return (self.a / self.b) ** (1 / self.c)
-
-    @property
-    def zero_flow_head(self) -> float:
-        return (4.0 / 3.0) * self.h_bep
-
-    def get_h(self, q: float) -> float:
-        return self.a - self.b * q**self.c
-
-    def get_efficiency(self, q: float) -> float:
-        return max(self.n_max / self.q_bep * (2 - q / self.q_bep) * q, 0.05)
-
-    def get_flow_rate_at_efficiency(self, n: float) -> tuple[float, float]:
-        root = self.q_bep * np.sqrt(1 - n / self.n_max)
-        return self.q_bep - root, self.q_bep + root
-
-    def get_max_power_consumption(self) -> float:
-        # we only allow a efficiency of minimum 0.05. Therefore to compute the max
-        # power consumption we use this efficiency and compute the flow rate and
-        # head at this point.
-        q = max(self.get_flow_rate_at_efficiency(0.05))
-        h = self.get_h(q)
-        return 1000.0 * 9.81 * h * q / 0.05
-
-    def get_min_power_consumption(self) -> float:
-        q = min(self.get_flow_rate_at_efficiency(0.05))
-        h = self.get_h(q)
-        return 1000.0 * 9.81 * h * q / 0.05
-
-    def get_power_consumption(self, q: float) -> float:
-        if q < 0 + 1e-6:
-            return self.get_min_power_consumption()
-        if q > self.zero_head_flow_rate - 1e-6:
-            return self.get_max_power_consumption()
-        return 1000.0 * 9.81 * self.get_h(q) * q / self.get_efficiency(q)
 
 
 @dataclasses.dataclass
