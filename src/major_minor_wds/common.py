@@ -3,6 +3,7 @@ import pathlib as pl
 ROOT_DIR = pl.Path(__file__).parents[2]
 DATA_DIR = ROOT_DIR / "data"
 NETWORK_DIR = DATA_DIR / "networks"
+CONFIG_DIR = DATA_DIR / "config"
 
 MAJOR_AGENT_ID_PREFIX = "major_agent_"
 MINOR_AGENT_ID_PREFIX = "minor_agent_"

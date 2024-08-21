@@ -1,11 +1,14 @@
 import enum
 import functools
+import json
 import pathlib as pl
-from typing import Any
+from typing import Any, Self
 
 import numpy as np
 import numpy.typing as npt
 import pydantic
+
+import major_minor_wds.common as co
 
 
 class MinorPolicy(enum.Enum):
@@ -62,6 +65,15 @@ class WaterNetworkEnvConfig(BaseConfig):
     pump_config_mapping: dict[str, str]
     n_tanks: int
 
+    @pydantic.field_validator("network_file", mode="before")
+    @classmethod
+    def get_path(cls, file_name: Any) -> pl.Path:
+        return co.NETWORK_DIR / file_name
+
+    @property
+    def pump_names(self) -> list[str]:
+        return list(self.pump_config_mapping)
+
 
 class RewardConfig(BaseConfig):
     demand_cost_factor: float = 0.0
@@ -111,6 +123,7 @@ class MinorAgentConfig(BaseConfig):
     n_desired_demand_bins: int
     time_step: int = 3600
     initial_max_demand: float = 0.01
+    demand_pattern: list[float] | None = None
 
     @property
     def demand_state(self) -> MinorStateConfig:
@@ -145,6 +158,11 @@ class EnvConfig(BaseConfig):
     wn_env: WaterNetworkEnvConfig
     agents: AgentConfig
     reward: RewardConfig
+
+    @classmethod
+    def from_json_path(cls, path: pl.Path) -> Self:
+        with path.open() as f:
+            return cls(**json.load(f))
 
     @property
     def step_size(self) -> int:

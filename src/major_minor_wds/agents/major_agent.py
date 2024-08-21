@@ -62,7 +62,7 @@ class MajorAgent:
         wn_env_config = config.wn_env
         return Tuple(
             [
-                wn_env_config.pump_configs[config_name].num_curves + 1
+                Discrete(wn_env_config.pump_configs[config_name].num_curves + 1)
                 for config_name in wn_env_config.pump_config_mapping.values()
             ]
         )
@@ -103,10 +103,13 @@ class MajorAgent:
         else:
             low = pump_state_bounds[pump_id].lower_bound
             high = pump_state_bounds[pump_id].upper_bound
+
+        pump_config_name = config.wn_env.pump_config_mapping[pump_id]
+        n_states = config.wn_env.pump_configs[pump_config_name].num_curves + 1
         return Tuple(
             [
                 Box(low=low, high=high, shape=(3,)),
-                Discrete(config.agents.major_agent.n_pump_curves + 1),
+                Discrete(n_states),
             ],
         )
 
@@ -141,10 +144,7 @@ class MajorAgent:
     @classmethod
     def _get_tank_state_spaces(cls, config: _config.EnvConfig) -> Tuple:
         return Tuple(
-            [
-                cls._get_tank_state_space(config)
-                for _ in range(config.agents.major_agent.n_tanks)
-            ]
+            [cls._get_tank_state_space(config) for _ in range(config.wn_env.n_tanks)]
         )
 
     @classmethod

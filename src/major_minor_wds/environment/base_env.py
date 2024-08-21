@@ -1,17 +1,13 @@
-import dataclasses
-from typing import Any, Self, TypeAlias
+from typing import Any, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
-import wntr
-from gymnasium.spaces import Box, Discrete, Tuple
 
 import major_minor_wds.common as co
 import major_minor_wds.config as _config
-from major_minor_wds import utils
 from major_minor_wds.agents.major_agent import MajorAgent
 from major_minor_wds.agents.minor_agent import MinorAgents
-from major_minor_wds.environment.wn_env_v2 import Pump, WaterNetworkEnv
+from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 from major_minor_wds.reward import Reward
 
 PumpState: TypeAlias = tuple[npt.NDArray[np.float32], int]
@@ -23,8 +19,8 @@ MinorActions: TypeAlias = npt.NDArray[np.int32]
 
 
 class BaseEnv:
-    def __init__(self, env_config: dict[str, Any]) -> None:
-        self.config = _config.EnvConfig(**env_config)
+    def __init__(self, env_config: _config.EnvConfig) -> None:
+        self.config = env_config
         self.wn_env: WaterNetworkEnv = WaterNetworkEnv.from_env_config(
             self.config.wn_env
         )
@@ -152,5 +148,6 @@ if __name__ == "__main__":
         "reward": _config.RewardConfig(),
     }
 
+    env_config = _config.EnvConfig.from_json_path(co.CONFIG_DIR / "base_scenario.json")
     env = BaseEnv(env_config)
     env.minor_agents.get_mean_fields(env.wn_env, init=True)

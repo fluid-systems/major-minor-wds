@@ -74,22 +74,8 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
     def _sample_minor_actions(self) -> MinorActions:
         if self.wn_env.get_day_time().minute != 0:
             return self._actions_minor
-        time = self.wn_env.get_day_time().hour
-        normal_water_demand = np.sin(np.pi / 24 * time) * self.minor_agents.max_demand
-        desired_demand = np.zeros((self.minor_agents.num_agents,))
-        generator = np.random.default_rng(self.config.simulation.seed)
-        for i in range(self.minor_agents.num_agents):
-            desired_demand[i] = min(
-                max(
-                    0,
-                    generator.normal(
-                        normal_water_demand, self.minor_agents.max_demand / 10
-                    ),
-                ),
-                self.minor_agents.max_demand,
-            )
-        self._actions_minor = desired_demand
-        return desired_demand
+        self._actions_minor = self.minor_agents.sample_from_demand_pattern()
+        return self._actions_minor
 
     def _get_reward(
         self,

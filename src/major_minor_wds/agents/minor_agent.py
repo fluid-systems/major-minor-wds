@@ -1,16 +1,13 @@
 import dataclasses
-from typing import Any, Self, TypeAlias
+from typing import Self, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
-import wntr
 from gymnasium.spaces import Box, Discrete, Tuple
 
-import major_minor_wds.common as co
 import major_minor_wds.config as _config
 from major_minor_wds import utils
-from major_minor_wds.environment.wn_env_v2 import Pump, WaterNetworkEnv
-from major_minor_wds.reward import Reward
+from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 
 PumpState: TypeAlias = tuple[npt.NDArray[np.float32], int]
 TankState: TypeAlias = tuple[npt.NDArray[np.float32], int]
@@ -28,6 +25,7 @@ class MinorAgents:
     state_space: Tuple
     aggregation_method: _config.AggregationMethod
     minor_policy: _config.MinorPolicy
+    demand_pattern: npt.NDArray[np.float32] | None = None
 
     @property
     def num_agents(self) -> int:
@@ -42,6 +40,13 @@ class MinorAgents:
         actions_space = cls._get_minor_action_space(config)
         single_agent_state_space = cls._get_minor_state_spaces(config)
         state_space = cls._get_mean_field_state_spaces(config)
+        demand_pattern = config.agents.minor_agent.demand_pattern
+        if (
+            demand_pattern is None
+            and config.scenario.minor_policy == _config.MinorPolicy.FIXED
+        ):
+            raise ValueError("Demand pattern must be provided for fixed minor policy")
+
         return cls(
             config.agents,
             actions_space,
@@ -49,6 +54,7 @@ class MinorAgents:
             state_space,
             config.scenario.aggregation_method,
             config.scenario.minor_policy,
+            np.array(demand_pattern, dtype=np.float32) if demand_pattern else None,
         )
 
     @classmethod
@@ -211,3 +217,18 @@ class MinorAgents:
         self, states: npt.NDArray[np.float32], bins: npt.NDArray[np.float32]
     ) -> npt.NDArray[np.int32]:
         return np.digitize(states, bins, right=True)
+
+    def sample_from_demand_pattern(
+        self, hour: int, seed: int | None = None, std: float | None = None
+    ) -> npt.NDArray[np.float32]:
+        base = self.demand_pattern[hour]
+        if std is None:
+            std = base / 10
+        demand = np.zeros((self.num_agents,), dtype=np.float32)
+        generator = np.random.default_rng(seed)
+        for i in range(self.num_agents):
+            demand[i] = min(
+                max(0, generator.normal(base, std)),
+                self.max_demand,
+            )
+        return demand
