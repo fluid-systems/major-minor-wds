@@ -9,11 +9,7 @@ import major_minor_wds.config as _config
 from major_minor_wds import utils
 from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 
-PumpState: TypeAlias = tuple[npt.NDArray[np.float32], int]
-TankState: TypeAlias = tuple[npt.NDArray[np.float32], int]
-MajorStates: TypeAlias = tuple[list[PumpState], list[TankState]]
 MinorStates: TypeAlias = tuple[npt.NDArray[np.float32], ...]
-MajorActions: TypeAlias = tuple[tuple[int, ...], tuple[int, ...]]
 MinorActions: TypeAlias = npt.NDArray[np.int32]
 
 

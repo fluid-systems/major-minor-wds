@@ -14,27 +14,7 @@ from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 PumpState: TypeAlias = tuple[npt.NDArray[np.float32], int]
 TankState: TypeAlias = tuple[npt.NDArray[np.float32], int]
 MajorStates: TypeAlias = tuple[list[PumpState], list[TankState]]
-MinorStates: TypeAlias = tuple[npt.NDArray[np.float32], ...]
 MajorActions: TypeAlias = tuple[tuple[int, ...], tuple[int, ...]]
-MinorActions: TypeAlias = npt.NDArray[np.int32]
-
-
-@dataclasses.dataclass
-class PumpStateBounds:
-    q_min: float
-    q_max: float
-    h_min: float
-    h_max: float
-    n_min: float
-    n_max: float
-
-    @property
-    def lower_bound(self) -> npt.NDArray[np.float32]:
-        return np.array([self.q_min, self.h_min, self.n_min], dtype=np.float32)
-
-    @property
-    def upper_bound(self) -> npt.NDArray[np.float32]:
-        return np.array([self.q_max, self.h_max, self.n_max], dtype=np.float32)
 
 
 @dataclasses.dataclass
@@ -42,14 +22,14 @@ class MajorAgent:
     config: _config.AgentConfig
     action_space: Tuple
     state_space: Tuple
-    pump_state_bounds: dict[str, PumpStateBounds]
+    pumps: list[_pump.Pump]
 
     @classmethod
     def from_config(cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv) -> Self:
         action_space = cls._get_action_space(config)
-        pump_state_bounds = cls._get_pump_state_bounds(config, wn_env)
-        state_space = cls._get_state_space(config, pump_state_bounds)
-        return cls(config.agents, action_space, state_space, pump_state_bounds)
+        pumps = list(wn_env.pumps.values())
+        state_space = cls._get_state_space(config, pumps)
+        return cls(config.agents, action_space, state_space, pumps)
 
     @classmethod
     def _get_action_space(cls, config: _config.EnvConfig) -> Tuple:
@@ -73,73 +53,38 @@ class MajorAgent:
 
     @classmethod
     def _get_state_space(
-        cls, config: _config.EnvConfig, pump_state_bounds: dict[str, PumpStateBounds]
+        cls, config: _config.EnvConfig, pumps: list[_pump.Pump]
     ) -> Tuple:
-        pump_state_spaces = cls._get_pump_state_spaces(config, pump_state_bounds)
+        pump_state_spaces = cls._get_pump_state_spaces(config, pumps)
         tank_state_spaces = cls._get_tank_state_spaces(config)
         return Tuple([pump_state_spaces, tank_state_spaces])
 
     @classmethod
     def _get_pump_state_spaces(
-        cls, config: _config.EnvConfig, pump_state_bounds: dict[str, PumpStateBounds]
+        cls, config: _config.EnvConfig, pumps: list[_pump.Pump]
     ) -> Tuple:
-        return Tuple(
-            [
-                cls._get_pump_state_space(pump_id, config, pump_state_bounds)
-                for pump_id in config.wn_env.pump_names
-            ]
-        )
+        return Tuple([cls._get_pump_state_space(config, pump) for pump in pumps])
 
     @classmethod
     def _get_pump_state_space(
         cls,
-        pump_id: str,
         config: _config.EnvConfig,
-        pump_state_bounds: dict[str, PumpStateBounds],
+        pump: _pump.Pump,
     ) -> Tuple:
         if config.agents.normalize_observations:
             low = np.full((3,), config.agents.normalization_lower_bound)
             high = np.full((3,), config.agents.normalization_upper_bound)
         else:
-            low = pump_state_bounds[pump_id].lower_bound
-            high = pump_state_bounds[pump_id].upper_bound
+            low = pump.lower_bound
+            high = pump.upper_bound
 
-        pump_config_name = config.wn_env.pump_config_mapping[pump_id]
-        n_states = config.wn_env.pump_configs[pump_config_name].num_curves + 1
+        n_states = len(pump.pump_curves) + 1
         return Tuple(
             [
                 Box(low=low, high=high, shape=(3,)),
                 Discrete(n_states),
             ],
         )
-
-    @classmethod
-    def _get_pump_state_bounds(
-        cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
-    ) -> dict[str, PumpStateBounds]:
-        return {
-            pump_id: cls._get_pump_state_bound(
-                wn_env,
-                pump_id,
-                config.agents.minor_agent.demand_state.max,
-            )
-            for pump_id in config.wn_env.pump_names
-        }
-
-    @classmethod
-    def _get_pump_state_bound(
-        cls,
-        wn_env: WaterNetworkEnv,
-        pump_id: str,
-        max_demand_per_junction: float,
-    ) -> PumpStateBounds:
-        q_max = wn_env.get_max_pump_flow_rate(pump_id, max_demand_per_junction)
-        q_min = wn_env.get_min_pump_flow_rate(pump_id)
-        h_max = wn_env.get_max_pump_head(pump_id)
-        h_min = wn_env.get_min_pump_head(pump_id)
-        n_max = 1
-        n_min = 0
-        return PumpStateBounds(q_min, q_max, h_min, h_max, n_min, n_max)
 
     @classmethod
     def _get_tank_state_spaces(cls, config: _config.EnvConfig) -> Tuple:
@@ -186,8 +131,8 @@ class MajorAgent:
         if self.config.normalize_observations:
             pump_state = utils.normalize(
                 pump_state,
-                self.pump_state_bounds[pump.name].lower_bound,
-                self.pump_state_bounds[pump.name].upper_bound,
+                pump.lower_bound,
+                pump.upper_bound,
                 self.config.normalization_upper_bound,
                 self.config.normalization_lower_bound,
             )

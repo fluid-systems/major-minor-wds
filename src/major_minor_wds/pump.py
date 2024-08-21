@@ -344,6 +344,38 @@ class Pump:
             pump_curve.min_power_consumption for pump_curve in self.pump_curves.values()
         )
 
+    @property
+    def min_flow_rate(self) -> float:
+        return 0.0
+
+    @property
+    def max_flow_rate(self) -> float:
+        return self.max_speed_curve.head_flow_rate_curve.x_max
+
+    @property
+    def min_head(self) -> float:
+        return 0.0
+
+    @property
+    def max_head(self) -> float:
+        return self.max_speed_curve.zero_flow_head
+
+    @property
+    def min_efficiency(self) -> float:
+        return 0.0
+
+    @property
+    def max_efficiency(self) -> float:
+        return 1.0
+
+    @property
+    def lower_bound(self) -> npt.NDArray[np.float32]:
+        return np.array([self.min_flow_rate, self.min_head, self.min_efficiency])
+
+    @property
+    def upper_bound(self) -> npt.NDArray[np.float32]:
+        return np.array([self.max_flow_rate, self.max_head, self.max_efficiency])
+
     def get_efficiency(self, pump_curve: str, q: float) -> float:
         return self.pump_curves[pump_curve].get_efficiency(q)
 
