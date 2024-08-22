@@ -204,7 +204,7 @@ class WaterNetworkEnv:
 
     def step(
         self,
-        actions_minor: np.ndarray,
+        actions_minor: npt.NDArray[np.float32],
         actions_major: tuple[np.ndarray, np.ndarray],
         time_step: int | None = None,
     ) -> None:
@@ -240,7 +240,7 @@ class WaterNetworkEnv:
 
     def apply_actions(
         self,
-        minor_actions: np.ndarray,
+        minor_actions: npt.NDArray[np.float32],
         major_actions: tuple[np.ndarray, np.ndarray],
         time_step: int,
     ) -> None:
@@ -303,14 +303,20 @@ class WaterNetworkEnv:
         _datetime = self.get_datetime(time)
         return _datetime.time()
 
+    def get_total_hours(self, time: int | None = None) -> int:
+        if time is None:
+            time = self.time
+        return int(time // 3600)
+
     ### methods for junctions ###
     def set_expected_demand(
-        self, junction: wntr.network.Junction, expected_demand: float
+        self, junction: wntr.network.Junction, expected_demand: np.float32
     ) -> None:
         junction.demand_timeseries_list.clear()
         junction.demand_timeseries_list.append(
             wntr.network.elements.TimeSeries(
-                base=expected_demand, model=wntr.network.elements.Registry(self.wn)
+                base=expected_demand.item(),
+                model=wntr.network.elements.Registry(self.wn),
             )
         )
         junction._demand = expected_demand
@@ -318,7 +324,7 @@ class WaterNetworkEnv:
     def set_expected_demands(
         self,
         junctions: list[wntr.network.Junction],
-        expected_demands: list[float],
+        expected_demands: npt.NDArray[np.float32],
         time_step: int,
     ) -> None:
         rows = 2 if self.time == 0 else 1
@@ -527,7 +533,7 @@ class WaterNetworkEnv:
 
     def get_pump_best_efficiencies(self) -> npt.NDArray[np.float32]:
         return np.array(
-            [pump.n_max_global for pump in self.pumps.values()],
+            [pump.get_best_global_efficiency() for pump in self.pumps.values()],
             dtype=np.float32,
         )
 

@@ -74,7 +74,9 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
     def _sample_minor_actions(self) -> MinorActions:
         if self.wn_env.get_day_time().minute != 0:
             return self._actions_minor
-        self._actions_minor = self.minor_agents.sample_from_demand_pattern()
+        self._actions_minor = self.minor_agents.sample_from_demand_pattern(
+            self.wn_env.get_total_hours()
+        )
         return self._actions_minor
 
     def _get_reward(

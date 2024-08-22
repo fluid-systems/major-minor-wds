@@ -229,8 +229,12 @@ class PumpCurve:
         return self.efficiency_curve(q)
 
     def get_power_consumption(self, q: ArrayOrFloat) -> ArrayOrFloat:
+        # TODO rethink how to handle edges
+        n = self.efficiency_curve(q)
+        if np.isclose(n, 0, atol=1e-3).any():
+            n += 1e-5
         return OperatingPoint(
-            q, self.head_flow_rate_curve(q), self.efficiency_curve(q)
+            q, self.head_flow_rate_curve(q), n
         ).compute_power_consumption()
 
     def plot_head_flow_rate_curve(self, ax: plt.Axes | None = None) -> None:
@@ -366,6 +370,7 @@ class Pump:
 
     @property
     def max_efficiency(self) -> float:
+        # upper bound foe efficiency not the best efficiency for the pump
         return 1.0
 
     @property
@@ -375,6 +380,11 @@ class Pump:
     @property
     def upper_bound(self) -> npt.NDArray[np.float32]:
         return np.array([self.max_flow_rate, self.max_head, self.max_efficiency])
+
+    def get_best_global_efficiency(self) -> float:
+        return max(
+            pump_curve.best_op.efficiency for pump_curve in self.pump_curves.values()
+        )
 
     def get_efficiency(self, pump_curve: str, q: float) -> float:
         return self.pump_curves[pump_curve].get_efficiency(q)

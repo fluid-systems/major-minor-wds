@@ -91,6 +91,7 @@ class Reward:
             -1,
         )
         self._log.append(f"Power consumption cost: {cost:.3f}")
+        # TODO fix nan in power consumption
         self._cumulative_reward += self.config.power_consumption_cost_factor * cost
 
     def compute_tank_level_too_low(self, tank_levels: npt.NDArray[np.float32]) -> None:

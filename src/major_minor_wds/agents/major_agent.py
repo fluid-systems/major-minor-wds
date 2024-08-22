@@ -124,9 +124,10 @@ class MajorAgent:
         if init:
             return np.array([0, 0, 1], dtype=np.float32), 0
         q, h = wn_env.get_pump_operating_point(pump, log_step)
-        q = max(0, q)
-        h = max(0, h)
+        q = min(max(0, q), pump.max_flow_rate)
+        h = min(max(0, h), pump.max_head)
         n = wn_env.get_pump_efficiency(pump, log_step)
+        n = min(max(0, n), 1)
         pump_state = np.array([q, h, n], dtype=np.float32)
         if self.config.normalize_observations:
             pump_state = utils.normalize(
