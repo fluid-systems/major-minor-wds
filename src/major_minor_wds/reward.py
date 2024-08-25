@@ -1,22 +1,10 @@
 import dataclasses
-import enum
 from typing import Self
 
 import numpy as np
 import numpy.typing as npt
 
 import major_minor_wds.config as _config
-
-
-class CostFactorNames(enum.StrEnum):
-    DEMAND_COST_FACTOR = "demand_cost_factor"
-    UNFEASIBLE_SIMULATION_COST_FACTOR = "unfeasible_simulation_cost_factor"
-    EFFICIENCY_COST_FACTOR = "efficiency_cost_factor"
-    BETTER_EFFICIENCY_AVAILABLE_COST_FACTOR = "better_efficiency_available_cost_factor"
-    TANK_FILLED_RATIO_TOO_LOW_COST_FACTOR = "tank_filled_ratio_too_low_cost_factor"
-    POWER_CONSUMPTION_COST_FACTOR = "power_consumption_cost_factor"
-    PUMP_SWITCHING_SPEED_COST_FACTOR = "pump_switching_speed_cost_factor"
-    TANK_SWITCHING_COST_FACTOR = "tank_switching_cost_factor"
 
 
 @dataclasses.dataclass

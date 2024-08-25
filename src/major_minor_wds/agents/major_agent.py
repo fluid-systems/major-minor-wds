@@ -22,7 +22,7 @@ class MajorAgent:
     config: _config.AgentConfig
     action_space: Tuple
     state_space: Tuple
-    pumps: list[_pump.Pump]
+    pumps: list[_pump.Pump]  # TODO remove ?
 
     @classmethod
     def from_config(cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv) -> Self:

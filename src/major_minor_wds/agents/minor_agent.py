@@ -36,13 +36,7 @@ class MinorAgents:
         actions_space = cls._get_minor_action_space(config)
         single_agent_state_space = cls._get_minor_state_spaces(config)
         state_space = cls._get_mean_field_state_spaces(config)
-        demand_pattern = config.agents.minor_agent.demand_pattern
-        if (
-            demand_pattern is None
-            and config.scenario.minor_policy == _config.MinorPolicy.FIXED
-        ):
-            raise ValueError("Demand pattern must be provided for fixed minor policy")
-
+        demand_pattern = cls._get_demand_pattern(config)
         return cls(
             config.agents,
             actions_space,
@@ -50,8 +44,20 @@ class MinorAgents:
             state_space,
             config.scenario.aggregation_method,
             config.scenario.minor_policy,
-            np.array(demand_pattern, dtype=np.float32) if demand_pattern else None,
+            demand_pattern,
         )
+
+    @classmethod
+    def _get_demand_pattern(
+        cls, config: _config.EnvConfig
+    ) -> npt.NDArray[np.float32] | None:
+        if config.scenario.minor_policy != _config.MinorPolicy.FIXED:
+            return None
+        if config.agents.minor_agent.demand_pattern is not None:
+            return np.array(config.agents.minor_agent.demand_pattern, dtype=np.float32)
+        total_hours = int(config.simulation.stop_time / 3600)
+        time = np.arange(0, total_hours, dtype=np.float32)
+        return np.abs(np.sin(np.pi / 24 * time))
 
     @classmethod
     def _get_minor_action_space(cls, config: _config.EnvConfig) -> Discrete:
@@ -134,6 +140,8 @@ class MinorAgents:
             case _config.AggregationMethod.MEAN_FIELD:
                 return self._get_mean_field(state, state_config)
             case _config.AggregationMethod.LOCAL_MEAN_FIELD:
+                raise NotImplementedError
+            case _config.AggregationMethod.LOCAL_SUM:
                 raise NotImplementedError
             case _:
                 raise ValueError("Invalid aggregation method")

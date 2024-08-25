@@ -428,11 +428,11 @@ if __name__ == "__main__":
     base_pump_curves = [(0, 70), (0.06, 50), (0.1, 30)]
     base_pump_curves = [(0, 90), (30 / 1_000, 70), (50 / 1_000, 30)]
     base_pump_curves = [(0, 90), (30 / 1_000, 50), (40 / 1_000, 10)]
-
+    base_pump_curves = [(0.095, 77.83)]
     pump_config = _config.PumpConfig(
         name="1",
         base_curve_points=base_pump_curves,
-        q_bep=0.023,
+        q_bep=0.095,
         n_bep=0.8,
         n_0=0.1,
         n_lower_curves=5,
