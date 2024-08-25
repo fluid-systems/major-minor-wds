@@ -7,10 +7,12 @@ import wntr
 def remove_initial_settings(wn: wntr.network.WaterNetworkModel) -> None:
     for name in wn.control_name_list:
         wn.remove_control(name)
-
     for name in wn.pump_name_list:
         wn.remove_curve(name)
+    for _, tank in wn.tanks():
+        tank.min_level = 0.0
     for _, valve in wn.valves():
+        valve.initial_status = 1
         valve._internal_status, valve._user_status = 1, 1
 
 

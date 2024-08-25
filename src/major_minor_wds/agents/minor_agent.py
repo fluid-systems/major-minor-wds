@@ -217,7 +217,7 @@ class MinorAgents:
     def sample_from_demand_pattern(
         self, hour: int, seed: int | None = None, std: float | None = None
     ) -> npt.NDArray[np.float32]:
-        base = self.demand_pattern[hour]
+        base = self.demand_pattern[hour] * self.max_demand
         if std is None:
             std = base / 10
         demand = np.zeros((self.num_agents,), dtype=np.float32)

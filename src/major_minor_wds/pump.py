@@ -143,8 +143,13 @@ class Curve:
     c: float
     definition: CurveFunction
     x_max: float = 1
+    x_min: float = 0
 
     def __call__(self, x: ArrayOrFloat) -> ArrayOrFloat:
+        if isinstance(x, np.ndarray):
+            x = np.clip(x, a_min=self.x_min, a_max=self.x_max)
+        else:
+            x = max(self.x_min, min(self.x_max, x))
         return self.definition(x, self.a, self.b, self.c)
 
     def get_points(self) -> tuple[npt.NDArray[np.float32], npt.NDArray[np.float32]]:
@@ -155,12 +160,12 @@ class Curve:
     def get_x_points(self) -> npt.NDArray[np.float32]:
         return np.linspace(0, self.x_max, 50)
 
-    def plot(self, ax: plt.Axes | None = None) -> None:
+    def plot(self, ax: plt.Axes | None = None, **kwargs) -> None:
         if ax is None:
             fig = plt.figure()
             ax = fig.add_subplot(111)
         x, y = self.get_points()
-        ax.plot(x, y)
+        ax.plot(x, y, **kwargs)
 
 
 @dataclasses.dataclass
@@ -217,6 +222,18 @@ class PumpCurve:
     def min_power_consumption(self) -> float:
         return self.get_min_power_consumption()
 
+    @property
+    def q_bep(self) -> float:
+        return self.best_op.flow_rate
+
+    @property
+    def h_bep(self) -> float:
+        return self.best_op.head
+
+    @property
+    def n_bep(self) -> float:
+        return self.best_op.efficiency
+
     def get_max_power_consumption(self) -> float:
         q = np.linspace(0, self.head_flow_rate_curve.x_max, 100)
         p = self.get_power_consumption(q)
@@ -229,25 +246,22 @@ class PumpCurve:
         return self.efficiency_curve(q)
 
     def get_power_consumption(self, q: ArrayOrFloat) -> ArrayOrFloat:
-        # TODO rethink how to handle edges
-        n = self.efficiency_curve(q)
-        if np.isclose(n, 0, atol=1e-3).any():
-            n += 1e-5
+        n = self.get_efficiency(q)
         return OperatingPoint(
             q, self.head_flow_rate_curve(q), n
         ).compute_power_consumption()
 
-    def plot_head_flow_rate_curve(self, ax: plt.Axes | None = None) -> None:
+    def plot_head_flow_rate_curve(self, ax: plt.Axes | None = None, **kwargs) -> None:
         if ax is None:
             fig = plt.figure()
             ax = fig.add_subplot(111)
-        self.head_flow_rate_curve.plot(ax)
+        self.head_flow_rate_curve.plot(ax, **kwargs)
 
-    def plot_efficiency_curve(self, ax: plt.Axes | None = None) -> None:
+    def plot_efficiency_curve(self, ax: plt.Axes | None = None, **kwargs) -> None:
         if ax is None:
             fig = plt.figure()
             ax = fig.add_subplot(111)
-        self.efficiency_curve.plot(ax)
+        self.efficiency_curve.plot(ax, **kwargs)
 
     def plot_power_consumption(self, ax: plt.Axes | None = None) -> None:
         if ax is None:
@@ -401,18 +415,18 @@ class Pump:
 
 if __name__ == "__main__":
     base_pump_curves = [(0, 120), (30 / 1_000, 110), (70 / 1_000, 30)]
-    base_pump_curves = [(0, 90), (30 / 1_000, 50), (40 / 1_000, 10)]
-    base_pump_curves = [(0, 90), (30 / 1_000, 70), (50 / 1_000, 30)]
     base_pump_curves = [(0, 70), (0.06, 50), (0.1, 30)]
+    base_pump_curves = [(0, 90), (30 / 1_000, 70), (50 / 1_000, 30)]
+    base_pump_curves = [(0, 90), (30 / 1_000, 50), (40 / 1_000, 10)]
 
     pump_config = _config.PumpConfig(
         name="1",
         base_curve_points=base_pump_curves,
-        q_bep=0.08,
+        q_bep=0.023,
         n_bep=0.8,
-        n_0=0.05,
+        n_0=0.1,
         n_lower_curves=5,
-        n_higher_curves=5,
+        n_higher_curves=3,
         increment=0.1,
     )
     pump = Pump.from_pump_config(None, pump_config)

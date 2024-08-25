@@ -1,9 +1,9 @@
 from typing import Any, TypeAlias
 
 import gymnasium as gym
-import numpy as np
 from gymnasium.core import ActType, ObsType
 from gymnasium.spaces import Tuple
+import numpy as np
 
 from major_minor_wds.environment.base_env import (
     BaseEnv,
@@ -47,15 +47,33 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
         obs = self.get_observations(init=True)
         return obs, {}
 
-    def get_observations(self, init: bool = False) -> _ObsType:
-        minor_obs = self.minor_agents.get_aggregated_states(self.wn_env, init=init)
-        major_obs = self.major_agent.get_states(self.wn_env, init=init)
+    def get_observations(
+        self, log_step: int | None = None, init: bool = False
+    ) -> _ObsType:
+        minor_obs = self.minor_agents.get_aggregated_states(
+            self.wn_env, log_step=log_step, init=init
+        )
+        major_obs = self.major_agent.get_states(
+            self.wn_env, log_step=log_step, init=init
+        )
         return minor_obs, major_obs
 
     def step(self, actions: ActType) -> tuple[_ObsType, float, bool, dict[str, Any]]:
         actions_major = self._extract_major_actions(actions)
         actions_minor = self._sample_minor_actions()
-        self.wn_env.step(actions_minor, actions_major, self.config.step_size)
+        succeeded = self.wn_env.step(
+            actions_minor, actions_major, self.config.step_size
+        )
+        if not succeeded:
+            # See https://discuss.ray.io/t/multi-agent-truncateds-vs-terminateds/12088
+            terminated = True
+            truncated = False
+            reward = (
+                self.reward.compute_simulation_did_not_converge_cost()
+                .display(self.wn_env.get_formatted_datetime())
+                .collect()
+            )
+            return None, reward, terminated, truncated, {}
         obs = self.get_observations()
         reward = self._get_reward(
             self.minor_agents.get_states(self.wn_env, self.wn_env.log_step - 1),

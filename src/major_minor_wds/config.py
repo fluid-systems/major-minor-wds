@@ -76,6 +76,7 @@ class WaterNetworkEnvConfig(BaseConfig):
 
 
 class RewardConfig(BaseConfig):
+    simulation_did_not_converge_cost_factor: float = 10.0
     demand_cost_factor: float = 0.0
     unfeasible_simulation_cost_factor: float = 0.0
     efficiency_cost_factor: float = 0.0
@@ -122,8 +123,8 @@ class MinorAgentConfig(BaseConfig):
     num_agents: int
     n_desired_demand_bins: int
     time_step: int = 3600
-    initial_max_demand: float = 0.01
     demand_pattern: list[float] | None = None
+    junctions_to_exclude: list[str] | None = None
 
     @property
     def demand_state(self) -> MinorStateConfig:
@@ -167,3 +168,7 @@ class EnvConfig(BaseConfig):
     @property
     def step_size(self) -> int:
         return min(self.agents.minor_agent.time_step, self.agents.major_agent.time_step)
+
+    @property
+    def steps_per_episode(self) -> int:
+        return int(self.simulation.stop_time / self.step_size)

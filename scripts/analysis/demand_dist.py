@@ -12,6 +12,6 @@ base = junction.demand_timeseries_list.base_demand_list()
 mul = junction.demand_timeseries_list.pattern_list()[0].multipliers
 demand = base * mul
 for _, pattern in wn.patterns():
-    plt.plot(pattern.multipliers)
+    plt.plot(pattern.multipliers * base)
 plt.show()
 print(demand)

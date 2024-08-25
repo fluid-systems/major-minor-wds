@@ -8,67 +8,28 @@ from ray.rllib.policy.policy import Policy
 from ray.tune.analysis import ExperimentAnalysis
 from ray.tune.registry import register_env
 
-from major_minor_wds.major_env import WaterNetworkM3FCEnv
-from major_minor_wds.wn_env import WaterNetworkEnv
-
-ROOT_DIR = pl.Path(__file__).parents[1]
-DATA_DIR = ROOT_DIR / "data"
-RESULT_DIR = ROOT_DIR / ".results"
+import major_minor_wds.common as co
+import major_minor_wds.config as _config
+from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
 
 logging.basicConfig(level=logging.DEBUG)
 
 if __name__ == "__main__":
-    pump_points = [
-        (0.05, 21.56),
-        (0.07, 42.26),
-        (0.08, 55.20),
-        (0.09, 69.85),
-        (0.095, 77.83),
-        (0.1, 86.24),
-        (0.105, 95.08),
-        (0.11, 104.35),
-        (0.115, 114.05),
-        (0.12, 124.18),
-    ]
+    env_config = _config.EnvConfig.from_json_path(co.CONFIG_DIR / "base_scenario.json")
 
     def env_creator(env_config):
-        return WaterNetworkM3FCEnv(env_config)
+        return BaseScenarioEnv(env_config)
 
-    register_env("MajorEnv", env_creator)
+    register_env("BaseScenarioEnv", env_creator)
 
-    stop_time = 24 * 3600 * 7  # one episode is one week
-    major_time_step = int(3600 / 10)  # major agents are updated every 10 minutes
-    minor_time_step = 3600  # minor agents are updated every hour
-    steps_per_episode = int(stop_time / major_time_step)  # 1680 steps per episode
-    env_config = {
-        "class": WaterNetworkEnv,
-        "network_file": DATA_DIR / "networks/Net1.inp",
-        "pump_curves": pump_points,
-        "q_bep_global": 0.095,
-        "n_bep_global": 0.9,
-        "major_time_step": major_time_step,
-        "minor_time_step": minor_time_step,
-        "stop_time": stop_time,
-        "max_demand": 0.01,
-        "aggregate_demand": True,
-        "demand_cost_factor": 2.0,
-        "unfeasible_simulation_cost_factor": 2.0,
-        "efficiency_cost_factor": 1.0,
-        "better_efficiency_available_cost_factor": 0.0,
-        "tank_filled_ratio_too_low_cost_factor": 1.0,
-        "power_consumption_cost_factor": 1.0,
-        "pump_switching_speed_cost_factor": 0.1,
-        "tank_switching_cost_factor": 0.1,
-        "normalize_observations": True,
-    }
-
+    steps_per_episode = env_config.steps_per_episode
     train_batch_size = int(steps_per_episode * 10)
     sgd_minibatch_size = int(train_batch_size / 5)
     num_env_runners = 10
     num_envs_per_env_runner = 1
     config = (
         PPOConfig()
-        .environment(env="MajorEnv", env_config=env_config)
+        .environment(env="BaseScenarioEnv", env_config=env_config.model_dump())
         .framework("torch")
         .resources()
         .env_runners(
@@ -78,7 +39,7 @@ if __name__ == "__main__":
                 steps_per_episode
             ),  # see https://github.com/ray-project/ray/issues/10179
             batch_mode="complete_episodes",
-            sample_timeout_s=600,
+            sample_timeout_s=600 * 2,
         )
         .training(
             train_batch_size=train_batch_size,
@@ -98,7 +59,7 @@ if __name__ == "__main__":
                 [1_200_000, 0.01],
                 [1_300_000, 0],
             ],
-            model={"fcnet_hiddens": [128, 128], "fcnet_activation": "tanh"},
+            model={"fcnet_hiddens": [256, 256], "fcnet_activation": "tanh"},
         )
     )
 
@@ -106,12 +67,12 @@ if __name__ == "__main__":
         "PPO",
         param_space=config.to_dict(),
         run_config=air.RunConfig(
-            stop={"training_iteration": 400},
+            stop={"training_iteration": 500},
             checkpoint_config=air.CheckpointConfig(
                 checkpoint_at_end=True,
                 checkpoint_frequency=1,
             ),
-            storage_path=RESULT_DIR,
+            storage_path=co.RESULTS_DIR,
         ),
     )
 

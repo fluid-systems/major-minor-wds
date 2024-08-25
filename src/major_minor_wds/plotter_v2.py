@@ -4,11 +4,13 @@ import pathlib as pl
 from collections.abc import Iterator
 from typing import Self
 
+import matplotlib.lines as mlines
 import matplotlib.pyplot as plt
 import numpy as np
 import wntr
 
-import major_minor_wds.env.wn_env_v2 as wn_env
+import major_minor_wds.environment.wn_env_v2 as wn_env
+import major_minor_wds.pump as _pump
 
 
 @dataclasses.dataclass
@@ -55,7 +57,10 @@ class ResultPlotter:
         return self
 
     def plot_tank_level(
-        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+        self,
+        tank_names: list[str] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -64,7 +69,8 @@ class ResultPlotter:
             fig = ax.figure
 
         colors = self._get_colors(len(self.wn_env.tanks))
-        for tank in self.wn_env.tanks:
+        tanks = self._get_tanks(tank_names)
+        for tank in tanks:
             color = next(colors)
             tank_level = [
                 self.wn_env.recorder.get_tank_level(tank, i)
@@ -95,7 +101,10 @@ class ResultPlotter:
         return self
 
     def plot_tank_filled_ratio(
-        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+        self,
+        tank_names: list[str] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -103,8 +112,9 @@ class ResultPlotter:
         else:
             fig = ax.figure
 
+        tanks = self._get_tanks(tank_names)
         colors = self._get_colors(len(self.wn_env.tanks))
-        for tank in self.wn_env.tanks:
+        for tank in tanks:
             color = next(colors)
             tank_filled_ratio = [
                 self.wn_env.get_tank_filled_ratio(tank, i)
@@ -131,7 +141,10 @@ class ResultPlotter:
         return self
 
     def plot_pump_efficiency(
-        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+        self,
+        pump_name: list[str] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -139,8 +152,9 @@ class ResultPlotter:
         else:
             fig = ax.figure
 
-        colors = self._get_colors(len(self.wn_env.pumps))
-        for pump in self.wn_env.pumps:
+        pumps = self._get_pumps(pump_name)
+        colors = self._get_colors(len(pumps))
+        for pump in pumps:
             color = next(colors)
             pump_efficiency = [
                 self.wn_env.get_pump_efficiency(pump, i)
@@ -170,29 +184,59 @@ class ResultPlotter:
         return self
 
     def plot_pump_curves_with_op(
-        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+        self,
+        pump_name: list[str] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+        title: str | None = None,
     ) -> Self:
-        return self
         _combined = ax is not None
         if ax is None:
             fig, ax = plt.subplots()
         else:
             fig = ax.figure
-        ax.scatter(
-            [
-                self.wn_env.recorder.get_operation_point_of_pump(self.wn_env.pump, i)[0]
+        pumps = self._get_pumps(pump_name)
+        for pump in pumps:
+            op_points = [
+                self.wn_env.recorder.get_operation_point_of_pump(pump.pump, i)
                 for i in range(self.len_results)
-            ],
-            [
-                self.wn_env.recorder.get_operation_point_of_pump(self.wn_env.pump, i)[1]
-                for i in range(self.len_results)
-            ],
-        )
-        for pump_curve_name in self.wn_env.pump_curves.pump_curves:
-            self.wn_env.pump.pump_curve_name = str(pump_curve_name)
-            wntr.graphics.plot_pump_curve(self.wn_env.pump, ax=ax)
+            ]
+            flow_rate = [op_point[0] for op_point in op_points]
+            head = [op_point[1] for op_point in op_points]
+            ax.scatter(flow_rate, head)
+            for i, pump_curve in enumerate(pump.pump_curves.values()):
+                pump_curve.plot_head_flow_rate_curve(ax)
+                ax.scatter(
+                    [pump_curve.q_bep],
+                    [pump_curve.h_bep],
+                    label=pump_curve.name,
+                    marker="x",
+                    color="black",
+                    zorder=11,
+                )
+            bep_label = mlines.Line2D(
+                [],
+                [],
+                color="black",
+                marker="x",
+                linestyle="None",
+                markersize=10,
+                label="BEP",
+            )
+            op_label = mlines.Line2D(
+                [],
+                [],
+                color="black",
+                marker="o",
+                linestyle="None",
+                fillstyle="none",
+                markersize=10,
+                label="Betriebspunkt",
+            )
+            plt.legend(handles=[bep_label, op_label])
         ax.set_xlabel("FLOW RATE in $m^3/s$")
         ax.set_ylabel("HEAD in $m$")
+        ax.set_title(title)
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_curves_with_op.png")
             return self
@@ -201,7 +245,10 @@ class ResultPlotter:
         return self
 
     def plot_pump_flow_rate(
-        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+        self,
+        pump_names: list[str] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -209,8 +256,9 @@ class ResultPlotter:
         else:
             fig = ax.figure
 
-        colors = self._get_colors(len(self.wn_env.pumps))
-        for pump in self.wn_env.pumps:
+        pumps = self._get_pumps(pump_names)
+        colors = self._get_colors(len(pumps))
+        for pump in pumps:
             color = next(colors)
             flow_rate = [
                 self.wn_env.recorder.get_flow_rate(pump.name, i)
@@ -239,7 +287,10 @@ class ResultPlotter:
         return self
 
     def plot_pump_head(
-        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+        self,
+        pump_names: list[str] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -247,11 +298,12 @@ class ResultPlotter:
         else:
             fig = ax.figure
 
-        colors = self._get_colors(len(self.wn_env.pumps))
-        for pump in self.wn_env.pumps:
+        pumps = self._get_pumps(pump_names)
+        colors = self._get_colors(len(pumps))
+        for pump in pumps:
             color = next(colors)
             head = [
-                self.wn_env.recorder.get_operation_point_of_pump(pump, i)[1]
+                self.wn_env.recorder.get_operation_point_of_pump(pump.pump, i)[1]
                 for i in range(self.len_results)
             ]
             ax.plot(
@@ -276,40 +328,12 @@ class ResultPlotter:
             plt.show()
         return self
 
-    # def plot_efficiency_curves_with_op(
-    #     self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
-    # ) -> Self:
-    #     _combined = ax is not None
-    #     if ax is None:
-    #         fig, ax = plt.subplots()
-    #     else:
-    #         fig = ax.figure
-
-    #     flow_rates = [
-    #         self.wn_env.recorder.get_flow_rate(self.wn_env.pump.name, i)
-    #         for i in range(self.len_results)
-    #     ]
-    #     pump_efficiency = [
-    #         self.wn_env.get_pump_efficiency(i) for i in range(self.len_results)
-    #     ]
-    #     ax.scatter(flow_rates, pump_efficiency)
-    #     for pump_curve in self.wn_env.pump_curves.pump_curves.values():
-    #         q, n = self._compute_efficiency_curve(
-    #             pump_curve.q_bep, pump_curve.n_max, pump_curve.zero_head_flow_rate
-    #         )
-    #         ax.plot(q, n, label=pump_curve.name)
-    #     ax.set_xlabel("FLOW RATE in $m^3/s$")
-    #     ax.set_ylabel("PUMP EFFICIENCY")
-    #     ax.legend()
-    #     if save_dir is not None and not _combined:
-    #         fig.savefig(save_dir / "efficiency_curves_with_op.png")
-    #         return self
-    #     if not _combined:
-    #         plt.show()
-    #     return self
-
-    def plot_power_consumption(
-        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    def plot_efficiency_curves_with_op(
+        self,
+        pump_names: list[str] | None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+        title: str | None = None,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -317,8 +341,45 @@ class ResultPlotter:
         else:
             fig = ax.figure
 
-        colors = self._get_colors(len(self.wn_env.pumps))
-        for pump in self.wn_env.pumps:
+        pumps = self._get_pumps(pump_names)
+        for pump in pumps:
+            flow_rates = [
+                self.wn_env.recorder.get_flow_rate(pump.name, i)
+                for i in range(self.len_results)
+            ]
+            pump_efficiency = [
+                self.wn_env.get_pump_efficiency(pump, i)
+                for i in range(self.len_results)
+            ]
+            ax.scatter(flow_rates, pump_efficiency)
+            for pump_curve in pump.pump_curves.values():
+                pump_curve.plot_efficiency_curve(ax)
+        ax.set_xlabel("FLOW RATE in $m^3/s$")
+        ax.set_ylabel("PUMP EFFICIENCY")
+        if title is not None:
+            ax.set_title(title)
+        if save_dir is not None and not _combined:
+            fig.savefig(save_dir / "efficiency_curves_with_op.png")
+            return self
+        if not _combined:
+            plt.show()
+        return self
+
+    def plot_power_consumption(
+        self,
+        pump_names: list[str] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+    ) -> Self:
+        _combined = ax is not None
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+
+        pumps = self._get_pumps(pump_names)
+        colors = self._get_colors(len(pumps))
+        for pump in pumps:
             color = next(colors)
             power_consumption = [
                 self.wn_env.get_pump_power_consumption(pump, i) / 1000
@@ -346,27 +407,28 @@ class ResultPlotter:
             plt.show()
         return self
 
-    def plot_tank_and_pump_status(
-        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    def plot_tank_status(
+        self,
+        tank_names: list[str] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
     ) -> Self:
-        return self
         _combined = ax is not None
         if ax is None:
             fig, ax = plt.subplots()
         else:
             fig = ax.figure
-        ax.plot(
-            self.wn_env.recorder.hours_timestamps,
-            self.wn_env.recorder.tank_status,
-            drawstyle="steps-pre",
-            label="Tank",
-        )
-        ax.plot(
-            self.wn_env.recorder.hours_timestamps,
-            self.wn_env.recorder.pump_status,
-            drawstyle="steps-pre",
-            label="Pump",
-        )
+
+        tanks = self._get_tanks(tank_names)
+        for tank in tanks:
+            idx_ = self.wn_env.tank_index_mapping[tank.name]
+            status = [status[idx_] for status in self.wn_env.recorder.tank_status]
+            ax.plot(
+                self.wn_env.recorder.hours_timestamps,
+                status,
+                drawstyle="steps-pre",
+                label="Tank",
+            )
         ax.set_xticks(
             range(
                 0,
@@ -386,7 +448,7 @@ class ResultPlotter:
 
     def plot_expected_demand(
         self,
-        junctions: list[str] | str | None = None,
+        junction_names: list[str] | None = None,
         ax: plt.Axes | None = None,
         save_dir: pl.Path | None = None,
     ) -> Self:
@@ -396,18 +458,16 @@ class ResultPlotter:
         else:
             fig = ax.figure
 
-        junctions = [junctions] if isinstance(junctions, str) else junctions
-        junctions = self.wn_env.junction_names if junctions is None else junctions
-
+        junctions = self._get_junctions(junction_names)
         colors = self._get_colors(len(junctions))
         for junction in junctions:
             color = next(colors)
             expected_demand = [
-                self.wn_env.recorder.get_expected_demand(junction, i)
+                self.wn_env.recorder.get_expected_demand(junction.name, i)
                 for i in range(self.len_results)
             ]
             actual_demand = [
-                self.wn_env.recorder.get_demand(junction, i)
+                self.wn_env.recorder.get_demand(junction.name, i)
                 for i in range(self.len_results)
             ]
             ax.plot(
@@ -575,17 +635,6 @@ class ResultPlotter:
         cmap = plt.get_cmap("tab10", num_colors)  # You can use 'tab20', 'viridis', etc.
         yield from [cmap(i) for i in range(num_colors)]
 
-    def _compute_efficiency_curve(
-        self, q_bep: float, n_max: float, q_max: float
-    ) -> tuple:
-        q = np.linspace(0, q_max, 50)
-        n = n_max / q_bep * (2 - q / q_bep) * q
-        return q, n
-
-    # def plot_network(self, save_d) -> Self:
-    #     wntr.graphics.plot_network(self.wn_env.wn)
-    #     return self
-
     def _plot_rewards(self, reward: list[float]) -> Self:
         fig = plt.figure()
         plt.plot(self.wn_env.recorder.hours_timestamps[:-1], reward)
@@ -593,3 +642,32 @@ class ResultPlotter:
         plt.ylabel("REWARD")
         plt.show()
         return self
+
+    def _get_pumps(self, pump_name: list[str] | None = None) -> list[_pump.Pump]:
+        return (
+            list(self.wn_env.pumps.values())
+            if pump_name is None
+            else [pump for name, pump in self.wn_env.pumps.items() if name in pump_name]
+        )
+
+    def _get_tanks(
+        self, tank_names: list[str] | None = None
+    ) -> list[wntr.network.elements.Tank]:
+        return (
+            self.wn_env.tanks
+            if tank_names is None
+            else [tank for tank in self.wn_env.tanks if tank.name in tank_names]
+        )
+
+    def _get_junctions(
+        self, junction_names: list[str] | None = None
+    ) -> list[wntr.network.elements.Junction]:
+        return (
+            self.wn_env.junctions
+            if junction_names is None
+            else [
+                junction
+                for junction in self.wn_env.junctions
+                if junction.name in junction_names
+            ]
+        )

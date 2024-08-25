@@ -19,8 +19,8 @@ MinorActions: TypeAlias = npt.NDArray[np.int32]
 
 
 class BaseEnv:
-    def __init__(self, env_config: _config.EnvConfig) -> None:
-        self.config = env_config
+    def __init__(self, env_config: dict[str, Any]) -> None:
+        self.config = _config.EnvConfig(**env_config)
         self.wn_env: WaterNetworkEnv = WaterNetworkEnv.from_env_config(
             self.config.wn_env
         )

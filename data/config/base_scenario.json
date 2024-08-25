@@ -22,12 +22,12 @@
                         30
                     ]
                 ],
-                "q_bep": 0.075,
+                "q_bep": 0.078,
                 "n_bep": 0.8,
                 "n_0": 0.1,
-                "n_lower_curves": 5,
+                "n_lower_curves": 3,
                 "n_higher_curves": 5,
-                "increment": 0.01
+                "increment": 0.1
             },
             "9": {
                 "name": "9",
@@ -45,12 +45,12 @@
                         30
                     ]
                 ],
-                "q_bep": 0.04,
+                "q_bep": 0.03,
                 "n_bep": 0.8,
                 "n_0": 0.1,
-                "n_lower_curves": 5,
-                "n_higher_curves": 5,
-                "increment": 0.01
+                "n_lower_curves": 6,
+                "n_higher_curves": 2,
+                "increment": 0.1
             },
             "10": {
                 "name": "10",
@@ -72,8 +72,8 @@
                 "n_bep": 0.8,
                 "n_0": 0.1,
                 "n_lower_curves": 5,
-                "n_higher_curves": 5,
-                "increment": 0.01
+                "n_higher_curves": 3,
+                "increment": 0.1
             },
             "11": {
                 "name": "11",
@@ -88,15 +88,15 @@
                     ],
                     [
                         0.04,
-                        30
+                        10
                     ]
                 ],
-                "q_bep": 0.03,
+                "q_bep": 0.023,
                 "n_bep": 0.8,
                 "n_0": 0.1,
                 "n_lower_curves": 5,
-                "n_higher_curves": 5,
-                "increment": 0.01
+                "n_higher_curves": 3,
+                "increment": 0.1
             }
         },
         "pump_config_mapping": {
@@ -122,7 +122,7 @@
             "states": {
                 "demand": {
                     "min": 0.0,
-                    "max": 0.01,
+                    "max": 0.0015,
                     "n_bins": 11,
                     "method_to_call": "get_demand_of_junctions"
                 },
@@ -137,7 +137,6 @@
             "num_agents": 388,
             "n_desired_demand_bins": 11,
             "time_step": 3600,
-            "initial_max_demand": 0.01,
             "demand_pattern": [
                 0.61842105,
                 0.45394737,
@@ -310,7 +309,7 @@
             ]
         },
         "major_agent": {
-            "time_step": 360
+            "time_step": 720
         },
         "multi_agent": true
     },

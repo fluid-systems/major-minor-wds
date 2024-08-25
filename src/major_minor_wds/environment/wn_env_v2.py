@@ -1,14 +1,16 @@
 import dataclasses
 import datetime
 import enum
+from functools import cached_property
 import pathlib as pl
 from typing import Literal, Self
-
 import numpy as np
+
 import numpy.typing as npt
 import pandas as pd
 import wntr
 import wntr.metrics.economic
+import wntr.sim.results
 
 import major_minor_wds.config as _config
 import major_minor_wds.pump as _pump
@@ -172,19 +174,19 @@ class WaterNetworkEnv:
             env_config.pump_config_mapping,
         )
 
-    @property
+    @cached_property
     def junctions(self) -> list[wntr.network.Junction]:
         return [junction[1] for junction in self.wn.junctions()]
 
-    @property
+    @cached_property
     def junction_names(self) -> list[str]:
         return [junction.name for junction in self.junctions]
 
-    @property
+    @cached_property
     def pump_index_mapping(self) -> dict[str, int]:
         return {pump_name: i for i, pump_name in enumerate(self.pumps)}
 
-    @property
+    @cached_property
     def tank_index_mapping(self) -> dict[str, int]:
         return {tank.name: i for i, tank in enumerate(self.tanks)}
 
@@ -207,7 +209,7 @@ class WaterNetworkEnv:
         actions_minor: npt.NDArray[np.float32],
         actions_major: tuple[np.ndarray, np.ndarray],
         time_step: int | None = None,
-    ) -> None:
+    ) -> bool:
         """Performs a step in the water network environment.
 
         Args:
@@ -224,8 +226,11 @@ class WaterNetworkEnv:
         self.log_step += 1
         self.apply_actions(actions_minor, actions_major, time_step)
         network_results = self.perform_simulation_step(time_step)
+        if network_results.error_code == wntr.sim.results.ResultsStatus.error:
+            return False
         self.time += time_step
         self.record_results(network_results, pump_curves, tank_status, time_step)
+        return True
 
     def perform_simulation_step(self, time_step: int) -> wntr.sim.SimulationResults:
         self.wn.options.hydraulic.required_pressure = 30
