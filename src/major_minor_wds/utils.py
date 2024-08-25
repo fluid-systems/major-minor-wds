@@ -1,6 +1,6 @@
 from typing import TypeVar
+
 import numpy as np
-import scipy.optimize
 import wntr
 
 

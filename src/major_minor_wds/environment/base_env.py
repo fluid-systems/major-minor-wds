@@ -21,9 +21,7 @@ MinorActions: TypeAlias = npt.NDArray[np.int32]
 class BaseEnv:
     def __init__(self, env_config: dict[str, Any]) -> None:
         self.config = _config.EnvConfig(**env_config)
-        self.wn_env: WaterNetworkEnv = WaterNetworkEnv.from_env_config(
-            self.config.wn_env
-        )
+        self.wn_env: WaterNetworkEnv = WaterNetworkEnv.from_config(self.config)
         self.major_agent = MajorAgent.from_config(self.config, self.wn_env)
         self.minor_agents = MinorAgents.from_config(self.config)
         self.reward = Reward(self.config.reward)

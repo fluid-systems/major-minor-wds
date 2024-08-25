@@ -29,19 +29,35 @@ class InitialState(enum.Enum):
     RANDOM = "random"
 
 
+class OutageEventType(enum.Enum):
+    DAILY = "daily"
+    ONCE = "once"
+
+
 class BaseConfig(pydantic.BaseModel):
     class Config:
         extra = "forbid"
 
 
+class PumpOutageConfig(BaseConfig):
+    max_curve: int
+
+
+class PipeOutageConfig(BaseConfig):
+    affected_pipes: list[str]
+
+
 class OutageConfig(BaseConfig):
-    active: bool = False
+    event_type: OutageEventType
+    start_time: int  # The time of the outage event in seconds.
+    pump_max_curve: dict[str, int] | None = None
+    pipe_affected_pipes: list[str] | None = None
 
 
 class Scenario(BaseConfig):
     minor_policy: MinorPolicy
     aggregation_method: AggregationMethod
-    outage: OutageConfig = OutageConfig()
+    outage: OutageConfig | None = None
 
 
 class PumpConfig(BaseConfig):

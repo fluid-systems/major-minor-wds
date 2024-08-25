@@ -1,6 +1,6 @@
 import dataclasses
 from functools import cached_property
-from typing import Generic, Protocol, Self, TypeVar
+from typing import Any, Generic, Protocol, Self, TypeVar
 
 import numpy as np
 import numpy.typing as npt
@@ -270,6 +270,16 @@ class PumpCurve:
         x = self.head_flow_rate_curve.get_x_points()
         y = self.get_power_consumption(x)
         ax.plot(x, y)
+
+    def __lt__(self, other: Any) -> bool:
+        if not isinstance(other, PumpCurve):
+            return ValueError
+        return self.best_op.flow_rate < other.best_op.flow_rate
+
+    def __le__(self, other: Any) -> bool:
+        if not isinstance(other, PumpCurve):
+            return ValueError
+        return self.best_op.flow_rate <= other.best_op.flow_rate
 
 
 @dataclasses.dataclass

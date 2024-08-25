@@ -73,7 +73,7 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
                 .display(self.wn_env.get_formatted_datetime())
                 .collect()
             )
-            return None, reward, terminated, truncated, {}
+            return self.observation_space.sample(), reward, terminated, truncated, {}
         obs = self.get_observations()
         reward = self._get_reward(
             self.minor_agents.get_states(self.wn_env, self.wn_env.log_step - 1),

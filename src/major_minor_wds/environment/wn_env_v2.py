@@ -108,6 +108,7 @@ class WaterNetworkEnv:
     recorder: Recorder
     time: int = 0
     log_step: int = 0
+    outage_config: _config.OutageConfig | None = None
 
     @classmethod
     def from_file(
@@ -115,6 +116,7 @@ class WaterNetworkEnv:
         wn_path: pl.Path,
         pump_configs: dict[str, _config.PumpConfig],
         pump_config_mappings: dict[str, str],
+        outage_config: _config.OutageConfig | None = None,
     ) -> Self:
         wn = wntr.network.WaterNetworkModel(wn_path)
 
@@ -164,14 +166,16 @@ class WaterNetworkEnv:
             recorder=Recorder(),
             tank_pipes=tank_pipes,
             tanks=tanks,
+            outage_config=outage_config,
         )
 
     @classmethod
-    def from_env_config(cls, env_config: _config.WaterNetworkEnvConfig) -> Self:
+    def from_config(cls, env_config: _config.EnvConfig) -> Self:
         return cls.from_file(
-            env_config.network_file,
-            env_config.pump_configs,
-            env_config.pump_config_mapping,
+            env_config.wn_env.network_file,
+            env_config.wn_env.pump_configs,
+            env_config.wn_env.pump_config_mapping,
+            env_config.scenario.outage,
         )
 
     @cached_property
@@ -220,19 +224,21 @@ class WaterNetworkEnv:
         """
         pump_curves, tank_status = actions_major
         if self.log_step == 0:
-            self.record_initial_values(pump_curves, tank_status)
+            self._record_initial_values(pump_curves, tank_status)
         if time_step is None:
             time_step = 3600
         self.log_step += 1
         self.apply_actions(actions_minor, actions_major, time_step)
-        network_results = self.perform_simulation_step(time_step)
+        if self._is_outage_active():
+            self.apply_outage()
+        network_results = self._perform_simulation_step(time_step)
         if network_results.error_code == wntr.sim.results.ResultsStatus.error:
             return False
         self.time += time_step
-        self.record_results(network_results, pump_curves, tank_status, time_step)
+        self._record_results(network_results, pump_curves, tank_status, time_step)
         return True
 
-    def perform_simulation_step(self, time_step: int) -> wntr.sim.SimulationResults:
+    def _perform_simulation_step(self, time_step: int) -> wntr.sim.SimulationResults:
         self.wn.options.hydraulic.required_pressure = 30
         self.wn.options.hydraulic.minimum_pressure = 5
         self.wn.options.hydraulic.pressure_exponent = 0.5
@@ -250,11 +256,48 @@ class WaterNetworkEnv:
         time_step: int,
     ) -> None:
         pump_curves, tank_status = major_actions
-        self.set_speed_for_pumps(pump_curves)
+        self.set_pump_speeds(pump_curves)
         self.set_status_for_tanks(tank_status)
         self.set_expected_demands(self.junctions, minor_actions, time_step)
 
-    def record_results(
+    def _is_outage_active(self) -> bool:
+        match self.outage_config.event_type:
+            case _config.OutageEventType.DAILY:
+                return self.get_day_time().hour >= self.outage_config.start_time
+            case _config.OutageEventType.ONCE:
+                return self.get_total_hours() >= self.outage_config.start_time
+
+    def _apply_outage(self) -> None:
+        self._apply_outage_to_pumps()
+        self._apply_outage_to_pipes()
+
+    def _apply_outage_to_pumps(self) -> None:
+        if self.outage_config.pump_max_curve is None:
+            return
+        for pump_name, max_speed in self.outage_config.pump_max_curve.items():
+            self._apply_outage_to_pump(pump_name, max_speed)
+
+    def _apply_outage_to_pump(self, pump_name: str, max_speed: int) -> None:
+        wntr_pump: wntr.network.elements.HeadPump = self.pumps[pump_name].pump
+        current_curve_name = wntr_pump.pump_curve_name
+        current_curve = self.pumps[pump_name].pump_curves[current_curve_name]
+        max_curve_name = f"{pump_name}_{max_speed}"
+        max_curve = self.pumps[pump_name].pump_curves[max_curve_name]
+        if current_curve > max_curve:
+            self.set_pump_speed(wntr_pump, max_speed)
+
+    def _apply_outage_to_pipes(self) -> None:
+        if self.outage_config.pipe_affected_pipes is None:
+            return
+        for pipe_name in self.outage_config.pipe_affected_pipes:
+            self._apply_outage_to_pipe(pipe_name)
+
+    def _apply_outage_to_pipe(self, pipe_name: str) -> None:
+        pipe: wntr.network.elements.Pipe = self.wn.get_link(pipe_name)
+        control = wntr.network.controls.ControlAction(pipe, "status", 0)
+        control.run_control_action()
+
+    def _record_results(
         self,
         network_results: wntr.sim.SimulationResults,
         pump_curves: np.ndarray,
@@ -266,9 +309,9 @@ class WaterNetworkEnv:
         self.recorder.tank_status.append(list(tank_status))
         self.recorder.timestamps.append(self.time)
         self.recorder.time_step.append(time_step)
-        self.record_total_water_consumption()
+        self._record_total_water_consumption()
 
-    def record_initial_values(
+    def _record_initial_values(
         self, pump_curves: np.ndarray, tank_status: np.ndarray
     ) -> None:
         self.recorder.timestamps.append(0)
@@ -279,7 +322,7 @@ class WaterNetworkEnv:
         }
         self.recorder.time_step.append(0)
 
-    def record_total_water_consumption(self) -> None:
+    def _record_total_water_consumption(self) -> None:
         for junction in self.junctions:
             self.recorder.water_consumption_of_junctions[junction.name].append(
                 self.recorder.water_consumption_of_junctions[junction.name][-1]
@@ -494,7 +537,7 @@ class WaterNetworkEnv:
 
     ### methods for pumps ###
 
-    def set_speed_for_pumps(self, pump_curve: np.ndarray) -> None:
+    def set_pump_speeds(self, pump_curve: np.ndarray) -> None:
         for pump, curve in zip(self.pumps.values(), pump_curve, strict=True):
             self.set_pump_speed(pump.pump, curve)
 
