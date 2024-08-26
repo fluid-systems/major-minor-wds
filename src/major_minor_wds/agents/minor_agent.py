@@ -4,6 +4,7 @@ from typing import Self, TypeAlias
 import numpy as np
 import numpy.typing as npt
 from gymnasium.spaces import Box, Discrete, Tuple
+from ray.rllib.utils.spaces.space_utils import flatten_to_single_ndarray
 
 import major_minor_wds.config as _config
 from major_minor_wds import utils
@@ -236,3 +237,6 @@ class MinorAgents:
                 self.max_demand,
             )
         return demand
+
+    def flatten_obs(self, obs: MinorStates) -> npt.NDArray[np.float32]:
+        return flatten_to_single_ndarray(obs)
