@@ -1,18 +1,14 @@
 from typing import Any, TypeAlias
 
 import gymnasium as gym
-from gymnasium.core import ActType, ObsType
-from gymnasium.spaces import Tuple
 import numpy as np
 import numpy.typing as npt
+from gymnasium.core import ActType, ObsType
+from gymnasium.spaces import Tuple
 
-from major_minor_wds.environment.base_env import (
-    BaseEnv,
-    MajorActions,
-    MajorStates,
-    MinorActions,
-    MinorStates,
-)
+from major_minor_wds.agents.major_agent import MajorActions, MajorStates
+from major_minor_wds.agents.minor_agent import MinorActions, MinorStates
+from major_minor_wds.environment.base_env import BaseEnv
 
 _ObsType: TypeAlias = tuple[MinorStates, MajorStates]
 _ActType: TypeAlias = MajorActions
@@ -35,8 +31,8 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
 
     def flatten_obs(self, obs: ObsType) -> npt.NDArray[np.float32]:
         minor_obs, major_obs = obs
-        flattened_major_obs = self.major_agent.flatten_obs(major_obs)
         flattened_minor_obs = self.minor_agents.flatten_obs(minor_obs)
+        flattened_major_obs = self.major_agent.flatten_obs(major_obs)
         return np.concatenate([flattened_minor_obs, flattened_major_obs])
 
     def reset(

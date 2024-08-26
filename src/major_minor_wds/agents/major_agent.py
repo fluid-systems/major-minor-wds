@@ -202,6 +202,7 @@ class MajorAgent:
         tank_filled_ratio, tank_status = tank_state
         _, tank_status_space = tank_state_space
         tank_status_one_hot = np.zeros((tank_status_space.n,), dtype=np.float32)
+        tank_status_one_hot[tank_status] = 1
         return np.concatenate(
             [tank_filled_ratio, tank_status_one_hot], dtype=np.float32
         )

@@ -72,7 +72,7 @@ if __name__ == "__main__":
                 checkpoint_at_end=True,
                 checkpoint_frequency=1,
             ),
-            storage_path=co.RESULTS_DIR,
+            storage_path=co.RESULT_DIR,
         ),
     )
 

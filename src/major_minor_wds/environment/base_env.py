@@ -1,21 +1,14 @@
-from typing import Any, TypeAlias
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
 import major_minor_wds.common as co
 import major_minor_wds.config as _config
-from major_minor_wds.agents.major_agent import MajorAgent
-from major_minor_wds.agents.minor_agent import MinorAgents
+from major_minor_wds.agents.major_agent import MajorAgent, MajorStates
+from major_minor_wds.agents.minor_agent import MinorActions, MinorAgents, MinorStates
 from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 from major_minor_wds.reward import Reward
-
-PumpState: TypeAlias = tuple[npt.NDArray[np.float32], int]
-TankState: TypeAlias = tuple[npt.NDArray[np.float32], int]
-MajorStates: TypeAlias = tuple[tuple[PumpState, ...], tuple[TankState, ...]]
-MinorStates: TypeAlias = tuple[npt.NDArray[np.float32], ...]
-MajorActions: TypeAlias = tuple[tuple[int, ...], tuple[int, ...]]
-MinorActions: TypeAlias = npt.NDArray[np.int32]
 
 
 class BaseEnv:
