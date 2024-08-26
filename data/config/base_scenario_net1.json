@@ -1,0 +1,62 @@
+{
+    "scenario": {
+        "minor_policy": "fixed",
+        "aggregation_method": "sum"
+    },
+    "wn_env": {
+        "network_file": "Net1.inp",
+        "pump_configs": {
+            "1": {
+                "name": "1",
+                "base_curve_points": [
+                    [
+                        0.095,
+                        77.83
+                    ]
+                ],
+                "q_bep": 0.095,
+                "n_bep": 0.8,
+                "n_0": 0.1,
+                "n_lower_curves": 5,
+                "n_higher_curves": 5,
+                "increment": 0.1
+            }
+        },
+        "pump_config_mapping": {
+            "9": "1"
+        },
+        "n_tanks": 1
+    },
+    "simulation": {
+        "stop_time": 86400
+    },
+    "agents": {
+        "minor_agent": {
+            "states": {
+                "demand": {
+                    "min": 0.0,
+                    "max": 0.01,
+                    "n_bins": 11,
+                    "method_to_call": "get_demand_of_junctions"
+                }
+            },
+            "num_agents": 9,
+            "n_desired_demand_bins": 11,
+            "time_step": 3600
+        },
+        "major_agent": {
+            "time_step": 360
+        },
+        "multi_agent": false
+    },
+    "reward": {
+        "demand_cost_factor": 2.0,
+        "unfeasible_simulation_cost_factor": 1.0,
+        "efficiency_cost_factor": 1.0,
+        "better_efficiency_available_cost_factor": 0.0,
+        "tank_filled_ratio_too_low_cost_factor": 1.0,
+        "power_consumption_cost_factor": 1.0,
+        "pump_switching_speed_cost_factor": 0.2,
+        "tank_switching_cost_factor": 0.2
+    }
+}

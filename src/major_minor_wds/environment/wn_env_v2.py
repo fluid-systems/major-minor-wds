@@ -230,7 +230,7 @@ class WaterNetworkEnv:
         self.log_step += 1
         self.apply_actions(actions_minor, actions_major, time_step)
         if self._is_outage_active():
-            self.apply_outage()
+            self._apply_outage()
         network_results = self._perform_simulation_step(time_step)
         if network_results.error_code == wntr.sim.results.ResultsStatus.error:
             return False
@@ -261,6 +261,8 @@ class WaterNetworkEnv:
         self.set_expected_demands(self.junctions, minor_actions, time_step)
 
     def _is_outage_active(self) -> bool:
+        if self.outage_config is None:
+            return False
         match self.outage_config.event_type:
             case _config.OutageEventType.DAILY:
                 return self.get_day_time().hour >= self.outage_config.start_time
