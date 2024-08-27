@@ -244,6 +244,54 @@ class ResultPlotter:
             plt.show()
         return self
 
+    def plot_desired_and_actual_pump_curve(
+        self,
+        pump_names: list[str] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+        title: str | None = None,
+    ) -> Self:
+        _combined = ax is not None
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+
+        pumps = self._get_pumps(pump_names)
+        colors = self._get_colors(len(pumps))
+        for pump in pumps:
+            color = next(colors)
+            actual_pump_curve = [
+                int(self.wn_env.get_pump_curve(pump, i))
+                for i in range(self.len_results)
+            ]
+            desired_pump_curve = [
+                int(self.wn_env.get_desired_pump_curve(pump, i))
+                for i in range(self.len_results)
+            ]
+            ax.plot(
+                self.wn_env.recorder.hours_timestamps,
+                actual_pump_curve,
+                label="Actual",
+                c=color,
+            )
+            ax.plot(
+                self.wn_env.recorder.hours_timestamps,
+                desired_pump_curve,
+                label="Desired",
+                linestyle="--",
+                c=color,
+            )
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("PUMP CURVE")
+        ax.set_title(title)
+        if save_dir is not None and not _combined:
+            fig.savefig(save_dir / "pump_curves_actual_desired.png")
+            return self
+        if not _combined:
+            plt.show()
+        return self
+
     def plot_pump_flow_rate(
         self,
         pump_names: list[str] | None = None,

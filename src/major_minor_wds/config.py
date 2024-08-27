@@ -11,25 +11,25 @@ import pydantic
 import major_minor_wds.common as co
 
 
-class MinorPolicy(enum.Enum):
+class MinorPolicy(enum.StrEnum):
     FIXED = "fixed"
     COOPERATIVE = "cooperative"
     EGOISTIC = "egoistic"
 
 
-class AggregationMethod(enum.Enum):
+class AggregationMethod(enum.StrEnum):
     MEAN_FIELD = "mean_field"
     SUM = "sum"
     LOCAL_MEAN_FIELD = "local_mean_field"
     LOCAL_SUM = "local_sum"
 
 
-class InitialState(enum.Enum):
+class InitialState(enum.StrEnum):
     ZERO = "zero"
     RANDOM = "random"
 
 
-class OutageEventType(enum.Enum):
+class OutageEventType(enum.StrEnum):
     DAILY = "daily"
     ONCE = "once"
 
@@ -39,25 +39,39 @@ class BaseConfig(pydantic.BaseModel):
         extra = "forbid"
 
 
-class PumpOutageConfig(BaseConfig):
+class Outage(BaseConfig):
+    event_type: OutageEventType
+    start_time: int  # in seconds
+
+    def is_active(self, daily_hours: int, total_hours: int) -> bool:
+        start_time_in_hours = int(self.start_time / 3600)
+        if self.event_type == OutageEventType.ONCE:
+            return start_time_in_hours <= total_hours
+        return start_time_in_hours <= daily_hours
+
+
+class PumpOutageConfig(Outage):
+    pump_name: str
     max_curve: int
 
+    @property
+    def max_curve_name(self) -> str:
+        return f"{self.pump_name}_{self.max_curve}"
 
-class PipeOutageConfig(BaseConfig):
-    affected_pipes: list[str]
+
+class PipeOutageConfig(Outage):
+    pipe_name: str
 
 
 class OutageConfig(BaseConfig):
-    event_type: OutageEventType
-    start_time: int  # The time of the outage event in seconds.
-    pump_max_curve: dict[str, int] | None = None
-    pipe_affected_pipes: list[str] | None = None
+    pump_outages: list[PumpOutageConfig] = []
+    pipe_outages: list[PipeOutageConfig] = []
 
 
 class Scenario(BaseConfig):
     minor_policy: MinorPolicy
     aggregation_method: AggregationMethod
-    outage: OutageConfig | None = None
+    outage: OutageConfig = OutageConfig()
 
 
 class PumpConfig(BaseConfig):
@@ -85,6 +99,10 @@ class WaterNetworkEnvConfig(BaseConfig):
     @classmethod
     def get_path(cls, file_name: Any) -> pl.Path:
         return co.NETWORK_DIR / file_name
+
+    @pydantic.field_serializer("network_file")
+    def serialize_path(self, path: pl.Path) -> str:
+        return path.name
 
     @property
     def pump_names(self) -> list[str]:

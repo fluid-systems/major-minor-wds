@@ -10,8 +10,8 @@ from major_minor_wds.wn_env import WaterNetworkEnv
 import major_minor_wds.common as co
 
 
-NETWORK_PATH = co.NETWORK_DIR / "CTOWN.inp"
 NETWORK_PATH = co.NETWORK_DIR / "Net1.inp"
+NETWORK_PATH = co.NETWORK_DIR / "CTOWN.inp"
 
 
 wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
