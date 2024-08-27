@@ -44,6 +44,7 @@ class Recorder:
     pump_curve: list[list[str]] = dataclasses.field(default_factory=list)
     pump_curve_desired: list[list[str]] = dataclasses.field(default_factory=list)
     tank_status: list[list[int]] = dataclasses.field(default_factory=list)
+    tank_status_desired: list[list[int]] = dataclasses.field(default_factory=list)
     timestamps: list[int] = dataclasses.field(default_factory=list)
     time_step: list[int] = dataclasses.field(default_factory=list)
 
@@ -102,6 +103,9 @@ class Recorder:
         head_end_node = self.get_head(pump.end_node_name, log_step)
         delta_head = head_end_node - head_start_node
         return flow_rate, delta_head
+
+    def get_link_status(self, link_name: str, log_step: int) -> int:
+        return self.status[log_step][link_name].iloc[-1]
 
 
 @dataclasses.dataclass
@@ -200,6 +204,10 @@ class WaterNetworkEnv:
     def tank_index_mapping(self) -> dict[str, int]:
         return {tank.name: i for i, tank in enumerate(self.tanks)}
 
+    @cached_property
+    def tank_pipes_index_mapping(self) -> dict[str, int]:
+        return {tank_pipe.name: i for i, tank_pipe in enumerate(self.tank_pipes)}
+
     @property
     def is_new_day(self) -> bool:
         return (self.time / 3600) % 24 == 0
@@ -221,14 +229,16 @@ class WaterNetworkEnv:
         time_step: int | None = None,
     ) -> bool:
         """Performs a step in the water network environment."""
-        desired_pump_curves, tank_status = actions_major
+        desired_pump_curves, desired_tank_status = actions_major
         if self.log_step == 0:
-            self._record_initial_values(desired_pump_curves, tank_status)
+            self._record_initial_values(desired_pump_curves, desired_tank_status)
         if time_step is None:
             time_step = 3600
         self.log_step += 1
         self.apply_actions(actions_minor, actions_major, time_step)
-        actual_pump_curves = self._apply_outages(desired_pump_curves)
+        actual_pump_curves, actual_tank_status = self._apply_outages(
+            desired_pump_curves, desired_tank_status
+        )
         network_results = self._perform_simulation_step(time_step)
         if network_results.error_code == wntr.sim.results.ResultsStatus.error:
             return False
@@ -237,7 +247,8 @@ class WaterNetworkEnv:
             network_results,
             desired_pump_curves,
             actual_pump_curves,
-            tank_status,
+            desired_tank_status,
+            actual_tank_status,
             time_step,
         )
         return True
@@ -264,14 +275,18 @@ class WaterNetworkEnv:
         self.set_status_for_tanks(tank_status)
         self.set_expected_demands(self.junctions, minor_actions, time_step)
 
-    def _apply_outages(self, desired_pump_curves: tuple[int, ...]) -> tuple[int, ...]:
+    def _apply_outages(
+        self, desired_pump_curves: tuple[int, ...], desired_tank_status: tuple[int, ...]
+    ) -> tuple[tuple[int, ...], tuple[int, ...]]:
         active_pump_outages = self._get_active_outages(self.outage_config.pump_outages)
         actual_pump_curves = self._apply_outages_to_pumps(
             active_pump_outages, desired_pump_curves
         )
         active_pipe_outages = self._get_active_outages(self.outage_config.pipe_outages)
-        self._apply_outages_to_pipes(active_pipe_outages)
-        return actual_pump_curves
+        actual_tank_status = self._apply_outages_to_pipes(
+            active_pipe_outages, desired_tank_status
+        )
+        return actual_pump_curves, actual_tank_status
 
     def _get_active_outages(
         self, outages: list[PumpOrPipeOutage]
@@ -312,10 +327,17 @@ class WaterNetworkEnv:
         return desired_pump_curve
 
     def _apply_outages_to_pipes(
-        self, pipe_outages: list[_config.PipeOutageConfig]
+        self,
+        pipe_outages: list[_config.PipeOutageConfig],
+        desired_tank_status: tuple[int, ...],
     ) -> None:
+        actual_tank_status = list(desired_tank_status)
         for pipe_outage in pipe_outages:
+            idx_ = self.tank_pipes_index_mapping.get(pipe_outage.pipe_name)
+            if idx_ is not None:
+                actual_tank_status[idx_] = 0
             self._apply_outage_to_pipe(pipe_outage)
+        return tuple(actual_tank_status)
 
     def _apply_outage_to_pipe(self, pipe_outage: _config.PipeOutageConfig) -> None:
         pipe: wntr.network.elements.Pipe = self.wn.get_link(pipe_outage.pipe_name)
@@ -327,7 +349,8 @@ class WaterNetworkEnv:
         network_results: wntr.sim.SimulationResults,
         desired_pump_curves: tuple[int, ...],
         actual_pump_curves: tuple[int, ...],
-        tank_status: tuple[int, ...],
+        desired_tank_status: tuple[int, ...],
+        actual_tank_status: tuple[int, ...],
         time_step: int,
     ) -> None:
         self.recorder.add(network_results)
@@ -335,7 +358,8 @@ class WaterNetworkEnv:
         self.recorder.pump_curve_desired.append(
             [str(p_c) for p_c in desired_pump_curves]
         )
-        self.recorder.tank_status.append(list(tank_status))
+        self.recorder.tank_status.append(list(actual_tank_status))
+        self.recorder.tank_status_desired.append(list(desired_tank_status))
         self.recorder.timestamps.append(self.time)
         self.recorder.time_step.append(time_step)
         self._record_total_water_consumption()
@@ -345,6 +369,7 @@ class WaterNetworkEnv:
     ) -> None:
         self.recorder.timestamps.append(0)
         self.recorder.tank_status.append(list(tank_status))
+        self.recorder.tank_status_desired.append(list(tank_status))
         self.recorder.pump_curve.append([str(p_c) for p_c in pump_curves])
         self.recorder.pump_curve_desired.append([str(p_c) for p_c in pump_curves])
         self.recorder.water_consumption_of_junctions = {

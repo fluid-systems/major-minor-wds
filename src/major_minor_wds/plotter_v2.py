@@ -7,6 +7,7 @@ from typing import Self
 import matplotlib.lines as mlines
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import wntr
 
 import major_minor_wds.environment.wn_env_v2 as wn_env
@@ -378,7 +379,7 @@ class ResultPlotter:
 
     def plot_efficiency_curves_with_op(
         self,
-        pump_names: list[str] | None,
+        pump_names: list[str] | None = None,
         ax: plt.Axes | None = None,
         save_dir: pl.Path | None = None,
         title: str | None = None,
@@ -679,6 +680,56 @@ class ResultPlotter:
             plt.show()
         return self
 
+    def plot_pipe_status(
+        self,
+        pipe_names: list[str] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+    ) -> Self:
+        _combined = ax is not None
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+
+        pipes = self._get_pipes(pipe_names)
+        colors = self._get_colors(len(pipes))
+        for pipe in pipes:
+            pipe_name = pipe.name
+            pipe_staus = [
+                self.wn_env.recorder.get_link_status(pipe_name, i)
+                for i in range(self.len_results)
+            ]
+            ax.plot(
+                self.wn_env.recorder.hours_timestamps,
+                pipe_staus,
+                drawstyle="steps-pre",
+                label=pipe_name,
+                c=next(colors),
+            )
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("STATUS")
+        ax.legend()
+        if save_dir is not None and not _combined:
+            fig.savefig(save_dir / "tank_filled_ratio.png")
+            return self
+        if not _combined:
+            plt.show()
+        return self
+
+    def animate_network(self, save_dir: pl.Path | None = None) -> Self:
+        head = pd.concat(self.wn_env.recorder.head)
+        status = pd.concat(self.wn_env.recorder.status)
+        anim = wntr.graphics.network_animation(
+            self.wn_env.wn,
+            node_attribute=head,
+            link_attribute=status,
+            add_colorbar=False,
+        )
+        if save_dir is not None:
+            anim.save(save_dir / "network_animation.gif")
+        return self
+
     def _get_colors(self, num_colors: int) -> Iterator[tuple[float, float, float]]:
         cmap = plt.get_cmap("tab10", num_colors)  # You can use 'tab20', 'viridis', etc.
         yield from [cmap(i) for i in range(num_colors)]
@@ -718,4 +769,16 @@ class ResultPlotter:
                 for junction in self.wn_env.junctions
                 if junction.name in junction_names
             ]
+        )
+
+    def _get_pipes(
+        self, pipe_names: list[str] | None = None
+    ) -> list[wntr.network.elements.Pipe]:
+        pipes: list[wntr.network.elements.Pipe] = [
+            pipe for _, pipe in self.wn_env.wn.pipes()
+        ]
+        return (
+            pipes
+            if pipe_names is None
+            else [pipe for pipe in pipes if pipe.name in pipe_names]
         )

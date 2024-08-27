@@ -14,12 +14,17 @@ cumulative_reward = 0
 while not done:
     assert env.observation_space.contains(obs)
     action = env.action_space.sample()
-    action = ((8,), (0,))
+    action = ((8,), (1,))
     obs, reward, done, _, info = env.step(action)
     cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")
 env.minor_agents.get_mean_fields(env.wn_env, init=True)
 plotter = ResultPlotter(env.wn_env)
-for pump in env.wn_env.pumps:
-    plotter.plot_desired_and_actual_pump_curve([pump], title=pump)
-plotter.plot_tank_filled_ratio()
+plotter.animate_network(co.PLOT_DIR)
+# plotter.plot_tank_status()
+# plotter.plot_pipe_status(["11", "12", "110"])
+# plotter.plot_pump_curves_with_op()
+# plotter.plot_efficiency_curves_with_op()
+# for pump in env.wn_env.pumps:
+#     plotter.plot_desired_and_actual_pump_curve([pump], title=pump)
+# plotter.plot_tank_filled_ratio()

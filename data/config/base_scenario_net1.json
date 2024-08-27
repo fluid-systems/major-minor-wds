@@ -6,9 +6,26 @@
             "pump_outages": [
                 {
                     "event_type": "once",
-                    "start_time": 36000,
+                    "start_time": 3600000,
                     "pump_name": "9",
                     "max_curve": 3
+                }
+            ],
+            "pipe_outages": [
+                {
+                    "event_type": "once",
+                    "start_time": 36000,
+                    "pipe_name": "11"
+                },
+                {
+                    "event_type": "once",
+                    "start_time": 39600,
+                    "pipe_name": "12"
+                },
+                {
+                    "event_type": "daily",
+                    "start_time": 7200,
+                    "pipe_name": "110"
                 }
             ]
         }
