@@ -55,7 +55,7 @@
         "n_tanks": 1
     },
     "simulation": {
-        "stop_time": 172800
+        "stop_time": 3600
     },
     "agents": {
         "minor_agent": {

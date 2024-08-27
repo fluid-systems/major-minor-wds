@@ -16,7 +16,7 @@ class BaseEnv:
         self.config = _config.EnvConfig(**env_config)
         self.wn_env: WaterNetworkEnv = WaterNetworkEnv.from_config(self.config)
         self.major_agent = MajorAgent.from_config(self.config, self.wn_env)
-        self.minor_agents = MinorAgents.from_config(self.config)
+        self.minor_agents = MinorAgents.from_config(self.config, self.wn_env)
         self.reward = Reward(self.config.reward)
 
     def _update_init_tank_levels(

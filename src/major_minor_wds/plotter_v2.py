@@ -717,18 +717,19 @@ class ResultPlotter:
             plt.show()
         return self
 
-    def animate_network(self, save_dir: pl.Path | None = None) -> Self:
-        head = pd.concat(self.wn_env.recorder.head)
-        status = pd.concat(self.wn_env.recorder.status)
-        anim = wntr.graphics.network_animation(
-            self.wn_env.wn,
-            node_attribute=head,
-            link_attribute=status,
-            add_colorbar=False,
-        )
-        if save_dir is not None:
-            anim.save(save_dir / "network_animation.gif")
-        return self
+    # def animate_network(self, save_dir: pl.Path | None = None) -> Self:
+    #     head = pd.concat(self.wn_env.recorder.head)
+    #     status = pd.concat(self.wn_env.recorder.status)
+    #     anim = wntr.graphics.network_animation(
+    #         self.wn_env.wn,
+    #         node_attribute=head,
+    #         link_attribute=status,
+    #         add_colorbar=False,
+    #     )
+    #     return anim
+    #     if save_dir is not None:
+    #         anim.save(save_dir / "network_animation.gif")
+    #     return self
 
     def _get_colors(self, num_colors: int) -> Iterator[tuple[float, float, float]]:
         cmap = plt.get_cmap("tab10", num_colors)  # You can use 'tab20', 'viridis', etc.

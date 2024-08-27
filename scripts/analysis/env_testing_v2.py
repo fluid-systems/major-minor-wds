@@ -1,7 +1,7 @@
 import major_minor_wds.common as co
 import major_minor_wds.config as _config
-from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
 import major_minor_wds.plotter_v2 as plotter
+from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
 
 env_config = _config.EnvConfig.from_json_path(
     co.CONFIG_DIR / "base_scenario_ctown.json"
@@ -17,7 +17,7 @@ cumulative_reward = 0
 while not done:
     assert env.observation_space.contains(obs)
     action = env.action_space.sample()
-    action = ((8, 8, 8, 1, 1, 1, 1, 1, 1, 1, 1), (0,) * 7)
+    action = ((8, 8, 8, 3, 3, 3, 3, 3, 3, 3, 3), (1,) * 7)
     obs, reward, done, _, info = env.step(action)
     cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")

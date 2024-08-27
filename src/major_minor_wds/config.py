@@ -34,6 +34,17 @@ class OutageEventType(enum.StrEnum):
     ONCE = "once"
 
 
+class DemandPatternSource(enum.StrEnum):
+    WNTR = "wntr"
+    CUSTOM = "custom"
+    DEFAULT = "default"
+
+
+class DemandPatternType(enum.StrEnum):
+    GENERAL = "general"
+    INDIVIDUAL = "individual"
+
+
 class BaseConfig(pydantic.BaseModel):
     class Config:
         extra = "forbid"
@@ -152,13 +163,20 @@ class MinorStateConfig(BaseConfig):
         ).astype(np.float32)
 
 
+class DemandConfig(BaseConfig):
+    demand_pattern_source: DemandPatternSource
+    general_demand_pattern: list[float] | None = None
+    individual_demand_pattern: dict[str, list[float]] | None = None
+    junctions_to_exclude: list[str] | None = None
+    deterministic: bool = False
+
+
 class MinorAgentConfig(BaseConfig):
     states: dict[str, MinorStateConfig]
     num_agents: int
     n_desired_demand_bins: int
     time_step: int = 3600
-    demand_pattern: list[float] | None = None
-    junctions_to_exclude: list[str] | None = None
+    demand: DemandConfig | None = None
 
     @property
     def demand_state(self) -> MinorStateConfig:
@@ -167,6 +185,20 @@ class MinorAgentConfig(BaseConfig):
     @property
     def water_usage_state(self) -> MinorStateConfig:
         return self.states["water_usage"]
+
+    @property
+    def demand_pattern_type(self) -> DemandPatternType:
+        match self.demand_pattern_source:
+            case DemandPatternSource.WNTR:
+                return DemandPatternType.INDIVIDUAL
+            case DemandPatternSource.CUSTOM:
+                if self.individual_demand_pattern is not None:
+                    return DemandPatternType.INDIVIDUAL
+                return DemandPatternType.GENERAL
+            case DemandPatternSource.DEFAULT:
+                return DemandPatternType.GENERAL
+            case None:
+                return DemandPatternType.INDIVIDUAL
 
 
 class MajorAgentConfig(BaseConfig):

@@ -9,6 +9,7 @@ from ray.rllib.utils.spaces.space_utils import flatten_to_single_ndarray
 import major_minor_wds.config as _config
 from major_minor_wds import utils
 from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
+from major_minor_wds.demand import DemandPattern
 
 MinorStates: TypeAlias = tuple[npt.NDArray[np.float32], ...]
 MinorActions: TypeAlias = npt.NDArray[np.int32]
@@ -22,7 +23,7 @@ class MinorAgents:
     state_space: Tuple
     aggregation_method: _config.AggregationMethod
     minor_policy: _config.MinorPolicy
-    demand_pattern: npt.NDArray[np.float32] | None = None
+    demand_pattern: list[DemandPattern] | DemandPattern | None = None
 
     @property
     def num_agents(self) -> int:
@@ -33,11 +34,11 @@ class MinorAgents:
         return self.config.minor_agent.demand_state.max
 
     @classmethod
-    def from_config(cls, config: _config.EnvConfig) -> Self:
+    def from_config(cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv) -> Self:
         actions_space = cls._get_minor_action_space(config)
         single_agent_state_space = cls._get_minor_state_spaces(config)
         state_space = cls._get_mean_field_state_spaces(config)
-        demand_pattern = cls._get_demand_pattern(config)
+        demand_pattern = cls._get_demand_pattern(config, wn_env)
         return cls(
             config.agents,
             actions_space,
@@ -50,15 +51,61 @@ class MinorAgents:
 
     @classmethod
     def _get_demand_pattern(
-        cls, config: _config.EnvConfig
-    ) -> npt.NDArray[np.float32] | None:
+        cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
+    ) -> list[DemandPattern] | DemandPattern | None:
         if config.scenario.minor_policy != _config.MinorPolicy.FIXED:
             return None
-        if config.agents.minor_agent.demand_pattern is not None:
-            return np.array(config.agents.minor_agent.demand_pattern, dtype=np.float32)
+        match config.agents.minor_agent.demand.demand_pattern_source:
+            case _config.DemandPatternSource.WNTR:
+                return cls._extract_demand_pattern_from_wntr(config, wn_env)
+            case _config.DemandPatternSource.DEFAULT:
+                return cls._get_default_demand_pattern()
+            case _config.DemandPatternSource.CUSTOM:
+                return cls._extract_custom_demand_pattern(config)
+            case _:
+                raise ValueError("Invalid demand pattern source")
+
+        # if config.agents.minor_agent.demand_pattern is not None:
+        #     return np.array(config.agents.minor_agent.demand_pattern, dtype=np.float32)
+
+    @classmethod
+    def _extract_demand_pattern_from_wntr(
+        cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
+    ) -> list[DemandPattern]:
+        patterns: dict[str, npt.NDArray[np.float32]] = {}
+        for pattern_name, pattern in wn_env.wn.patterns():
+            patterns[pattern_name] = pattern.multipliers.astype(np.float32)
+
+        demands: list[DemandPattern] = []
+        for junction in wn_env.junctions:
+            base_value = junction.demand_timeseries_list[0].base_value
+            pattern_name = junction.demand_timeseries_list[0].pattern_name
+            pattern = patterns[pattern_name] if pattern_name else None
+            demands.append(
+                DemandPattern(
+                    base=base_value,
+                    multiplier=pattern,
+                    max_demand=config.agents.minor_agent.demand_state.max,
+                )
+            )
+        return demands
+
+    @classmethod
+    def _get_default_demand_pattern(cls, config: _config.EnvConfig) -> DemandPattern:
         total_hours = int(config.simulation.stop_time / 3600)
         time = np.arange(0, total_hours, dtype=np.float32)
-        return np.abs(np.sin(np.pi / 24 * time))
+        multiplier = np.abs(np.sin(np.pi / 24 * time))
+        max_demand = config.agents.minor_agent.demand_state.max
+        return DemandPattern(
+            base=max_demand,
+            multiplier=multiplier,
+            max_demand=max_demand,
+        )
+
+    @classmethod
+    def _extract_custom_demand_pattern(
+        cls, config: _config.EnvConfig
+    ) -> list[DemandPattern] | DemandPattern: ...
 
     @classmethod
     def _get_minor_action_space(cls, config: _config.EnvConfig) -> Discrete:
@@ -226,15 +273,22 @@ class MinorAgents:
     def sample_from_demand_pattern(
         self, hour: int, seed: int | None = None, std: float | None = None
     ) -> npt.NDArray[np.float32]:
-        base = self.demand_pattern[hour] * self.max_demand
-        if std is None:
-            std = base / 10
+        assert self.demand_pattern is not None
+        deterministic = self.config.minor_agent.demand.deterministic
         demand = np.zeros((self.num_agents,), dtype=np.float32)
-        generator = np.random.default_rng(seed)
-        for i in range(self.num_agents):
-            demand[i] = min(
-                max(0, generator.normal(base, std)),
-                self.max_demand,
+        if isinstance(self.demand_pattern, DemandPattern):
+            for i in range(self.num_agents):
+                demand[i] = (
+                    self.demand_pattern.get_demand(hour)
+                    if deterministic
+                    else self.demand_pattern.sample(hour, std=std, seed=seed)
+                )
+            return demand
+        for i, demand_pattern in enumerate(self.demand_pattern):
+            demand[i] = (
+                demand_pattern.get_demand(hour)
+                if deterministic
+                else demand_pattern.sample(hour, std=std, seed=seed)
             )
         return demand
 
