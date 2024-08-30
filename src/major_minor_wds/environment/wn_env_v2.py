@@ -1,11 +1,11 @@
 import dataclasses
 import datetime
 import enum
-from functools import cached_property
 import pathlib as pl
+from functools import cached_property
 from typing import Literal, Self, TypeVar
-import numpy as np
 
+import numpy as np
 import numpy.typing as npt
 import pandas as pd
 import wntr
@@ -115,6 +115,7 @@ class WaterNetworkEnv:
     pumps: dict[str, _pump.Pump]
     tank_pipes: list[wntr.network.elements.Pipe]
     tanks: list[wntr.network.elements.Tank]
+    junctions: list[wntr.network.Junction]
     recorder: Recorder
     time: int = 0
     log_step: int = 0
@@ -127,6 +128,7 @@ class WaterNetworkEnv:
         pump_configs: dict[str, _config.PumpConfig],
         pump_config_mappings: dict[str, str],
         outage_config: _config.OutageConfig | None = None,
+        junctions_to_exclude: set[str] | None = None,
     ) -> Self:
         wn = wntr.network.WaterNetworkModel(wn_path)
 
@@ -168,6 +170,14 @@ class WaterNetworkEnv:
             for tank_pipe in tank_pipes
         ]
         assert len(tank_pipes) == len(tanks)
+
+        junctions_to_exclude = junctions_to_exclude or set()
+        junctions = [
+            junction
+            for junction_name, junction in wn.junctions()
+            if junction_name not in junctions_to_exclude
+        ]
+
         simulator = wntr.sim.WNTRSimulator(wn)
         return cls(
             wn=wn,
@@ -176,6 +186,7 @@ class WaterNetworkEnv:
             recorder=Recorder(),
             tank_pipes=tank_pipes,
             tanks=tanks,
+            junctions=junctions,
             outage_config=outage_config,
         )
 
@@ -187,10 +198,6 @@ class WaterNetworkEnv:
             env_config.wn_env.pump_config_mapping,
             env_config.scenario.outage,
         )
-
-    @cached_property
-    def junctions(self) -> list[wntr.network.Junction]:
-        return [junction[1] for junction in self.wn.junctions()]
 
     @cached_property
     def junction_names(self) -> list[str]:

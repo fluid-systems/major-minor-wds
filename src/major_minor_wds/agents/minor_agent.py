@@ -21,9 +21,9 @@ class MinorAgents:
     action_space: Discrete
     single_agent_state_space: Tuple
     state_space: Tuple
-    aggregation_method: _config.AggregationMethod
     minor_policy: _config.MinorPolicy
     demand_pattern: list[DemandPattern] | DemandPattern | None = None
+    group_index_mapping: dict[str, npt.NDArray[np.int32]] | None = None
 
     @property
     def num_agents(self) -> int:
@@ -39,12 +39,12 @@ class MinorAgents:
         single_agent_state_space = cls._get_minor_state_spaces(config)
         state_space = cls._get_mean_field_state_spaces(config)
         demand_pattern = cls._get_demand_pattern(config, wn_env)
+        group_index_mapping = cls._get_group_index_mapping(config, wn_env)
         return cls(
             config.agents,
             actions_space,
             single_agent_state_space,
             state_space,
-            config.scenario.aggregation_method,
             config.scenario.minor_policy,
             demand_pattern,
         )
@@ -64,9 +64,6 @@ class MinorAgents:
                 return cls._extract_custom_demand_pattern(config)
             case _:
                 raise ValueError("Invalid demand pattern source")
-
-        # if config.agents.minor_agent.demand_pattern is not None:
-        #     return np.array(config.agents.minor_agent.demand_pattern, dtype=np.float32)
 
     @classmethod
     def _extract_demand_pattern_from_wntr(
@@ -132,7 +129,7 @@ class MinorAgents:
         else:
             low, high = state_config.min, state_config.max
 
-        return Box(low=low, high=high, shape=(1,))
+        return Box(low=low, high=high, shape=(1,), dtype=np.float32)
 
     @classmethod
     def _get_mean_field_state_spaces(cls, config: _config.EnvConfig) -> Tuple:
@@ -151,22 +148,80 @@ class MinorAgents:
             config.agents.normalization_lower_bound,
             config.agents.normalization_upper_bound,
         )
-        match config.scenario.aggregation_method:
+        number_groups = (
+            len(state_config.groups) if state_config.groups is not None else 1
+        )
+        match state_config.aggregation_method:
             case _config.AggregationMethod.SUM:
+                if state_config.groups is None:
+                    if not config.agents.normalize_observations:
+                        low, high = (
+                            state_config.min * config.agents.minor_agent.num_agents,
+                            state_config.max * config.agents.minor_agent.num_agents,
+                        )
+                    return Box(low=low, high=high, shape=(1,), dtype=np.float32)
                 if not config.agents.normalize_observations:
-                    low, high = (
-                        state_config.min,
-                        state_config.max * config.agents.minor_agent.num_agents,
-                    )
-                return Box(low=low, high=high, shape=(1,))
+                    lows: list[float] = []
+                    highs: list[float] = []
+                    for group in state_config.groups.values():
+                        lows.append(state_config.min * len(group))
+                        highs.append(state_config.max * len(group))
+                else:
+                    lows = [config.agents.normalization_lower_bound] * number_groups
+                    highs = [config.agents.normalization_upper_bound] * number_groups
+                return Box(
+                    low=np.array(lows),
+                    high=np.array(highs),
+                    shape=(number_groups,),
+                    dtype=np.float32,
+                )
+
             case _config.AggregationMethod.MEAN_FIELD:
+                if state_config.groups is None:
+                    if not config.agents.normalize_observations:
+                        low, high = 0, 1
+                    return Box(
+                        low=low,
+                        high=high,
+                        shape=(state_config.n_bins + 1,),
+                        dtype=np.float32,
+                    )
                 if not config.agents.normalize_observations:
-                    low, high = 0, 1
-                return Box(low=low, high=high, shape=(state_config.n_bins + 1,))
-            case _config.AggregationMethod.LOCAL_MEAN_FIELD:
-                raise NotImplementedError
+                    lows = [0] * number_groups
+                    highs = [1] * number_groups
+                else:
+                    lows = [config.agents.normalization_lower_bound] * len(
+                        state_config.groups
+                    )
+                    highs = [config.agents.normalization_upper_bound] * len(
+                        state_config.groups
+                    )
+                number_states = (state_config.n_bins + 1) * number_groups
+                return Box(low=low, high=high, shape=(number_states,), dtype=np.float32)
             case _:
                 raise ValueError("Invalid aggregation method")
+
+    @classmethod
+    def _get_group_index_mapping(
+        cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
+    ) -> dict[str, npt.NDArray[np.int32]] | None:
+        groups = None
+        for state_config in config.agents.minor_agent.states.values():
+            if state_config.groups is not None:
+                groups = state_config.groups
+                break
+        if groups is None:
+            return None
+        index_mapping: dict[str, int] = {}
+        for i, junction in enumerate(wn_env.junctions):
+            index_mapping[junction.name] = i
+        group_index_mapping: dict[str, npt.NDArray[np.int32]] = {}
+        for group_name, group in groups.items():
+            group_index_mapping[group_name] = np.array(
+                [index_mapping[junction_name] for junction_name in group],
+                dtype=np.int32,
+            )
+        return group_index_mapping
 
     def get_aggregated_states(
         self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
@@ -182,17 +237,11 @@ class MinorAgents:
     def _get_aggregated_state(
         self, state: npt.NDArray[np.float32], state_config: _config.MinorStateConfig
     ) -> npt.NDArray[np.float32]:
-        match self.aggregation_method:
+        match state_config.aggregation_method:
             case _config.AggregationMethod.SUM:
                 return np.array([state.sum()])
             case _config.AggregationMethod.MEAN_FIELD:
                 return self._get_mean_field(state, state_config)
-            case _config.AggregationMethod.LOCAL_MEAN_FIELD:
-                raise NotImplementedError
-            case _config.AggregationMethod.LOCAL_SUM:
-                raise NotImplementedError
-            case _:
-                raise ValueError("Invalid aggregation method")
 
     def get_states(
         self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False

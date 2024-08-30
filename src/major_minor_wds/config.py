@@ -20,8 +20,6 @@ class MinorPolicy(enum.StrEnum):
 class AggregationMethod(enum.StrEnum):
     MEAN_FIELD = "mean_field"
     SUM = "sum"
-    LOCAL_MEAN_FIELD = "local_mean_field"
-    LOCAL_SUM = "local_sum"
 
 
 class InitialState(enum.StrEnum):
@@ -48,6 +46,11 @@ class DemandPatternType(enum.StrEnum):
 class BaseConfig(pydantic.BaseModel):
     class Config:
         extra = "forbid"
+
+
+class MinotState(enum.StrEnum):
+    DEMAND = "demand"
+    WATER_USAGE = "water_usage"
 
 
 class Outage(BaseConfig):
@@ -81,7 +84,6 @@ class OutageConfig(BaseConfig):
 
 class Scenario(BaseConfig):
     minor_policy: MinorPolicy
-    aggregation_method: AggregationMethod
     outage: OutageConfig = OutageConfig()
 
 
@@ -139,6 +141,8 @@ class MinorStateConfig(BaseConfig):
     max: float
     n_bins: int
     method_to_call: str
+    aggregation_method: AggregationMethod = AggregationMethod.MEAN_FIELD
+    groups: dict[str, list[str]] | None = None
     initial_state: InitialState = InitialState.ZERO
 
     @functools.cached_property
@@ -167,7 +171,6 @@ class DemandConfig(BaseConfig):
     demand_pattern_source: DemandPatternSource
     general_demand_pattern: list[float] | None = None
     individual_demand_pattern: dict[str, list[float]] | None = None
-    junctions_to_exclude: list[str] | None = None
     deterministic: bool = False
 
 
@@ -175,24 +178,25 @@ class MinorAgentConfig(BaseConfig):
     states: dict[str, MinorStateConfig]
     num_agents: int
     n_desired_demand_bins: int
+    junctions_to_exclude: set[str] | None = None
     time_step: int = 3600
     demand: DemandConfig | None = None
 
     @property
     def demand_state(self) -> MinorStateConfig:
-        return self.states["demand"]
+        return self.states[MinotState.DEMAND]
 
     @property
     def water_usage_state(self) -> MinorStateConfig:
-        return self.states["water_usage"]
+        return self.states[MinotState.WATER_USAGE]
 
     @property
     def demand_pattern_type(self) -> DemandPatternType:
-        match self.demand_pattern_source:
+        match self.demand.demand_pattern_source:
             case DemandPatternSource.WNTR:
                 return DemandPatternType.INDIVIDUAL
             case DemandPatternSource.CUSTOM:
-                if self.individual_demand_pattern is not None:
+                if self.demand.individual_demand_pattern is not None:
                     return DemandPatternType.INDIVIDUAL
                 return DemandPatternType.GENERAL
             case DemandPatternSource.DEFAULT:
