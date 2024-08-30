@@ -7,6 +7,33 @@ import wntr
 import major_minor_wds.config as _config
 
 
+def extract_max_demand_from_network(wn: wntr.network.WaterNetworkModel) -> float:
+    max_demand = 0.0
+    for _, junction in wn.junctions():
+        bases_demand = junction.demand_timeseries_list[0].base_value
+        pattern = wn.get_pattern(junction.demand_timeseries_list[0].pattern_name)
+        multiplier = pattern.multipliers if pattern else None
+        demand = bases_demand if multiplier is None else bases_demand * max(multiplier)
+        max_demand = max(max_demand, demand)
+    return max_demand
+
+
+def extract_max_daily_water_usage_from_network(
+    wn: wntr.network.WaterNetworkModel, hours: int = 24
+) -> float:
+    max_daily_water_usage = 0.0
+    for _, junction in wn.junctions():
+        bases_demand = junction.demand_timeseries_list[0].base_value
+        pattern = wn.get_pattern(junction.demand_timeseries_list[0].pattern_name)
+        multiplier = pattern.multipliers if pattern else None
+        if multiplier is None:
+            water_usage = bases_demand * hours * 3600
+        else:
+            water_usage = bases_demand * sum(multiplier[:hours]) * 3600
+        max_daily_water_usage = max(max_daily_water_usage, water_usage)
+    return max_daily_water_usage
+
+
 def extract_groups_from_network(
     wn: wntr.network.WaterNetworkModel,
     patterns: list[str] | None = None,
@@ -15,7 +42,7 @@ def extract_groups_from_network(
     if patterns is None:
         patterns = wn.pattern_name_list
     groups = [
-        _config.AgentConfig(name=pattern_name, junctions=[])
+        _config.AgentGroupConfig(name=pattern_name, junctions=[])
         for pattern_name in patterns
     ]
     name_to_idx = {group.name: idx for idx, group in enumerate(groups)}
@@ -82,5 +109,8 @@ if __name__ == "__main__":
     exclude = extract_junctions_to_exclude_from_network(wn, to_json=True)
     print(groups)
     print(exclude)
-    print("Total junctions:", len(wn.junction_name_list))
-    print("Total: ", len(exclude) + sum(len(group) for group in groups.values()))
+    print("len exclude", len(exclude))
+    max_demand = extract_max_demand_from_network(wn)
+    print(max_demand)
+    max_daily_water_usage = extract_max_daily_water_usage_from_network(wn)
+    print(max_daily_water_usage)
