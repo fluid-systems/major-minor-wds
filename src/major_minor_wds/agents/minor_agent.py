@@ -163,9 +163,9 @@ class MinorAgents:
                 if not config.agents.normalize_observations:
                     lows: list[float] = []
                     highs: list[float] = []
-                    for group in groups.values():
-                        lows.append(state_config.min * len(group))
-                        highs.append(state_config.max * len(group))
+                    for group in groups:
+                        lows.append(state_config.min * group.size)
+                        highs.append(state_config.max * group.size)
                 else:
                     lows = [config.agents.normalization_lower_bound] * number_groups
                     highs = [config.agents.normalization_upper_bound] * number_groups
@@ -187,11 +187,7 @@ class MinorAgents:
                         dtype=np.float32,
                     )
                 if not config.agents.normalize_observations:
-                    lows = [0] * number_groups
-                    highs = [1] * number_groups
-                else:
-                    lows = [config.agents.normalization_lower_bound] * len(groups)
-                    highs = [config.agents.normalization_upper_bound] * len(groups)
+                    low, high = 0, 1
                 number_states = (state_config.n_bins + 1) * number_groups
                 return Box(low=low, high=high, shape=(number_states,), dtype=np.float32)
             case _:
@@ -208,9 +204,10 @@ class MinorAgents:
         for i, junction in enumerate(wn_env.junctions):
             index_mapping[junction.name] = i
         group_index_mapping: dict[str, npt.NDArray[np.int32]] = {}
-        for group_name, group in groups.items():
+        for group in groups:
+            group_name = group.name
             group_index_mapping[group_name] = np.array(
-                [index_mapping[junction_name] for junction_name in group],
+                [index_mapping[junction_name] for junction_name in group.junctions],
                 dtype=np.int32,
             )
         return group_index_mapping
@@ -220,8 +217,8 @@ class MinorAgents:
     ) -> tuple[npt.NDArray[np.float32], ...]:
         states = self.get_states(wn_env, log_step, init)
         return tuple(
-            self._get_aggregated_state(state, state_config)
-            for state, state_config in zip(
+            self._get_aggregated_state(state, state_config, state_space)
+            for state, state_config, state_space in zip(
                 states,
                 self.config.minor_agent.states.values(),
                 self.state_space,
@@ -261,7 +258,8 @@ class MinorAgents:
                 self.config.normalization_lower_bound,
             )
         aggregated_state = []
-        for group_name in groups:
+        for group in groups:
+            group_name = group.name
             group_states = state[self.group_index_mapping[group_name]]
             aggregated_state.append(group_states.sum())
         aggregated_state = np.array(aggregated_state, dtype=np.float32)
@@ -294,7 +292,8 @@ class MinorAgents:
                 self.config.normalization_lower_bound,
             )
         aggregated_state = []
-        for group_name in groups:
+        for group in groups:
+            group_name = group.name
             group_states = state[self.group_index_mapping[group_name]]
             aggregated_state.append(self._get_mean_field(group_states, state_config))
         aggregated_state = np.concatenate(aggregated_state)
@@ -372,11 +371,11 @@ class MinorAgents:
     def _get_mean_field(
         self, state: npt.NDArray[np.float32], state_config: _config.MinorStateConfig
     ) -> npt.NDArray[np.float32]:
-        discretized_state = self._discretize_states(state, state_config.bins)
+        discretized_states = self._discretize_states(state, state_config.bins)
         mean_field = np.zeros(state_config.n_bins + 1, dtype=np.float32)
-        for i in range(self.num_agents):
-            mean_field[discretized_state[i]] += 1
-        mean_field /= self.num_agents
+        for discretized_state in discretized_states:
+            mean_field[discretized_state] += 1
+        mean_field /= len(state)
         return mean_field
 
     def _discretize_states(

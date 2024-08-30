@@ -48,7 +48,7 @@ class BaseConfig(pydantic.BaseModel):
         extra = "forbid"
 
 
-class MinotState(enum.StrEnum):
+class MinorState(enum.StrEnum):
     DEMAND = "demand"
     WATER_USAGE = "water_usage"
 
@@ -173,22 +173,31 @@ class DemandConfig(BaseConfig):
     deterministic: bool = False
 
 
+class AgentGroupConfig(BaseConfig):
+    name: str
+    junctions: list[str]
+
+    @property
+    def size(self) -> int:
+        return len(self.junctions)
+
+
 class MinorAgentConfig(BaseConfig):
-    states: dict[str, MinorStateConfig]
+    states: dict[MinorState, MinorStateConfig]
     num_agents: int
     n_desired_demand_bins: int
     junctions_to_exclude: set[str] | None = None
-    groups: dict[str, list[str]] | None = None
+    groups: list[AgentGroupConfig] | None = None
     time_step: int = 3600
     demand: DemandConfig | None = None
 
     @property
     def demand_state(self) -> MinorStateConfig:
-        return self.states[MinotState.DEMAND]
+        return self.states[MinorState.DEMAND]
 
     @property
     def water_usage_state(self) -> MinorStateConfig:
-        return self.states[MinotState.WATER_USAGE]
+        return self.states[MinorState.WATER_USAGE]
 
     @property
     def demand_pattern_type(self) -> DemandPatternType:

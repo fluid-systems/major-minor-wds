@@ -4,22 +4,28 @@ from typing import TypeVar
 import numpy as np
 import wntr
 
+import major_minor_wds.config as _config
+
 
 def extract_groups_from_network(
     wn: wntr.network.WaterNetworkModel,
     patterns: list[str] | None = None,
     to_json: bool = False,
-) -> dict[str, list[str]] | None:
+) -> list[_config.AgentGroupConfig] | None:
     if patterns is None:
         patterns = wn.pattern_name_list
-    groups = {pattern_name: [] for pattern_name in patterns}
+    groups = [
+        _config.AgentConfig(name=pattern_name, junctions=[])
+        for pattern_name in patterns
+    ]
+    name_to_idx = {group.name: idx for idx, group in enumerate(groups)}
     for _, junction in wn.junctions():
         pattern_name = junction.demand_timeseries_list[0].pattern_name
-        if pattern_name in groups:
-            groups[pattern_name].append(junction.name)
+        if pattern_name in name_to_idx:
+            groups[name_to_idx[pattern_name]].junctions.append(junction.name)
     if not to_json:
         return groups
-    return json.dumps(groups)
+    return json.dumps([group.model_dump() for group in groups])
 
 
 def extract_junctions_to_exclude_from_network(
