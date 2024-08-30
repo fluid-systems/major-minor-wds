@@ -36,8 +36,8 @@ class MinorAgents:
     @classmethod
     def from_config(cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv) -> Self:
         actions_space = cls._get_minor_action_space(config)
-        single_agent_state_space = cls._get_minor_state_spaces(config)
-        state_space = cls._get_mean_field_state_spaces(config)
+        single_agent_state_space = cls._get_single_minor_state_spaces(config)
+        state_space = cls._get_aggregated_state_spaces(config)
         demand_pattern = cls._get_demand_pattern(config, wn_env)
         group_index_mapping = cls._get_group_index_mapping(config, wn_env)
         return cls(
@@ -47,6 +47,7 @@ class MinorAgents:
             state_space,
             config.scenario.minor_policy,
             demand_pattern,
+            group_index_mapping,
         )
 
     @classmethod
@@ -109,7 +110,7 @@ class MinorAgents:
         return Discrete(config.agents.minor_agent.n_desired_demand_bins)
 
     @classmethod
-    def _get_minor_state_spaces(cls, config: _config.EnvConfig) -> Tuple:
+    def _get_single_minor_state_spaces(cls, config: _config.EnvConfig) -> Tuple:
         return Tuple(
             [
                 cls._get_minor_state_space(config, state_config)
@@ -132,28 +133,27 @@ class MinorAgents:
         return Box(low=low, high=high, shape=(1,), dtype=np.float32)
 
     @classmethod
-    def _get_mean_field_state_spaces(cls, config: _config.EnvConfig) -> Tuple:
+    def _get_aggregated_state_spaces(cls, config: _config.EnvConfig) -> Tuple:
         return Tuple(
             [
-                cls._get_mean_field_state_space(config, state_config)
+                cls._get_aggregated_state_space(config, state_config)
                 for state_config in config.agents.minor_agent.states.values()
             ]
         )
 
     @classmethod
-    def _get_mean_field_state_space(
+    def _get_aggregated_state_space(
         cls, config: _config.EnvConfig, state_config: _config.MinorStateConfig
     ) -> Box:
+        groups = config.agents.minor_agent.groups
         low, high = (
             config.agents.normalization_lower_bound,
             config.agents.normalization_upper_bound,
         )
-        number_groups = (
-            len(state_config.groups) if state_config.groups is not None else 1
-        )
+        number_groups = len(groups) if groups is not None else 1
         match state_config.aggregation_method:
             case _config.AggregationMethod.SUM:
-                if state_config.groups is None:
+                if groups is None:
                     if not config.agents.normalize_observations:
                         low, high = (
                             state_config.min * config.agents.minor_agent.num_agents,
@@ -163,7 +163,7 @@ class MinorAgents:
                 if not config.agents.normalize_observations:
                     lows: list[float] = []
                     highs: list[float] = []
-                    for group in state_config.groups.values():
+                    for group in groups.values():
                         lows.append(state_config.min * len(group))
                         highs.append(state_config.max * len(group))
                 else:
@@ -177,7 +177,7 @@ class MinorAgents:
                 )
 
             case _config.AggregationMethod.MEAN_FIELD:
-                if state_config.groups is None:
+                if groups is None:
                     if not config.agents.normalize_observations:
                         low, high = 0, 1
                     return Box(
@@ -190,12 +190,8 @@ class MinorAgents:
                     lows = [0] * number_groups
                     highs = [1] * number_groups
                 else:
-                    lows = [config.agents.normalization_lower_bound] * len(
-                        state_config.groups
-                    )
-                    highs = [config.agents.normalization_upper_bound] * len(
-                        state_config.groups
-                    )
+                    lows = [config.agents.normalization_lower_bound] * len(groups)
+                    highs = [config.agents.normalization_upper_bound] * len(groups)
                 number_states = (state_config.n_bins + 1) * number_groups
                 return Box(low=low, high=high, shape=(number_states,), dtype=np.float32)
             case _:
@@ -205,11 +201,7 @@ class MinorAgents:
     def _get_group_index_mapping(
         cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
     ) -> dict[str, npt.NDArray[np.int32]] | None:
-        groups = None
-        for state_config in config.agents.minor_agent.states.values():
-            if state_config.groups is not None:
-                groups = state_config.groups
-                break
+        groups = config.agents.minor_agent.groups
         if groups is None:
             return None
         index_mapping: dict[str, int] = {}
@@ -230,18 +222,91 @@ class MinorAgents:
         return tuple(
             self._get_aggregated_state(state, state_config)
             for state, state_config in zip(
-                states, self.config.minor_agent.states.values(), strict=True
+                states,
+                self.config.minor_agent.states.values(),
+                self.state_space,
+                strict=True,
             )
         )
 
     def _get_aggregated_state(
-        self, state: npt.NDArray[np.float32], state_config: _config.MinorStateConfig
+        self,
+        state: npt.NDArray[np.float32],
+        state_config: _config.MinorStateConfig,
+        state_space: Box,
     ) -> npt.NDArray[np.float32]:
         match state_config.aggregation_method:
             case _config.AggregationMethod.SUM:
-                return np.array([state.sum()])
+                return self._get_aggregated_sum_state(state, state_space)
             case _config.AggregationMethod.MEAN_FIELD:
-                return self._get_mean_field(state, state_config)
+                return self._get_aggregated_mean_field_state(
+                    state, state_config, state_space
+                )
+
+    def _get_aggregated_sum_state(
+        self,
+        state: npt.NDArray[np.float32],
+        state_space: Box,
+    ) -> npt.NDArray[np.float32]:
+        groups = self.config.minor_agent.groups
+        if groups is None:
+            aggregated_state = np.array([state.sum()], dtype=np.float32)
+            if not self.config.normalize_observations:
+                return aggregated_state
+            return utils.normalize(
+                aggregated_state,
+                state_space.low,
+                state_space.high,
+                self.config.normalization_upper_bound,
+                self.config.normalization_lower_bound,
+            )
+        aggregated_state = []
+        for group_name in groups:
+            group_states = state[self.group_index_mapping[group_name]]
+            aggregated_state.append(group_states.sum())
+        aggregated_state = np.array(aggregated_state, dtype=np.float32)
+        if not self.config.normalize_observations:
+            return aggregated_state
+        return utils.normalize(
+            aggregated_state,
+            state_space.low,
+            state_space.high,
+            self.config.normalization_upper_bound,
+            self.config.normalization_lower_bound,
+        )
+
+    def _get_aggregated_mean_field_state(
+        self,
+        state: npt.NDArray[np.float32],
+        state_config: _config.MinorStateConfig,
+        state_space: Box,
+    ) -> npt.NDArray[np.float32]:
+        groups = self.config.minor_agent.groups
+        if groups is None:
+            aggregated_state = self._get_mean_field(state, state_config)
+            if not self.config.normalize_observations:
+                return aggregated_state
+            return utils.normalize(
+                aggregated_state,
+                state_space.low,
+                state_space.high,
+                self.config.normalization_upper_bound,
+                self.config.normalization_lower_bound,
+            )
+        aggregated_state = []
+        for group_name in groups:
+            group_states = state[self.group_index_mapping[group_name]]
+            aggregated_state.append(self._get_mean_field(group_states, state_config))
+        aggregated_state = np.concatenate(aggregated_state)
+        if not self.config.normalize_observations:
+            return aggregated_state
+        return utils.normalize(
+            aggregated_state,
+            state_space.low,
+            state_space.high,
+            self.config.normalization_upper_bound,
+            self.config.normalization_lower_bound,
+        )
 
     def get_states(
         self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False

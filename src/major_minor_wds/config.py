@@ -142,7 +142,6 @@ class MinorStateConfig(BaseConfig):
     n_bins: int
     method_to_call: str
     aggregation_method: AggregationMethod = AggregationMethod.MEAN_FIELD
-    groups: dict[str, list[str]] | None = None
     initial_state: InitialState = InitialState.ZERO
 
     @functools.cached_property
@@ -179,6 +178,7 @@ class MinorAgentConfig(BaseConfig):
     num_agents: int
     n_desired_demand_bins: int
     junctions_to_exclude: set[str] | None = None
+    groups: dict[str, list[str]] | None = None
     time_step: int = 3600
     demand: DemandConfig | None = None
 

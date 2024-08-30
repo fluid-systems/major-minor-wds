@@ -22,5 +22,7 @@ while not done:
     cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")
 env.minor_agents.get_mean_fields(env.wn_env, init=True)
+plotter_ = plotter.ResultPlotter(env.wn_env)
+plotter_.plot_expected_demand()
 for pump in env.wn_env.pumps:
-    plotter.ResultPlotter(env.wn_env).plot_efficiency_curves_with_op([pump], title=pump)
+    plotter_.plot_efficiency_curves_with_op([pump], title=pump)
