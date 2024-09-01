@@ -20,9 +20,10 @@ while not done:
     action = ((8, 8, 8, 3, 3, 3, 3, 3, 3, 3, 3), (1,) * 7)
     obs, reward, done, _, info = env.step(action)
     cumulative_reward += reward
+    print(obs[0][1])
 print(f"Episode reward: {cumulative_reward}")
 env.minor_agents.get_mean_fields(env.wn_env, init=True)
 plotter_ = plotter.ResultPlotter(env.wn_env)
-plotter_.plot_expected_demand()
+plotter_.plot_expected_demand(["J93"])
 for pump in env.wn_env.pumps:
     plotter_.plot_efficiency_curves_with_op([pump], title=pump)

@@ -19,6 +19,10 @@ class BaseEnv:
         self.minor_agents = MinorAgents.from_config(self.config, self.wn_env)
         self.reward = Reward(self.config.reward)
 
+    @property
+    def num_agents(self) -> int:
+        return self.config.agents.minor_agent.num_agents
+
     def _update_init_tank_levels(
         self, init_tank_levels: npt.NDArray[np.float32] | None
     ) -> None:

@@ -15,7 +15,9 @@ from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
 logging.basicConfig(level=logging.DEBUG)
 
 if __name__ == "__main__":
-    env_config = _config.EnvConfig.from_json_path(co.CONFIG_DIR / "base_scenario.json")
+    env_config = _config.EnvConfig.from_json_path(
+        co.CONFIG_DIR / "base_scenario_ctown.json"
+    )
 
     def env_creator(env_config):
         return BaseScenarioEnv(env_config)

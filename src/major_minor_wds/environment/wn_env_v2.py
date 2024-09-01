@@ -197,6 +197,7 @@ class WaterNetworkEnv:
             env_config.wn_env.pump_configs,
             env_config.wn_env.pump_config_mapping,
             env_config.scenario.outage,
+            env_config.agents.minor_agent.junctions_to_exclude,
         )
 
     @cached_property

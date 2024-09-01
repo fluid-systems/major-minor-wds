@@ -20,6 +20,8 @@ class MinorPolicy(enum.StrEnum):
 class AggregationMethod(enum.StrEnum):
     MEAN_FIELD = "mean_field"
     SUM = "sum"
+    GROUP_MEAN_FIELD = "group_mean_field"
+    GROUP_SUM = "group_sum"
 
 
 class InitialState(enum.StrEnum):
@@ -136,6 +138,22 @@ class RewardConfig(BaseConfig):
     print_reward: bool = True
 
 
+class DemandConfig(BaseConfig):
+    demand_pattern_source: DemandPatternSource
+    general_demand_pattern: list[float] | None = None
+    individual_demand_pattern: dict[str, list[float]] | None = None
+    deterministic: bool = False
+
+
+class AgentGroupConfig(BaseConfig):
+    name: str
+    junctions: list[str]
+
+    @property
+    def size(self) -> int:
+        return len(self.junctions)
+
+
 class MinorStateConfig(BaseConfig):
     min: float = 0.0
     max: float
@@ -143,10 +161,24 @@ class MinorStateConfig(BaseConfig):
     method_to_call: str
     aggregation_method: AggregationMethod = AggregationMethod.MEAN_FIELD
     initial_state: InitialState = InitialState.ZERO
+    _lower_bound: npt.NDArray[np.float32] | None = None
+    _upper_bound: npt.NDArray[np.float32] | None = None
 
     @functools.cached_property
     def bins(self) -> npt.NDArray[np.float32]:
         return np.linspace(self.min, self.max, self.n_bins, dtype=np.float32)
+
+    @property
+    def lower_bound(self) -> npt.NDArray[np.float32]:
+        """Lower bound for aggregated states."""
+        assert self._lower_bound is not None
+        return self._lower_bound
+
+    @property
+    def upper_bound(self) -> npt.NDArray[np.float32]:
+        """Upper bound for aggregated states."""
+        assert self._upper_bound is not None
+        return self._upper_bound
 
     def get_initial_state(self, num_agents: int) -> npt.NDArray[np.float32]:
         match self.initial_state:
@@ -165,21 +197,39 @@ class MinorStateConfig(BaseConfig):
             replace=True,
         ).astype(np.float32)
 
+    def get_lower_bound(
+        self, num_agents: int, groups: list[AgentGroupConfig] | None = None
+    ) -> npt.NDArray[np.float32] | float:
+        match self.aggregation_method:
+            case AggregationMethod.SUM:
+                self._lower_bound = self.min * num_agents
+            case AggregationMethod.GROUP_SUM:
+                assert groups is not None
+                low = [self.min * group.size for group in groups]
+                self._lower_bound = np.array(low, dtype=np.float32)
+            case AggregationMethod.MEAN_FIELD:
+                self._lower_bound = 0.0
+            case AggregationMethod.GROUP_MEAN_FIELD:
+                assert groups is not None
+                self._lower_bound = 0.0
+        return self._lower_bound
 
-class DemandConfig(BaseConfig):
-    demand_pattern_source: DemandPatternSource
-    general_demand_pattern: list[float] | None = None
-    individual_demand_pattern: dict[str, list[float]] | None = None
-    deterministic: bool = False
-
-
-class AgentGroupConfig(BaseConfig):
-    name: str
-    junctions: list[str]
-
-    @property
-    def size(self) -> int:
-        return len(self.junctions)
+    def get_upper_bound(
+        self, num_agents: int, groups: list[AgentGroupConfig] | None = None
+    ) -> npt.NDArray[np.float32]:
+        match self.aggregation_method:
+            case AggregationMethod.SUM:
+                self._upper_bound = self.max * num_agents
+            case AggregationMethod.GROUP_SUM:
+                assert groups is not None
+                high = [self.max * group.size for group in groups]
+                self._upper_bound = np.array(high, dtype=np.float32)
+            case AggregationMethod.MEAN_FIELD:
+                self._upper_bound = 1.0
+            case AggregationMethod.GROUP_MEAN_FIELD:
+                assert groups is not None
+                self._upper_bound = 1.0
+        return self._upper_bound
 
 
 class MinorAgentConfig(BaseConfig):

@@ -7,15 +7,19 @@ import wntr
 import major_minor_wds.config as _config
 
 
-def extract_max_demand_from_network(wn: wntr.network.WaterNetworkModel) -> float:
+def extract_max_demand_from_network(
+    wn: wntr.network.WaterNetworkModel,
+) -> tuple[float, float]:
     max_demand = 0.0
+    max_base_demand = 0.0
     for _, junction in wn.junctions():
         bases_demand = junction.demand_timeseries_list[0].base_value
         pattern = wn.get_pattern(junction.demand_timeseries_list[0].pattern_name)
         multiplier = pattern.multipliers if pattern else None
         demand = bases_demand if multiplier is None else bases_demand * max(multiplier)
         max_demand = max(max_demand, demand)
-    return max_demand
+        max_base_demand = max(max_base_demand, bases_demand)
+    return max_demand, max_base_demand
 
 
 def extract_max_daily_water_usage_from_network(
@@ -110,7 +114,8 @@ if __name__ == "__main__":
     print(groups)
     print(exclude)
     print("len exclude", len(exclude))
-    max_demand = extract_max_demand_from_network(wn)
+    max_demand, max_base_demand = extract_max_demand_from_network(wn)
     print(max_demand)
+    print(max_base_demand)
     max_daily_water_usage = extract_max_daily_water_usage_from_network(wn)
     print(max_daily_water_usage)

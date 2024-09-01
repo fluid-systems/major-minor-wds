@@ -146,48 +146,36 @@ class MinorAgents:
         cls, config: _config.EnvConfig, state_config: _config.MinorStateConfig
     ) -> Box:
         groups = config.agents.minor_agent.groups
-        low, high = (
-            config.agents.normalization_lower_bound,
-            config.agents.normalization_upper_bound,
-        )
+        n_agents = config.agents.minor_agent.num_agents
+        if config.agents.normalize_observations:
+            low, high = (
+                config.agents.normalization_lower_bound,
+                config.agents.normalization_upper_bound,
+            )
+        else:
+            low, high = (
+                state_config.get_lower_bound(n_agents, groups),
+                state_config.get_upper_bound(n_agents, groups),
+            )
         number_groups = len(groups) if groups is not None else 1
         match state_config.aggregation_method:
             case _config.AggregationMethod.SUM:
-                if groups is None:
-                    if not config.agents.normalize_observations:
-                        low, high = (
-                            state_config.min * config.agents.minor_agent.num_agents,
-                            state_config.max * config.agents.minor_agent.num_agents,
-                        )
-                    return Box(low=low, high=high, shape=(1,), dtype=np.float32)
-                if not config.agents.normalize_observations:
-                    lows: list[float] = []
-                    highs: list[float] = []
-                    for group in groups:
-                        lows.append(state_config.min * group.size)
-                        highs.append(state_config.max * group.size)
-                else:
-                    lows = [config.agents.normalization_lower_bound] * number_groups
-                    highs = [config.agents.normalization_upper_bound] * number_groups
+                return Box(low=low, high=high, shape=(1,), dtype=np.float32)
+            case _config.AggregationMethod.GROUP_SUM:
                 return Box(
-                    low=np.array(lows),
-                    high=np.array(highs),
+                    low=low,
+                    high=high,
                     shape=(number_groups,),
                     dtype=np.float32,
                 )
-
             case _config.AggregationMethod.MEAN_FIELD:
-                if groups is None:
-                    if not config.agents.normalize_observations:
-                        low, high = 0, 1
-                    return Box(
-                        low=low,
-                        high=high,
-                        shape=(state_config.n_bins + 1,),
-                        dtype=np.float32,
-                    )
-                if not config.agents.normalize_observations:
-                    low, high = 0, 1
+                return Box(
+                    low=low,
+                    high=high,
+                    shape=(state_config.n_bins + 1,),
+                    dtype=np.float32,
+                )
+            case _config.AggregationMethod.GROUP_MEAN_FIELD:
                 number_states = (state_config.n_bins + 1) * number_groups
                 return Box(low=low, high=high, shape=(number_states,), dtype=np.float32)
             case _:
@@ -217,11 +205,10 @@ class MinorAgents:
     ) -> tuple[npt.NDArray[np.float32], ...]:
         states = self.get_states(wn_env, log_step, init)
         return tuple(
-            self._get_aggregated_state(state, state_config, state_space)
-            for state, state_config, state_space in zip(
+            self._get_aggregated_state(state, state_config)
+            for state, state_config in zip(
                 states,
                 self.config.minor_agent.states.values(),
-                self.state_space,
                 strict=True,
             )
         )
@@ -230,30 +217,40 @@ class MinorAgents:
         self,
         state: npt.NDArray[np.float32],
         state_config: _config.MinorStateConfig,
-        state_space: Box,
     ) -> npt.NDArray[np.float32]:
         match state_config.aggregation_method:
             case _config.AggregationMethod.SUM:
-                return self._get_aggregated_sum_state(state, state_space)
+                return self._get_aggregated_sum_state(
+                    state, state_config, grouped=False
+                )
+            case _config.AggregationMethod.GROUP_SUM:
+                return self._get_aggregated_sum_state(state, state_config, grouped=True)
             case _config.AggregationMethod.MEAN_FIELD:
                 return self._get_aggregated_mean_field_state(
-                    state, state_config, state_space
+                    state, state_config, grouped=False
                 )
+            case _config.AggregationMethod.GROUP_MEAN_FIELD:
+                return self._get_aggregated_mean_field_state(
+                    state, state_config, grouped=True
+                )
+            case _:
+                raise ValueError("Invalid aggregation method")
 
     def _get_aggregated_sum_state(
         self,
         state: npt.NDArray[np.float32],
-        state_space: Box,
+        state_config: _config.MinorStateConfig,
+        grouped: bool,
     ) -> npt.NDArray[np.float32]:
         groups = self.config.minor_agent.groups
-        if groups is None:
+        if not grouped:
             aggregated_state = np.array([state.sum()], dtype=np.float32)
             if not self.config.normalize_observations:
                 return aggregated_state
             return utils.normalize(
                 aggregated_state,
-                state_space.low,
-                state_space.high,
+                state_config.lower_bound,
+                state_config.upper_bound,
                 self.config.normalization_upper_bound,
                 self.config.normalization_lower_bound,
             )
@@ -267,8 +264,8 @@ class MinorAgents:
             return aggregated_state
         return utils.normalize(
             aggregated_state,
-            state_space.low,
-            state_space.high,
+            state_config.lower_bound,
+            state_config.upper_bound,
             self.config.normalization_upper_bound,
             self.config.normalization_lower_bound,
         )
@@ -277,17 +274,17 @@ class MinorAgents:
         self,
         state: npt.NDArray[np.float32],
         state_config: _config.MinorStateConfig,
-        state_space: Box,
+        grouped: bool,
     ) -> npt.NDArray[np.float32]:
         groups = self.config.minor_agent.groups
-        if groups is None:
+        if not grouped:
             aggregated_state = self._get_mean_field(state, state_config)
             if not self.config.normalize_observations:
                 return aggregated_state
             return utils.normalize(
                 aggregated_state,
-                state_space.low,
-                state_space.high,
+                state_config.lower_bound,
+                state_config.upper_bound,
                 self.config.normalization_upper_bound,
                 self.config.normalization_lower_bound,
             )
@@ -301,8 +298,8 @@ class MinorAgents:
             return aggregated_state
         return utils.normalize(
             aggregated_state,
-            state_space.low,
-            state_space.high,
+            state_config.lower_bound,
+            state_config.upper_bound,
             self.config.normalization_upper_bound,
             self.config.normalization_lower_bound,
         )
