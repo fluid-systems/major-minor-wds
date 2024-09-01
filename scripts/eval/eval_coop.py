@@ -16,7 +16,7 @@ from major_minor_wds.multi_agent_cooperative_env import (
     WaterNetworkMultiAgentCooperativeEnv,
 )
 
-ROOT_DIR = pl.Path(__file__).parents[1]
+ROOT_DIR = pl.Path(__file__).parents[2]
 DATA_DIR = ROOT_DIR / "data"
 RESULT_DIR = ROOT_DIR / ".results"
 PLOT_DIR = ROOT_DIR / "plots"
@@ -68,5 +68,5 @@ print(f"Episode reward: {cumulative_reward}")
 
 plotter = ResultPlotter(env.wn_env)
 plotter.plot_all(
-    combined=False,
+    combined=True,
 )

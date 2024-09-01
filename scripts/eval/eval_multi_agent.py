@@ -21,7 +21,7 @@ from major_minor_wds.multi_agent_cooperative_env import (
 from major_minor_wds.plotter import ResultPlotter
 from major_minor_wds.wn_env import WaterNetworkEnv
 
-ROOT_DIR = pl.Path(__file__).parents[1]
+ROOT_DIR = pl.Path(__file__).parents[2]
 DATA_DIR = ROOT_DIR / "data"
 RESULT_DIR = ROOT_DIR / ".results"
 PLOT_DIR = ROOT_DIR / "plots"
@@ -133,4 +133,4 @@ total_water_usage = sum(
 )
 print(f"Total water usage: {total_water_usage} m^3")
 plotter = ResultPlotter(env.wn_env, style_sheet_path=DATA_DIR / "FST.mplstyle")
-plotter.plot_all(combined=False, save_dir=PLOT_DIR)
+plotter.plot_all(combined=False, save_dir=None)
