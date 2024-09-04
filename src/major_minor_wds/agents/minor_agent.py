@@ -1,4 +1,5 @@
 import dataclasses
+from functools import cached_property
 from typing import Self, TypeAlias
 
 import numpy as np
@@ -8,8 +9,8 @@ from ray.rllib.utils.spaces.space_utils import flatten_to_single_ndarray
 
 import major_minor_wds.config as _config
 from major_minor_wds import utils
-from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 from major_minor_wds.demand import DemandPattern
+from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 
 MinorStates: TypeAlias = tuple[npt.NDArray[np.float32], ...]
 MinorActions: TypeAlias = npt.NDArray[np.int32]
@@ -22,6 +23,8 @@ class MinorAgents:
     single_agent_state_space: Tuple
     state_space: Tuple
     minor_policy: _config.MinorPolicy
+    policy_space: Box | None = None
+    policy_shape: tuple[int, ...] | None = None
     demand_pattern: list[DemandPattern] | DemandPattern | None = None
     group_index_mapping: dict[str, npt.NDArray[np.int32]] | None = None
 
@@ -33,21 +36,33 @@ class MinorAgents:
     def max_demand(self) -> float:
         return self.config.minor_agent.demand_state.max
 
+    @property
+    def n_actions(self) -> int:
+        return self.config.minor_agent.n_desired_demand_bins
+
+    @cached_property
+    def discretized_actions(self) -> npt.NDArray[np.float32]:
+        return np.linspace(0, self.max_demand, self.n_actions)
+
     @classmethod
     def from_config(cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv) -> Self:
-        actions_space = cls._get_minor_action_space(config)
+        action_space = cls._get_action_space(config)
         single_agent_state_space = cls._get_single_minor_state_spaces(config)
         state_space = cls._get_aggregated_state_spaces(config)
         demand_pattern = cls._get_demand_pattern(config, wn_env)
         group_index_mapping = cls._get_group_index_mapping(config, wn_env)
+        policy_shape = cls._get_policy_shape(config)
+        policy_space = cls._get_policy_space(policy_shape)
         return cls(
-            config.agents,
-            actions_space,
-            single_agent_state_space,
-            state_space,
-            config.scenario.minor_policy,
-            demand_pattern,
-            group_index_mapping,
+            config=config.agents,
+            action_space=action_space,
+            single_agent_state_space=single_agent_state_space,
+            state_space=state_space,
+            minor_policy=config.scenario.minor_policy,
+            demand_pattern=demand_pattern,
+            group_index_mapping=group_index_mapping,
+            policy_shape=policy_shape,
+            policy_space=policy_space,
         )
 
     @classmethod
@@ -106,8 +121,31 @@ class MinorAgents:
     ) -> list[DemandPattern] | DemandPattern: ...
 
     @classmethod
-    def _get_minor_action_space(cls, config: _config.EnvConfig) -> Discrete:
+    def _get_action_space(cls, config: _config.EnvConfig) -> Discrete:
         return Discrete(config.agents.minor_agent.n_desired_demand_bins)
+
+    @classmethod
+    def _get_policy_space(
+        cls, policy_shape: tuple[int, ...] | None = None
+    ) -> Box | None:
+        if policy_shape is None:
+            return
+        return Box(
+            low=-1,
+            high=1,
+            shape=(np.prod(policy_shape).item(),),
+            dtype=np.float32,
+        )
+
+    @classmethod
+    def _get_policy_shape(cls, config: _config.EnvConfig) -> tuple[int, ...] | None:
+        if config.scenario.minor_policy is not _config.MinorPolicy.COOPERATIVE:
+            return None
+        shape = ()
+        for state in config.agents.minor_agent.states.values():
+            shape += (state.n_bins,)
+        shape += (config.agents.minor_agent.n_desired_demand_bins,)
+        return shape
 
     @classmethod
     def _get_single_minor_state_spaces(cls, config: _config.EnvConfig) -> Tuple:
@@ -307,6 +345,7 @@ class MinorAgents:
     def get_states(
         self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
     ) -> MinorStates:
+        init = init or log_step == 0
         return tuple(
             self._get_state(wn_env, state_config, log_step, init)
             for state_config in self.config.minor_agent.states.values()
@@ -332,6 +371,16 @@ class MinorAgents:
     ) -> tuple[npt.NDArray[np.float32], ...]:
         return tuple(
             self._get_state_of_agent(agent_id, state, state_config)
+            for state, state_config in zip(
+                states, self.config.minor_agent.states.values(), strict=True
+            )
+        )
+
+    def get_discretized_states(
+        self, states: tuple[npt.NDArray[np.float32], ...]
+    ) -> tuple[npt.NDArray[np.int32], ...]:
+        return tuple(
+            self._discretize_states(state, state_config.bins)
             for state, state_config in zip(
                 states, self.config.minor_agent.states.values(), strict=True
             )
@@ -404,3 +453,39 @@ class MinorAgents:
 
     def flatten_obs(self, obs: MinorStates) -> npt.NDArray[np.float32]:
         return flatten_to_single_ndarray(obs)
+
+    def sample_from_policy(
+        self, minor_policy: npt.NDArray[np.float32], states: MinorStates
+    ) -> MinorActions:
+        minor_policy = np.reshape(minor_policy, self.policy_shape) + 1 + 1e-10
+        # normalize the policy to get a probability distribution
+        h = minor_policy / np.sum(minor_policy, axis=-1, keepdims=True)
+
+        """ Compute MFC action probs """
+        # divide range [0, 1] into bins -> from 0 to e.g 0.1 bin 1, from 0.1 to 0.4 bin 2, etc.
+        cum_h = np.cumsum(h, axis=-1)
+        # add zeros to get the bins correct
+        # get the intervals for each agent depending on its discretized state
+        discretized_states = self.get_discretized_states(states)
+        cum_ps = np.concatenate(
+            [
+                np.zeros((self.num_agents, 1)),
+                cum_h[discretized_states],
+            ],
+            axis=-1,
+        )
+
+        """ Compute actions based on MFC """
+        idxs = np.tile(
+            np.array(list(range(self.n_actions)), dtype=int),
+            (self.num_agents, 1),
+        )
+        uniform_samples = np.random.uniform(0, 1, size=self.num_agents)
+        actions_one_hot = np.zeros((self.num_agents, self.n_actions), dtype=int)
+        for idx in range(self.n_actions):
+            actions_one_hot[:, idx] = np.logical_and(
+                uniform_samples >= cum_ps[:, idx], uniform_samples < cum_ps[:, idx + 1]
+            )
+        actions_idxs = np.sum(actions_one_hot * idxs, axis=1)
+        actions_minor = self.discretized_actions[actions_idxs]
+        return actions_minor

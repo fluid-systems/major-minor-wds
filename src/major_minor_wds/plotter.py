@@ -462,7 +462,6 @@ class ResultPlotter:
         )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("DEMAND in $m^3/s$")
-        ax.legend()
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "expected_demand.png")
             return self

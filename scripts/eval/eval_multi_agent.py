@@ -133,4 +133,4 @@ total_water_usage = sum(
 )
 print(f"Total water usage: {total_water_usage} m^3")
 plotter = ResultPlotter(env.wn_env, style_sheet_path=DATA_DIR / "FST.mplstyle")
-plotter.plot_all(combined=False, save_dir=None)
+plotter.plot_all(combined=True, save_dir=None)

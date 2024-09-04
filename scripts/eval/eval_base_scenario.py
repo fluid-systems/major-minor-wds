@@ -1,5 +1,6 @@
 import pathlib as pl
 
+from gymnasium.spaces.utils import flatten
 from ray.rllib.policy.policy import Policy
 from ray.tune.analysis import ExperimentAnalysis
 

@@ -14,6 +14,7 @@ env.flatten_obs(obs)
 assert env.observation_space.contains(obs)
 done = False
 cumulative_reward = 0
+env.minor_agents.config.minor_agent.demand_state.bins
 while not done:
     assert env.observation_space.contains(obs)
     action = env.action_space.sample()

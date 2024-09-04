@@ -1,7 +1,6 @@
 {
     "scenario": {
-        "minor_policy": "fixed",
-        "aggregation_method": "sum",
+        "minor_policy": "cooperative",
         "outage": {
             "pump_outages": [
                 {
@@ -14,17 +13,17 @@
             "pipe_outages": [
                 {
                     "event_type": "once",
-                    "start_time": 36000,
+                    "start_time": 360000,
                     "pipe_name": "11"
                 },
                 {
                     "event_type": "once",
-                    "start_time": 39600,
+                    "start_time": 3960000,
                     "pipe_name": "12"
                 },
                 {
-                    "event_type": "daily",
-                    "start_time": 7200,
+                    "event_type": "once",
+                    "start_time": 7200000,
                     "pipe_name": "110"
                 }
             ]
@@ -55,7 +54,7 @@
         "n_tanks": 1
     },
     "simulation": {
-        "stop_time": 3600
+        "stop_time": 86400
     },
     "agents": {
         "minor_agent": {
@@ -63,12 +62,20 @@
                 "demand": {
                     "min": 0.0,
                     "max": 0.01,
-                    "n_bins": 11,
+                    "n_bins": 5,
                     "method_to_call": "get_demand_of_junctions"
+                },
+                "water_usage": {
+                    "min": 0.0,
+                    "max": 864,
+                    "n_bins": 5,
+                    "method_to_call": "get_water_consumption_of_junctions_during_period",
+                    "initial_state": "random",
+                    "aggregation_method": "mean_field"
                 }
             },
             "num_agents": 9,
-            "n_desired_demand_bins": 11,
+            "n_desired_demand_bins": 5,
             "time_step": 3600
         },
         "major_agent": {

@@ -322,10 +322,13 @@ class WaterNetworkEnv:
 
     def _apply_outage_to_pump(
         self, pump_outage: _config.PumpOutageConfig, desired_pump_curve: int
-    ) -> None:
+    ) -> int:
         pump_name = pump_outage.pump_name
         max_speed = pump_outage.max_curve
         wntr_pump: wntr.network.elements.HeadPump = self.pumps[pump_name].pump
+        if max_speed == 0:
+            self.set_pump_speed(wntr_pump, 0)
+            return 0
         current_curve_name = str(desired_pump_curve)
         current_curve = self.pumps[pump_name].pump_curves[current_curve_name]
         max_curve = self.pumps[pump_name].pump_curves[str(max_speed)]
