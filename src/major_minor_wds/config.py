@@ -80,6 +80,7 @@ class PipeOutageConfig(Outage):
 
 
 class OutageConfig(BaseConfig):
+    active: bool = False
     pump_outages: list[PumpOutageConfig] = []
     pipe_outages: list[PipeOutageConfig] = []
 

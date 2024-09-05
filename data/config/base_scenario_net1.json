@@ -2,6 +2,7 @@
     "scenario": {
         "minor_policy": "cooperative",
         "outage": {
+            "active": false,
             "pump_outages": [
                 {
                     "event_type": "once",
