@@ -104,6 +104,32 @@ class Reward:
         )
         return self
 
+    def compute_negative_pump_flow_rate_cost(
+        self, pump_flow_rates: npt.NDArray[np.float32]
+    ) -> Self:
+        cost = -np.mean(pump_flow_rates < 0)
+        self._log.append(f"Negative pump flow rate cost: {cost:.3f}")
+        self._cumulative_reward += (
+            self.config.negative_pump_flow_rate_cost_factor * cost
+        )
+        return self
+
+    def compute_usage_cost(
+        self,
+        water_usage: npt.NDArray[np.float32],
+        last_event_today: bool,
+        normal_daily_water_usage: float,
+        num_agents: int,
+    ) -> float:
+        if not last_event_today:
+            return self
+        cost = (
+            -np.abs(water_usage - normal_daily_water_usage) / normal_daily_water_usage
+        ).sum() / num_agents
+        self._log.append(f"Usage cost: {cost:.3f}")
+        self._cumulative_reward += self.config.usage_cost_factor * cost
+        return self
+
     def display(self, formatted_time: str) -> Self:
         if self.config.print_reward:
             print(f"{formatted_time} - Reward: ", ", ".join(self._log))

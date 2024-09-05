@@ -23,6 +23,10 @@ class BaseEnv:
     def num_agents(self) -> int:
         return self.config.agents.minor_agent.num_agents
 
+    @property
+    def step_size(self) -> int:
+        return min(self.major_agent.step_size, self.minor_agents.step_size)
+
     def _update_init_tank_levels(
         self, init_tank_levels: npt.NDArray[np.float32] | None
     ) -> None:
@@ -61,6 +65,13 @@ class BaseEnv:
         self, minor_actions: MinorActions
     ) -> npt.NDArray[np.float32]:
         return minor_actions
+
+    def _extract_water_usage(
+        self, minor_states: MinorStates
+    ) -> npt.NDArray[np.float32] | None:
+        if len(minor_states) == 1:
+            return None
+        return minor_states[1]
 
     def _extract_tank_levels(
         self, major_states: MajorStates

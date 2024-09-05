@@ -13,7 +13,7 @@ from major_minor_wds.demand import DemandPattern
 from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 
 MinorStates: TypeAlias = tuple[npt.NDArray[np.float32], ...]
-MinorActions: TypeAlias = npt.NDArray[np.int32]
+MinorActions: TypeAlias = npt.NDArray[np.float32]
 
 
 @dataclasses.dataclass
@@ -37,12 +37,20 @@ class MinorAgents:
         return self.config.minor_agent.demand_state.max
 
     @property
+    def normal_daily_water_usage(self) -> float | None:
+        return self.config.minor_agent.normal_daily_water_usage
+
+    @property
     def n_actions(self) -> int:
         return self.config.minor_agent.n_desired_demand_bins
 
     @cached_property
     def discretized_actions(self) -> npt.NDArray[np.float32]:
         return np.linspace(0, self.max_demand, self.n_actions)
+
+    @property
+    def step_size(self) -> int:
+        return self.config.minor_agent.time_step
 
     @classmethod
     def from_config(cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv) -> Self:
@@ -185,15 +193,16 @@ class MinorAgents:
     ) -> Box:
         groups = config.agents.minor_agent.groups
         n_agents = config.agents.minor_agent.num_agents
+        # get_lower_bound and get_upper_bound must be called because they
+        # get stored in the state_config object and are needed when normalizing
+        low, high = (
+            state_config.get_lower_bound(n_agents, groups),
+            state_config.get_upper_bound(n_agents, groups),
+        )
         if config.agents.normalize_observations:
             low, high = (
                 config.agents.normalization_lower_bound,
                 config.agents.normalization_upper_bound,
-            )
-        else:
-            low, high = (
-                state_config.get_lower_bound(n_agents, groups),
-                state_config.get_upper_bound(n_agents, groups),
             )
         number_groups = len(groups) if groups is not None else 1
         match state_config.aggregation_method:

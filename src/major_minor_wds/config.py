@@ -127,14 +127,15 @@ class WaterNetworkEnvConfig(BaseConfig):
 class RewardConfig(BaseConfig):
     simulation_did_not_converge_cost_factor: float = 10_000.0
     demand_cost_factor: float = 0.0
+    usage_cost_factor: float = 0.0
     unfeasible_simulation_cost_factor: float = 0.0
+    negative_pump_flow_rate_cost_factor: float = 0.0
     efficiency_cost_factor: float = 0.0
     better_efficiency_available_cost_factor: float = 0.0
     tank_filled_ratio_too_low_cost_factor: float = 0.0
     power_consumption_cost_factor: float = 0.0
     pump_switching_speed_cost_factor: float = 0.0
     tank_switching_cost_factor: float = 0.0
-    usage_cost_factor: float = 0.0
     print_reward: bool = True
 
 
@@ -240,6 +241,7 @@ class MinorAgentConfig(BaseConfig):
     groups: list[AgentGroupConfig] | None = None
     time_step: int = 3600
     demand: DemandConfig | None = None
+    normal_daily_water_usage: float | None = None
 
     @property
     def demand_state(self) -> MinorStateConfig:
@@ -273,8 +275,8 @@ class AgentConfig(BaseConfig):
     major_agent: MajorAgentConfig
     multi_agent: bool
     normalize_observations: bool = False
-    normalization_lower_bound: float = 1.0
-    normalization_upper_bound: float = -1.0
+    normalization_lower_bound: float = -1.0
+    normalization_upper_bound: float = 1.0
 
 
 class SimulationConfig(BaseConfig):

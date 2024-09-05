@@ -246,6 +246,8 @@ class PumpCurve:
         return self.efficiency_curve(q)
 
     def get_power_consumption(self, q: ArrayOrFloat) -> ArrayOrFloat:
+        if not isinstance(q, np.ndarray) and q < 0:
+            return self.get_max_power_consumption() * 0.1
         n = self.get_efficiency(q)
         return OperatingPoint(
             q, self.head_flow_rate_curve(q), n
@@ -374,7 +376,7 @@ class Pump:
 
     @property
     def min_flow_rate(self) -> float:
-        return 0.0
+        return -1.0
 
     @property
     def max_flow_rate(self) -> float:

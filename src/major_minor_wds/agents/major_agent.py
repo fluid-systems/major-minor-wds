@@ -102,6 +102,10 @@ class MajorAgent:
             high = np.array([1])
         return Tuple([Box(low=low, high=high, shape=(1,)), Discrete(2)])
 
+    @property
+    def step_size(self) -> int:
+        return self.config.major_agent.time_step
+
     def get_states(
         self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
     ) -> MajorStates:
@@ -124,10 +128,10 @@ class MajorAgent:
         if init:
             return np.array([0, 0, 1], dtype=np.float32), 0
         q, h = wn_env.get_pump_operating_point(pump, log_step)
-        q = min(max(0, q), pump.max_flow_rate)
-        h = min(max(0, h), pump.max_head)
+        q = min(max(pump.min_flow_rate, q), pump.max_flow_rate)
+        h = min(max(pump.min_head, h), pump.max_head)
         n = wn_env.get_pump_efficiency(pump, log_step)
-        n = min(max(0, n), 1)
+        n = min(max(pump.min_efficiency, n), pump.max_efficiency)
         pump_state = np.array([q, h, n], dtype=np.float32)
         if self.config.normalize_observations:
             pump_state = utils.normalize(
@@ -138,7 +142,7 @@ class MajorAgent:
                 self.config.normalization_lower_bound,
             )
         pump_curve = int(wn_env.get_pump_curve(pump, log_step))
-        return np.array([q, h, n], dtype=np.float32), pump_curve
+        return pump_state, pump_curve
 
     def get_tank_state(
         self,

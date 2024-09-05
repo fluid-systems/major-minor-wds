@@ -5,7 +5,7 @@
             "pump_outages": [
                 {
                     "event_type": "once",
-                    "start_time": 3600000,
+                    "start_time": 36000000,
                     "pump_name": "9",
                     "max_curve": 3
                 }
@@ -13,17 +13,17 @@
             "pipe_outages": [
                 {
                     "event_type": "once",
-                    "start_time": 360000,
+                    "start_time": 3600000,
                     "pipe_name": "11"
                 },
                 {
                     "event_type": "once",
-                    "start_time": 3960000,
+                    "start_time": 39600000,
                     "pipe_name": "12"
                 },
                 {
                     "event_type": "once",
-                    "start_time": 7200000,
+                    "start_time": 72000000,
                     "pipe_name": "110"
                 }
             ]
@@ -44,7 +44,7 @@
                 "n_bep": 0.8,
                 "n_0": 0.1,
                 "n_lower_curves": 5,
-                "n_higher_curves": 5,
+                "n_higher_curves": 3,
                 "increment": 0.1
             }
         },
@@ -54,20 +54,21 @@
         "n_tanks": 1
     },
     "simulation": {
-        "stop_time": 86400
+        "stop_time": 604800
     },
     "agents": {
         "minor_agent": {
             "states": {
                 "demand": {
                     "min": 0.0,
-                    "max": 0.01,
+                    "max": 0.015,
                     "n_bins": 5,
-                    "method_to_call": "get_demand_of_junctions"
+                    "method_to_call": "get_demand_of_junctions",
+                    "aggregation_method": "mean_field"
                 },
                 "water_usage": {
                     "min": 0.0,
-                    "max": 864,
+                    "max": 1728,
                     "n_bins": 5,
                     "method_to_call": "get_water_consumption_of_junctions_during_period",
                     "initial_state": "random",
@@ -76,15 +77,18 @@
             },
             "num_agents": 9,
             "n_desired_demand_bins": 5,
-            "time_step": 3600
+            "time_step": 3600,
+            "normal_daily_water_usage": 150.0
         },
         "major_agent": {
             "time_step": 360
         },
-        "multi_agent": false
+        "multi_agent": false,
+        "normalize_observations": true
     },
     "reward": {
         "demand_cost_factor": 2.0,
+        "usage_cost_factor": 240,
         "unfeasible_simulation_cost_factor": 1.0,
         "efficiency_cost_factor": 1.0,
         "better_efficiency_available_cost_factor": 0.0,

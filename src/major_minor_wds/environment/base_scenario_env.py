@@ -139,6 +139,7 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
             self.minor_agents.num_agents,
         )
         self.reward.compute_infeasible_simulation_cost(flow_rates, max_flow_rates)
+        self.reward.compute_negative_pump_flow_rate_cost(flow_rates)
         self.reward.compute_pump_switching_cost(pump_curve_t_1, pump_curve_t)
         self.reward.compute_tank_switching_cost(tank_status_t_1, tank_status_t)
         self.reward.compute_tank_level_too_low(tank_levels)

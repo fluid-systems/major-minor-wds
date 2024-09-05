@@ -24,7 +24,7 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
         self.action_space = self._get_action_space()
         self._obs_space_in_preferred_format = True
         self.observation_space = self._get_observation_space()
-        self._actions_minor: MinorActions | None = np.zeros((self.num_agents,))
+        self._actions_minor: MinorActions = np.zeros((self.num_agents,))
 
     def _get_agent_ids(self) -> set[str]:
         return {f"{co.MAJOR_AGENT_ID_PREFIX}0"} | {
@@ -90,11 +90,7 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
 
     def step(self, actions: ActType) -> tuple[ObsType, float, bool, dict[str, Any]]:
         actions_major = self._extract_major_actions(actions)
-        minor_policy = actions[0]
-        actions_minor = self.minor_agents.sample_from_policy(
-            minor_policy,
-            self.minor_agents.get_states(self.wn_env, self.wn_env.log_step),
-        )
+        actions_minor = self._compute_minor_action(actions)
         succeeded = self.wn_env.step(
             actions_minor, actions_major, self.config.step_size
         )
@@ -122,6 +118,16 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
 
     def _extract_major_actions(self, actions: ActType) -> MajorActions:
         return actions[1]
+
+    def _compute_minor_action(self, actions: ActType) -> MinorActions:
+        minor_policy, _ = actions
+        if self.wn_env.get_day_time().minute != 0:
+            return self._actions_minor
+        self._actions_minor = self.minor_agents.sample_from_policy(
+            minor_policy,
+            self.minor_agents.get_states(self.wn_env, self.wn_env.log_step),
+        )
+        return self._actions_minor
 
     def _get_reward(
         self,
@@ -151,6 +157,7 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
         # extract minor agent states and actions
         actual_demand = self._extract_actual_demand(minor_states_t_1)
         desired_demand = self._extract_desired_demand(actions_minor)
+        water_usage = self._extract_water_usage(minor_states_t_1)
 
         # compute reward components
         self.reward.compute_efficiency_cost(efficiencies, best_efficiencies)
@@ -162,6 +169,12 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
             desired_demand,
             self.minor_agents.max_demand,
             self.minor_agents.num_agents,
+        )
+        self.reward.compute_usage_cost(
+            water_usage,
+            self.wn_env.is_last_event_today(self.step_size),
+            self.minor_agents.normal_daily_water_usage,
+            self.num_agents,
         )
         self.reward.compute_infeasible_simulation_cost(flow_rates, max_flow_rates)
         self.reward.compute_pump_switching_cost(pump_curve_t_1, pump_curve_t)
