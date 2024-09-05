@@ -130,6 +130,21 @@ class Reward:
         self._cumulative_reward += self.config.usage_cost_factor * cost
         return self
 
+    def compute_unfair_usage_cost(
+        self,
+        water_usage: npt.NDArray[np.float32],
+        is_last_event_today: bool,
+        max_usage_upper_bound: float,
+    ) -> Self:
+        if not is_last_event_today:
+            return self
+        max_usage = water_usage.max()
+        min_usage = water_usage.min()
+        cost = -(max_usage - min_usage) / max_usage_upper_bound
+        self._log.append(f"Unfair usage cost: {cost:.3f}")
+        self._cumulative_reward += self.config.unfair_usage_cost_factor * cost
+        return self
+
     def display(self, formatted_time: str) -> Self:
         if self.config.print_reward:
             print(f"{formatted_time} - Reward: ", ", ".join(self._log))

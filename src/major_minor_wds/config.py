@@ -129,6 +129,7 @@ class RewardConfig(BaseConfig):
     simulation_did_not_converge_cost_factor: float = 10_000.0
     demand_cost_factor: float = 0.0
     usage_cost_factor: float = 0.0
+    unfair_usage_cost_factor: float = 0.0
     unfeasible_simulation_cost_factor: float = 0.0
     negative_pump_flow_rate_cost_factor: float = 0.0
     efficiency_cost_factor: float = 0.0
