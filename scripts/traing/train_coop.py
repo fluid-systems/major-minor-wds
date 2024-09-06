@@ -12,7 +12,7 @@ from major_minor_wds.environment.cooperative_scenario_env_v2 import (
 )
 
 logging.basicConfig(level=logging.DEBUG)
-RESTORE = True
+RESTORE = False
 EXPERIMENT_NAME = "PPO_2024-09-06_15-35-55"
 
 env_config = _config.EnvConfig.from_json_path(co.CONFIG_DIR / "base_scenario_net1.json")
