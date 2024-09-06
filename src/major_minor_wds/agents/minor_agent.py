@@ -238,11 +238,11 @@ class MinorAgents:
                 return Box(
                     low=low,
                     high=high,
-                    shape=(state_config.n_bins + 1,),
+                    shape=(state_config.n_bins,),
                     dtype=np.float32,
                 )
             case _config.AggregationMethod.GROUP_MEAN_FIELD:
-                number_states = (state_config.n_bins + 1) * number_groups
+                number_states = (state_config.n_bins) * number_groups
                 return Box(low=low, high=high, shape=(number_states,), dtype=np.float32)
             case _:
                 raise ValueError("Invalid aggregation method")
@@ -446,7 +446,7 @@ class MinorAgents:
         self, state: npt.NDArray[np.float32], state_config: _config.MinorStateConfig
     ) -> npt.NDArray[np.float32]:
         discretized_states = self._discretize_states(state, state_config.bins)
-        mean_field = np.zeros(state_config.n_bins + 1, dtype=np.float32)
+        mean_field = np.zeros(state_config.n_bins, dtype=np.float32)
         for discretized_state in discretized_states:
             mean_field[discretized_state] += 1
         mean_field /= len(state)
@@ -455,7 +455,9 @@ class MinorAgents:
     def _discretize_states(
         self, states: npt.NDArray[np.float32], bins: npt.NDArray[np.float32]
     ) -> npt.NDArray[np.int32]:
-        return np.digitize(states, bins, right=True)
+        bin_min = min(bins)
+        bin_max = max(bins)
+        return np.digitize(np.clip(states, bin_min, bin_max), bins, right=True)
 
     def sample_from_demand_pattern(
         self, hour: int, seed: int | None = None, std: float | None = None

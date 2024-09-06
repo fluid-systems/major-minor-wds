@@ -165,11 +165,12 @@ class MinorStateConfig(BaseConfig):
     aggregation_method: AggregationMethod = AggregationMethod.MEAN_FIELD
     initial_state: InitialState = InitialState.ZERO
     _lower_bound: npt.NDArray[np.float32] | None = None
+    max_bin: float | None = None
     _upper_bound: npt.NDArray[np.float32] | None = None
 
     @functools.cached_property
     def bins(self) -> npt.NDArray[np.float32]:
-        return np.linspace(self.min, self.max, self.n_bins, dtype=np.float32)
+        return np.linspace(self.min, self.get_max_bin(), self.n_bins, dtype=np.float32)
 
     @property
     def lower_bound(self) -> npt.NDArray[np.float32]:
@@ -182,6 +183,9 @@ class MinorStateConfig(BaseConfig):
         """Upper bound for aggregated states."""
         assert self._upper_bound is not None
         return self._upper_bound
+
+    def get_max_bin(self) -> float:
+        return self.max_bin or self.max
 
     def get_initial_state(self, num_agents: int) -> npt.NDArray[np.float32]:
         match self.initial_state:

@@ -100,6 +100,7 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
 
     def _compute_minor_action(self, actions: ActType) -> MinorActions:
         minor_policy, _ = actions
+        # if self.wn_env.time % self.minor_agents.step_size != 0:
         if self.wn_env.get_day_time().minute != 0:
             return self._actions_minor
         self._actions_minor = self.minor_agents.sample_from_policy(

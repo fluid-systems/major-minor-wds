@@ -69,8 +69,9 @@
                 },
                 "water_usage": {
                     "min": 0.0,
-                    "max": 1728,
+                    "max": 1296,
                     "n_bins": 5,
+                    "max_bin": 300,
                     "method_to_call": "get_water_consumption_of_junctions_during_period",
                     "initial_state": "zero",
                     "aggregation_method": "mean_field"
@@ -82,7 +83,7 @@
             "normal_daily_water_usage": 150.0
         },
         "major_agent": {
-            "time_step": 360
+            "time_step": 3600
         },
         "multi_agent": false,
         "normalize_observations": true
