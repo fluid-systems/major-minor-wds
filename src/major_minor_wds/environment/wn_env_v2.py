@@ -655,7 +655,7 @@ class WaterNetworkEnv:
 
     def get_pump_best_efficiencies(self) -> npt.NDArray[np.float32]:
         return np.array(
-            [pump.get_best_global_efficiency() for pump in self.pumps.values()],
+            [pump.max_efficiency for pump in self.pumps.values()],
             dtype=np.float32,
         )
 

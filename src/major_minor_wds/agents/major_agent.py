@@ -107,14 +107,18 @@ class MajorAgent:
         return self.config.major_agent.time_step
 
     def get_states(
-        self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
+        self,
+        wn_env: WaterNetworkEnv,
+        log_step: int | None = None,
+        init: bool = False,
+        as_obs: bool = False,
     ) -> MajorStates:
         pump_states = tuple(
-            self.get_pump_state(wn_env, pump, init, log_step)
+            self.get_pump_state(wn_env, pump, init, log_step, as_obs)
             for pump in wn_env.pumps.values()
         )
         tank_states = tuple(
-            self.get_tank_state(wn_env, tank, log_step) for tank in wn_env.tanks
+            self.get_tank_state(wn_env, tank, log_step, as_obs) for tank in wn_env.tanks
         )
         return pump_states, tank_states
 
@@ -124,6 +128,7 @@ class MajorAgent:
         pump: _pump.Pump,
         init: bool = False,
         log_step: int | None = None,
+        as_obs: bool = False,
     ) -> PumpState:
         if init:
             return np.array([0, 0, 1], dtype=np.float32), 0
@@ -133,7 +138,7 @@ class MajorAgent:
         n = wn_env.get_pump_efficiency(pump, log_step)
         n = min(max(pump.min_efficiency, n), pump.max_efficiency)
         pump_state = np.array([q, h, n], dtype=np.float32)
-        if self.config.normalize_observations:
+        if self.config.normalize_observations and as_obs:
             pump_state = utils.normalize(
                 pump_state,
                 pump.lower_bound,
@@ -149,9 +154,10 @@ class MajorAgent:
         wn_env: WaterNetworkEnv,
         tank: list[wntr.network.elements.Tank],
         log_step: int | None = None,
+        as_obs: bool = False,
     ) -> TankState:
         tank_filled_ratio = wn_env.get_tank_filled_ratio(tank, log_step)
-        if self.config.normalize_observations:
+        if self.config.normalize_observations and as_obs:
             tank_filled_ratio = utils.normalize(
                 tank_filled_ratio,
                 0,

@@ -125,8 +125,27 @@ class MinorAgents:
 
     @classmethod
     def _extract_custom_demand_pattern(
-        cls, config: _config.EnvConfig
-    ) -> list[DemandPattern] | DemandPattern: ...
+        cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
+    ) -> list[DemandPattern] | DemandPattern:
+        demand_config = config.agents.minor_agent.demand
+        junctions = wn_env.junctions
+        junctions_with_individual_demand = (
+            set(demand_config.individual_demand_pattern)
+            if demand_config.individual_demand_pattern is not None
+            else set()
+        )
+        if not junctions_with_individual_demand:
+            return DemandPattern(
+                base=1,
+                max_demand=config.agents.minor_agent.demand_state.max,
+                multiplier=np.array(
+                    demand_config.general_demand_pattern, dtype=np.float32
+                ),
+            )
+        demand_patterns: list[DemandPattern] = []
+        junctions_with_general_demand = (
+            set(junctions) - junctions_with_individual_demand
+        )
 
     @classmethod
     def _get_action_space(cls, config: _config.EnvConfig) -> Discrete:

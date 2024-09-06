@@ -1,10 +1,30 @@
 import json
+import pathlib as pl
 from typing import TypeVar
 
 import numpy as np
 import wntr
+from ray.rllib.policy.policy import Policy
+from ray.tune.analysis import ExperimentAnalysis
 
+import major_minor_wds.common as co
 import major_minor_wds.config as _config
+
+
+def restore_policy(
+    exp_name: str, metric: str | None = None, mode: str | None = None
+) -> Policy:
+    if metric is None:
+        metric = "episode_reward_mean"
+    if mode is None:
+        mode = "max"
+    checkpoint_dir = co.RESULT_DIR / exp_name
+    experiment = ExperimentAnalysis(checkpoint_dir)
+    best_trial = experiment.get_best_trial(metric=metric, mode=mode)
+    best_checkpoint = (
+        pl.Path(best_trial.checkpoint.path) / "policies" / "default_policy"
+    )
+    return Policy.from_checkpoint(best_checkpoint)
 
 
 def extract_max_demand_from_network(

@@ -126,7 +126,7 @@ class WaterNetworkEnvConfig(BaseConfig):
 
 
 class RewardConfig(BaseConfig):
-    simulation_did_not_converge_cost_factor: float = 10_000.0
+    simulation_did_not_converge_cost_factor: float = 1_000.0
     demand_cost_factor: float = 0.0
     usage_cost_factor: float = 0.0
     unfair_usage_cost_factor: float = 0.0

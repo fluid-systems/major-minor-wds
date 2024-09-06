@@ -401,11 +401,15 @@ class Pump:
 
     @property
     def lower_bound(self) -> npt.NDArray[np.float32]:
-        return np.array([self.min_flow_rate, self.min_head, self.min_efficiency])
+        return np.array(
+            [self.min_flow_rate, self.min_head, self.min_efficiency], dtype=np.float32
+        )
 
     @property
     def upper_bound(self) -> npt.NDArray[np.float32]:
-        return np.array([self.max_flow_rate, self.max_head, self.max_efficiency])
+        return np.array(
+            [self.max_flow_rate, self.max_head, self.max_efficiency], dtype=np.float32
+        )
 
     def get_best_global_efficiency(self) -> float:
         return max(

@@ -4,6 +4,7 @@ import gymnasium as gym
 import numpy as np
 import numpy.typing as npt
 from gymnasium.spaces import Dict, Tuple
+from gymnasium.spaces.utils import flatten
 
 import major_minor_wds.common as co
 from major_minor_wds.agents.major_agent import MajorActions, MajorStates
@@ -38,29 +39,7 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
         return Tuple([self.minor_agents.state_space, self.major_agent.state_space])
 
     def flatten_obs(self, obs: ObsType) -> npt.NDArray[np.float32]:
-        obs_of_major = obs[f"{co.MAJOR_AGENT_ID_PREFIX}0"]
-        flattened_obs_of_major = self._flatten_obs_of_major_agent(obs_of_major)
-        flattened_obs = {f"{co.MAJOR_AGENT_ID_PREFIX}0": flattened_obs_of_major}
-        for i in range(self.num_agents):
-            obs_of_minor = obs[f"{co.MINOR_AGENT_ID_PREFIX}{i}"]
-            flattened_obs_of_minor = self._flatten_obs_of_minor_agent(obs_of_minor)
-            flattened_obs[f"{co.MINOR_AGENT_ID_PREFIX}{i}"] = flattened_obs_of_minor
-        return flattened_obs
-
-    def _flatten_obs_of_major_agent(self, obs: Any) -> npt.NDArray[np.float32]:
-        minor_obs, major_obs = obs
-        flattened_minor_obs = self.minor_agents.flatten_obs(minor_obs)
-        flattened_major_obs = self.major_agent.flatten_obs(major_obs)
-        return np.concatenate([flattened_minor_obs, flattened_major_obs])
-
-    def _flatten_obs_of_minor_agent(self, obs: Any) -> npt.NDArray[np.float32]:
-        single_agent_obs, minor_obs, major_obs = obs
-        flattened_single_agent_obs = self.minor_agents.flatten_obs(single_agent_obs)
-        flattened_minor_obs = self.minor_agents.flatten_obs(minor_obs)
-        flattened_major_obs = self.major_agent.flatten_obs(major_obs)
-        return np.concatenate(
-            [flattened_single_agent_obs, flattened_minor_obs, flattened_major_obs]
-        )
+        return flatten(self.observation_space, obs)
 
     def reset(
         self,
@@ -84,7 +63,7 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
             self.wn_env, log_step=log_step, init=init
         )
         major_obs = self.major_agent.get_states(
-            self.wn_env, log_step=log_step, init=init
+            self.wn_env, log_step=log_step, init=init, as_obs=True
         )
         return minor_obs, major_obs
 
