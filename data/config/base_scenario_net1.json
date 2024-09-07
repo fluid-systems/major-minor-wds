@@ -71,7 +71,7 @@
                     "min": 0.0,
                     "max": 1296,
                     "n_bins": 5,
-                    "max_bin": 300,
+                    "max_bin": 900,
                     "method_to_call": "get_water_consumption_of_junctions_during_period",
                     "initial_state": "zero",
                     "aggregation_method": "mean_field"
@@ -80,7 +80,7 @@
             "num_agents": 9,
             "n_desired_demand_bins": 5,
             "time_step": 3600,
-            "normal_daily_water_usage": 150.0
+            "normal_daily_water_usage": 650
         },
         "major_agent": {
             "time_step": 3600
@@ -91,7 +91,7 @@
     "reward": {
         "simulation_did_not_converge_cost_factor": 0.0,
         "demand_cost_factor": 2.0,
-        "usage_cost_factor": 240,
+        "usage_cost_factor": 24,
         "unfeasible_simulation_cost_factor": 1.0,
         "efficiency_cost_factor": 1.0,
         "better_efficiency_available_cost_factor": 0.0,

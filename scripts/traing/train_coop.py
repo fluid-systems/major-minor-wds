@@ -71,7 +71,7 @@ else:
         "PPO",
         param_space=config.to_dict(),
         run_config=air.RunConfig(
-            stop={"training_iteration": 500},
+            stop={"training_iteration": 5000},
             checkpoint_config=air.CheckpointConfig(
                 checkpoint_at_end=True,
                 checkpoint_frequency=1,

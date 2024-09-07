@@ -456,6 +456,45 @@ class ResultPlotter:
             plt.show()
         return self
 
+    def plot_pump_status(
+        self,
+        pump_names: list[str] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+    ) -> Self:
+        _combined = ax is not None
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+
+        pumps = self._get_pumps(pump_names)
+        for pump in pumps:
+            idx_ = self.wn_env.pump_index_mapping[pump.name]
+            status = [status[idx_] for status in self.wn_env.recorder.pump_status]
+            ax.plot(
+                self.wn_env.recorder.hours_timestamps,
+                status,
+                drawstyle="steps-pre",
+                label="Pump",
+            )
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("STATUS")
+        ax.legend()
+        if save_dir is not None and not _combined:
+            fig.savefig(save_dir / "pump_status.png")
+            return self
+        if not _combined:
+            plt.show()
+        return self
+
     def plot_tank_status(
         self,
         tank_names: list[str] | None = None,
@@ -489,7 +528,7 @@ class ResultPlotter:
         ax.set_ylabel("STATUS")
         ax.legend()
         if save_dir is not None and not _combined:
-            fig.savefig(save_dir / "tank_and_pump_status.png")
+            fig.savefig(save_dir / "tank_status.png")
             return self
         if not _combined:
             plt.show()

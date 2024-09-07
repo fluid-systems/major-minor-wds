@@ -53,8 +53,11 @@ class Recorder:
         return [timestamp / 3600 for timestamp in self.timestamps]
 
     @property
-    def pump_status(self) -> list[int]:
-        return [0 if pump_curve == "0" else 1 for pump_curve in self.pump_curve]
+    def pump_status(self) -> list[list[int]]:
+        return [
+            [int(pump_curve != "0") for pump_curve in pump_curves]
+            for pump_curves in self.pump_curve
+        ]
 
     def get_demands(self, log_step: int) -> pd.DataFrame:
         assert log_step >= 0
