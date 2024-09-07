@@ -33,7 +33,7 @@ config = (
     PPOConfig()
     .environment(env="CooperativeScenarioEnv", env_config=env_config.model_dump())
     .framework("torch")
-    .resources()
+    .resources(num_gpus=1)
     .env_runners(
         num_env_runners=num_env_runners,
         num_envs_per_env_runner=num_envs_per_env_runner,
