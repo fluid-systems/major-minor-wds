@@ -7,9 +7,10 @@ import numpy.typing as npt
 from gymnasium.spaces import Box, Discrete, Tuple
 from ray.rllib.utils.spaces.space_utils import flatten_to_single_ndarray
 
+import major_minor_wds.common as co
 import major_minor_wds.config as _config
 from major_minor_wds import utils
-from major_minor_wds.demand import DemandPattern
+from major_minor_wds.demand import DemandPattern, NormalUsage
 from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 
 MinorStates: TypeAlias = tuple[npt.NDArray[np.float32], ...]
@@ -26,6 +27,7 @@ class MinorAgents:
     policy_space: Box | None = None
     policy_shape: tuple[int, ...] | None = None
     demand_pattern: list[DemandPattern] | DemandPattern | None = None
+    normal_usage: list[NormalUsage] | NormalUsage | None = None
     group_index_mapping: dict[str, npt.NDArray[np.int32]] | None = None
 
     @property
@@ -35,10 +37,6 @@ class MinorAgents:
     @property
     def max_demand(self) -> float:
         return self.config.minor_agent.demand_state.max
-
-    @property
-    def normal_daily_water_usage(self) -> float | None:
-        return self.config.minor_agent.normal_daily_water_usage
 
     @property
     def n_actions(self) -> int:
@@ -61,6 +59,7 @@ class MinorAgents:
         group_index_mapping = cls._get_group_index_mapping(config, wn_env)
         policy_shape = cls._get_policy_shape(config)
         policy_space = cls._get_policy_space(policy_shape)
+        normal_usage = cls._get_normal_usage(config, demand_pattern)
         return cls(
             config=config.agents,
             action_space=action_space,
@@ -71,13 +70,18 @@ class MinorAgents:
             group_index_mapping=group_index_mapping,
             policy_shape=policy_shape,
             policy_space=policy_space,
+            normal_usage=normal_usage,
         )
 
     @classmethod
     def _get_demand_pattern(
         cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
     ) -> list[DemandPattern] | DemandPattern | None:
-        if config.scenario.minor_policy != _config.MinorPolicy.FIXED:
+        if (
+            config.scenario.minor_policy != _config.MinorPolicy.FIXED
+            and config.agents.minor_agent.normal_daily_water_usage is not None
+        ):  # if normal daily water usage is None we need the demand pattern to compute
+            # the water usage from the demand pattern
             return None
         match config.agents.minor_agent.demand.demand_pattern_source:
             case _config.DemandPatternSource.WNTR:
@@ -146,6 +150,26 @@ class MinorAgents:
         junctions_with_general_demand = (
             set(junctions) - junctions_with_individual_demand
         )
+
+    @classmethod
+    def _get_normal_usage(
+        cls,
+        config: _config.EnvConfig,
+        demand_pattern: list[DemandPattern] | DemandPattern | None,
+    ) -> list[NormalUsage] | NormalUsage | None:
+        if config.scenario.minor_policy == _config.MinorPolicy.FIXED:
+            return None
+        if config.agents.minor_agent.normal_daily_water_usage is not None:
+            return NormalUsage(
+                usage=config.agents.minor_agent.normal_daily_water_usage,
+            )
+        usage_time_period = config.agents.minor_agent.usage_time_period
+        if isinstance(demand_pattern, DemandPattern):
+            return NormalUsage.from_demand_pattern(demand_pattern, usage_time_period)
+        return [
+            NormalUsage.from_demand_pattern(pattern, usage_time_period)
+            for pattern in demand_pattern
+        ]
 
     @classmethod
     def _get_action_space(cls, config: _config.EnvConfig) -> Discrete:
@@ -458,6 +482,17 @@ class MinorAgents:
         bin_min = min(bins)
         bin_max = max(bins)
         return np.digitize(np.clip(states, bin_min, bin_max), bins, right=True)
+
+    def get_normal_daily_water_usage(
+        self, day: int | None = None
+    ) -> npt.NDArray[np.float32] | float | None:
+        if self.normal_usage is None:
+            return None
+        if isinstance(self.normal_usage, NormalUsage):
+            normal_usage = self.normal_usage.usage
+            assert isinstance(normal_usage, float)
+            return normal_usage
+        return [normal_usage.get_usage(day) for normal_usage in self.normal_usage]
 
     def sample_from_demand_pattern(
         self, hour: int, seed: int | None = None, std: float | None = None

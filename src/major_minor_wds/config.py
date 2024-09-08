@@ -164,8 +164,8 @@ class MinorStateConfig(BaseConfig):
     method_to_call: str
     aggregation_method: AggregationMethod = AggregationMethod.MEAN_FIELD
     initial_state: InitialState = InitialState.ZERO
-    _lower_bound: npt.NDArray[np.float32] | None = None
     max_bin: float | None = None
+    _lower_bound: npt.NDArray[np.float32] | None = None
     _upper_bound: npt.NDArray[np.float32] | None = None
 
     @functools.cached_property
@@ -248,6 +248,7 @@ class MinorAgentConfig(BaseConfig):
     time_step: int = 3600
     demand: DemandConfig | None = None
     normal_daily_water_usage: float | None = None
+    usage_time_period: co.TimePeriod = co.TimePeriod.DAILY
 
     @property
     def demand_state(self) -> MinorStateConfig:
