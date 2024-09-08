@@ -86,7 +86,9 @@
             "time_step": 3600
         },
         "multi_agent": false,
-        "normalize_observations": true
+        "normalize_observations": true,
+        "normalization_lower_bound": 0.0,
+        "normalization_upper_bound": 1.0
     },
     "reward": {
         "simulation_did_not_converge_cost_factor": 0.0,

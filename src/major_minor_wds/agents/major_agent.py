@@ -168,6 +168,7 @@ class MajorAgent:
         tank_status = wn_env.get_tank_status(tank, log_step)
         return np.array([tank_filled_ratio], dtype=np.float32), tank_status
 
+    # TODO remove the following methods. flatten can be done with gymnasiums flatten
     def flatten_obs(self, obs: MajorStates) -> npt.NDArray[np.float32]:
         pump_states, tank_states = obs
         pump_state_space, tank_state_space = self.state_space

@@ -15,11 +15,7 @@ import wntr.sim.results
 import major_minor_wds.config as _config
 import major_minor_wds.pump as _pump
 import major_minor_wds.utils as utils
-
-
-class TimePeriod(enum.Enum):
-    DAILY = "daily"
-    WEEKLY = "weekly"
+import major_minor_wds.common as co
 
 
 PumpOrPipeOutage = TypeVar(
@@ -407,7 +403,7 @@ class WaterNetworkEnv:
             time = self.time
         hours, minutes = divmod(self.time / 60, 60)
         day, hours = divmod(hours, 24)
-        return datetime.datetime(2024, 1, int(day) + 1, int(hours), int(minutes))
+        return datetime.datetime(2024, 1, int(day), int(hours), int(minutes))
 
     def get_formatted_datetime(self, time: int | None = None) -> str:
         if time is None:
@@ -510,7 +506,7 @@ class WaterNetworkEnv:
         self,
         junction: wntr.network.elements.Junction,
         log_step: int | None = None,
-        time_period: TimePeriod = TimePeriod.DAILY,
+        time_period: co.TimePeriod = co.TimePeriod.DAILY,
     ) -> float:
         if log_step is None:
             log_step = self.log_step
@@ -518,7 +514,7 @@ class WaterNetworkEnv:
             junction, log_step
         )
         match time_period:
-            case TimePeriod.DAILY:
+            case co.TimePeriod.DAILY:
                 log_step_of_last_starting_day = self._get_log_step_of_last_starting_day(
                     log_step
                 )
@@ -528,12 +524,14 @@ class WaterNetworkEnv:
                         junction, log_step_of_last_starting_day
                     )
                 )
-            case TimePeriod.WEEKLY:
+            case co.TimePeriod.WEEKLY:
                 # for now, we assure that the simulation is run for max a week
                 return total_water_used
 
     def get_water_consumption_of_junctions_during_period(
-        self, log_step: int | None = None, time_period: TimePeriod = TimePeriod.DAILY
+        self,
+        log_step: int | None = None,
+        time_period: co.TimePeriod = co.TimePeriod.DAILY,
     ) -> np.ndarray:
         if log_step is None:
             log_step = self.log_step

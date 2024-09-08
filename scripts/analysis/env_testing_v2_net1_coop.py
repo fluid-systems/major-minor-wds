@@ -1,3 +1,4 @@
+import numpy as np
 import major_minor_wds.common as co
 import major_minor_wds.config as _config
 from major_minor_wds.environment.cooperative_scenario_env_v2 import (
@@ -13,8 +14,10 @@ obs, _ = env.reset(options={"init_tank_level_ratios": [0] * 1})
 assert env.observation_space.contains(obs)
 done = False
 cumulative_reward = 0
-while not done:
+while True:
     assert env.observation_space.contains(obs)
+    if np.isnan(env.flatten_obs(obs).sum()):
+        print("NAN detected")
     action = env.action_space.sample()
     obs, reward, done, _, info = env.step(action)
     cumulative_reward += reward

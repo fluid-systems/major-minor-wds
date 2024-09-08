@@ -153,7 +153,7 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
         self.reward.compute_usage_cost(
             water_usage,
             self.wn_env.is_last_event_today(self.step_size),
-            self.minor_agents.normal_daily_water_usage,
+            self.minor_agents.get_normal_daily_water_usage(),
             self.num_agents,
         )
         self.reward.compute_infeasible_simulation_cost(flow_rates, max_flow_rates)

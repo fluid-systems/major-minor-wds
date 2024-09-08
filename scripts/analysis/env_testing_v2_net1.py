@@ -14,7 +14,6 @@ cumulative_reward = 0
 while not done:
     assert env.observation_space.contains(obs)
     action = env.action_space.sample()
-    action = ((8,), (1,))
     obs, reward, done, _, info = env.step(action)
     cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")

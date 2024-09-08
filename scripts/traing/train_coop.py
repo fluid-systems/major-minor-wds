@@ -12,8 +12,9 @@ from major_minor_wds.environment.cooperative_scenario_env_v2 import (
 )
 
 logging.basicConfig(level=logging.DEBUG)
+RESTORE = True
 RESTORE = False
-EXPERIMENT_NAME = "PPO_2024-09-06_15-35-55"
+EXPERIMENT_NAME = "PPO_2024-09-08_17-58-32"
 
 env_config = _config.EnvConfig.from_json_path(co.CONFIG_DIR / "base_scenario_net1.json")
 
@@ -50,31 +51,33 @@ config = (
         lr=0.003,
         lr_schedule=[
             [0, 0.003],
-            [1_200_000, 0.003],
-            [1_300_000, 0.0003],
+            [5_000_000, 0.003],
+            [10_000_000, 0.0003],
         ],
         gamma=0.99,
         clip_param=0.2,
         entropy_coeff=0.01,
         entropy_coeff_schedule=[
             [0, 0.01],
-            [1_200_000, 0.01],
-            [1_300_000, 0],
+            [5_000_000, 0.01],
+            [10_000_000, 0],
         ],
-        model={"fcnet_hiddens": [256, 256], "fcnet_activation": "tanh"},
+        model={"fcnet_hiddens": [256, 256], "fcnet_activation": "relu"},
     )
 )
 if RESTORE:
-    tuner = tune.Tuner.restore(str(co.RESULT_DIR / EXPERIMENT_NAME), trainable="PPO")
+    tuner = tune.Tuner.restore(
+        str(co.RESULT_DIR / EXPERIMENT_NAME), trainable="PPO", resume_errored=True
+    )
 else:
     tuner = tune.Tuner(
         "PPO",
         param_space=config.to_dict(),
         run_config=air.RunConfig(
-            stop={"training_iteration": 5000},
+            stop={"training_iteration": 10000},
             checkpoint_config=air.CheckpointConfig(
                 checkpoint_at_end=True,
-                checkpoint_frequency=1,
+                checkpoint_frequency=100,
             ),
             storage_path=co.RESULT_DIR,
         ),

@@ -15,16 +15,16 @@ def restore_policy(
     exp_name: str, metric: str | None = None, mode: str | None = None
 ) -> Policy:
     if metric is None:
-        metric = "episode_reward_mean"
+        metric = "env_runners/episode_reward_mean"
     if mode is None:
         mode = "max"
     checkpoint_dir = co.RESULT_DIR / exp_name
     experiment = ExperimentAnalysis(checkpoint_dir)
     best_trial = experiment.get_best_trial(metric=metric, mode=mode)
-    best_checkpoint = (
-        pl.Path(best_trial.checkpoint.path) / "policies" / "default_policy"
+    best_checkpoint = experiment.get_best_checkpoint(
+        best_trial, metric=metric, mode=mode
     )
-    return Policy.from_checkpoint(best_checkpoint)
+    return Policy.from_checkpoint(best_checkpoint)["default_policy"]
 
 
 def extract_max_demand_from_network(
