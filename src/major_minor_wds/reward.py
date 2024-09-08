@@ -16,9 +16,7 @@ class Reward:
     def compute_simulation_did_not_converge_cost(self) -> Self:
         cost = -1
         self._log.append(f"Simulation did not converge cost: {cost:.3f}")
-        self._cumulative_reward += (
-            self.config.simulation_did_not_converge_cost_factor * cost
-        )
+        self._add_cost(cost, self.config.simulation_did_not_converge_cost_factor)
         return self
 
     def compute_infeasible_simulation_cost(
@@ -28,7 +26,7 @@ class Reward:
     ) -> Self:
         cost = -any(pump_flow_rates > max_flow_rates)
         self._log.append(f"Infeasible cost: {cost:.3f}")
-        self._cumulative_reward += self.config.unfeasible_simulation_cost_factor * cost
+        self._add_cost(cost, self.config.unfeasible_simulation_cost_factor)
         return self
 
     def compute_demand_cost(
@@ -43,7 +41,7 @@ class Reward:
             min(round((actual_demand - desired_demand).sum(), 5), 0) / max_demand_cost
         )
         self._log.append(f"Demand cost: {cost:.3f}")
-        self._cumulative_reward += self.config.demand_cost_factor * cost
+        self._add_cost(cost, self.config.demand_cost_factor)
         return self
 
     def compute_efficiency_cost(
@@ -53,7 +51,7 @@ class Reward:
     ) -> Self:
         cost = np.mean(-(best_efficiency - efficiency) / best_efficiency)
         self._log.append(f"Efficiency cost: {cost:.3f}")
-        self._cumulative_reward += self.config.efficiency_cost_factor * cost
+        self._add_cost(cost, self.config.efficiency_cost_factor)
         return self
 
     def compute_pump_switching_cost(
@@ -63,7 +61,7 @@ class Reward:
     ) -> Self:
         cost = -np.mean(current_pump_curves != last_pump_curves)
         self._log.append(f"Pump switching cost: {cost:.3f}")
-        self._cumulative_reward += self.config.pump_switching_speed_cost_factor * cost
+        self._add_cost(cost, self.config.pump_switching_speed_cost_factor)
         return self
 
     def compute_tank_switching_cost(
@@ -73,7 +71,7 @@ class Reward:
     ) -> Self:
         cost = -np.mean(current_tank_statuses != last_tank_statuses)
         self._log.append(f"Tank switching cost: {cost:.3f}")
-        self._cumulative_reward += self.config.tank_switching_cost_factor * cost
+        self._add_cost(cost, self.config.tank_switching_cost_factor)
         return self
 
     def compute_power_consumption_cost(
@@ -93,15 +91,13 @@ class Reward:
             -1,
         )
         self._log.append(f"Power consumption cost: {cost:.3f}")
-        self._cumulative_reward += self.config.power_consumption_cost_factor * cost
+        self._add_cost(cost, self.config.power_consumption_cost_factor)
         return self
 
     def compute_tank_level_too_low(self, tank_levels: npt.NDArray[np.float32]) -> Self:
         cost = -np.mean(tank_levels < 0.2)
         self._log.append(f"Tank level too low cost: {cost:.3f}")
-        self._cumulative_reward += (
-            self.config.tank_filled_ratio_too_low_cost_factor * cost
-        )
+        self._add_cost(cost, self.config.tank_filled_ratio_too_low_cost_factor)
         return self
 
     def compute_negative_pump_flow_rate_cost(
@@ -109,25 +105,26 @@ class Reward:
     ) -> Self:
         cost = -np.mean(pump_flow_rates < 0)
         self._log.append(f"Negative pump flow rate cost: {cost:.3f}")
-        self._cumulative_reward += (
-            self.config.negative_pump_flow_rate_cost_factor * cost
-        )
+        self._add_cost(cost, self.config.negative_pump_flow_rate_cost_factor)
         return self
 
     def compute_usage_cost(
         self,
-        water_usage: npt.NDArray[np.float32],
+        water_usage: npt.NDArray[np.float32] | None,
         last_event_today: bool,
-        normal_daily_water_usage: float,
+        normal_daily_water_usage: npt.NDArray[np.float32] | float | None,
         num_agents: int,
-    ) -> float:
+    ) -> Self:
         if not last_event_today:
             return self
+        if water_usage is None:
+            return self
+        assert normal_daily_water_usage is not None
         cost = (
             -np.abs(water_usage - normal_daily_water_usage) / normal_daily_water_usage
         ).sum() / num_agents
         self._log.append(f"Usage cost: {cost:.3f}")
-        self._cumulative_reward += self.config.usage_cost_factor * cost
+        self._add_cost(cost, self.config.usage_cost_factor)
         return self
 
     def compute_unfair_usage_cost(
@@ -142,7 +139,7 @@ class Reward:
         min_usage = water_usage.min()
         cost = -(max_usage - min_usage) / max_usage_upper_bound
         self._log.append(f"Unfair usage cost: {cost:.3f}")
-        self._cumulative_reward += self.config.unfair_usage_cost_factor * cost
+        self._add_cost(cost, self.config.unfair_usage_cost_factor)
         return self
 
     def display(self, formatted_time: str) -> Self:
@@ -150,6 +147,12 @@ class Reward:
             print(f"{formatted_time} - Reward: ", ", ".join(self._log))
             print(f"Cumulative reward: {self._cumulative_reward:.3f}")
             self._log.clear()
+        return self
+
+    def _add_cost(self, cost: float, factor: float) -> Self:
+        if np.isnan(cost):
+            cost = -1
+        self._cumulative_reward += factor * cost
         return self
 
     def collect(self) -> float:
