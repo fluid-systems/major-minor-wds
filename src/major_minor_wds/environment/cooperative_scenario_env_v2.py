@@ -62,9 +62,15 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
         minor_obs = self.minor_agents.get_aggregated_states(
             self.wn_env, log_step=log_step, init=init
         )
+        assert not np.isnan(
+            flatten(self.minor_agents.state_space, minor_obs)
+        ).any(), f"minor_obs: {minor_obs}"
         major_obs = self.major_agent.get_states(
             self.wn_env, log_step=log_step, init=init, as_obs=True
         )
+        assert not np.isnan(
+            flatten(self.major_agent.state_space, major_obs)
+        ).any(), f"major_obs: {major_obs}"
         return minor_obs, major_obs
 
     def step(self, actions: ActType) -> tuple[ObsType, float, bool, dict[str, Any]]:

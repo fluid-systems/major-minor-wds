@@ -17,10 +17,17 @@ restored_policy = Policy.from_checkpoint(
     / "policies"
     / "default_policy"
 )
+restored_policy = Policy.from_checkpoint(
+    checkpoint_dir
+    / "PPO_CooperativeScenarioEnv_1225c489_0_2024-09-07_15-09-53"
+    / "checkpoint_000877"
+    / "policies"
+    / "default_policy"
+)
 config = restored_policy.config["env_config"]
 config["simulation"]["stop_time"] = 24 * 3600 * 7
 env = CooperativeScenarioEnv(config)
-options = {"init_tank_level_ratios": [0.2]}
+options = {"init_tank_level_ratios": [0.3]}
 obs, _ = env.reset(options=options, seed=42)
 done = False
 cumulative_reward = 0
@@ -36,12 +43,12 @@ while not done:
 print(f"Cumulative reward: {cumulative_reward}")
 plotter = ResultPlotter(env.wn_env)
 plotter.plot_all(combined=True)
-# plotter.plot_aggregate_demand()
+plotter.plot_aggregate_demand()
 # plotter.plot_daily_water_usage()
 # plotter.plot_pump_curves_with_op()
-# plotter.plot_expected_demand(["10", "12"])
+plotter.plot_expected_demand(["12"])
 # plotter.plot_efficiency_curves_with_op()
 # plotter.plot_pump_efficiency()
-# plotter.plot_tank_filled_ratio()
+plotter.plot_tank_filled_ratio()
 # plotter.plot_pump_status()
 # plotter.plot_desired_and_actual_pump_curve()

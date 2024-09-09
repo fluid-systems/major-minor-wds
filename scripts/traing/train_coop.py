@@ -14,7 +14,7 @@ from major_minor_wds.environment.cooperative_scenario_env_v2 import (
 logging.basicConfig(level=logging.DEBUG)
 RESTORE = True
 RESTORE = False
-EXPERIMENT_NAME = "PPO_2024-09-08_17-58-32"
+EXPERIMENT_NAME = "PPO_2024-09-07_13-18-44"
 
 env_config = _config.EnvConfig.from_json_path(co.CONFIG_DIR / "base_scenario_net1.json")
 
@@ -48,11 +48,11 @@ config = (
         train_batch_size=train_batch_size,
         sgd_minibatch_size=sgd_minibatch_size,
         num_sgd_iter=20,
-        lr=0.003,
+        lr=0.001,
         lr_schedule=[
-            [0, 0.003],
-            [5_000_000, 0.003],
-            [10_000_000, 0.0003],
+            [0, 0.001],
+            [5_000_000, 0.001],
+            [10_000_000, 0.0001],
         ],
         gamma=0.99,
         clip_param=0.2,
@@ -62,7 +62,7 @@ config = (
             [5_000_000, 0.01],
             [10_000_000, 0],
         ],
-        model={"fcnet_hiddens": [256, 256], "fcnet_activation": "relu"},
+        model={"fcnet_hiddens": [256, 256], "fcnet_activation": "tanh"},
     )
 )
 if RESTORE:

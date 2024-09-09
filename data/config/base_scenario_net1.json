@@ -87,7 +87,7 @@
         },
         "multi_agent": false,
         "normalize_observations": true,
-        "normalization_lower_bound": 0.0,
+        "normalization_lower_bound": -1.0,
         "normalization_upper_bound": 1.0
     },
     "reward": {

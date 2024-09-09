@@ -15,9 +15,6 @@ assert env.observation_space.contains(obs)
 done = False
 cumulative_reward = 0
 while True:
-    assert env.observation_space.contains(obs)
-    if np.isnan(env.flatten_obs(obs).sum()):
-        print("NAN detected")
     action = env.action_space.sample()
     obs, reward, done, _, info = env.step(action)
     cumulative_reward += reward

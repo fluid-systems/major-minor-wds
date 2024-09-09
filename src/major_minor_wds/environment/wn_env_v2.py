@@ -403,7 +403,7 @@ class WaterNetworkEnv:
             time = self.time
         hours, minutes = divmod(self.time / 60, 60)
         day, hours = divmod(hours, 24)
-        return datetime.datetime(2024, 1, int(day), int(hours), int(minutes))
+        return datetime.datetime(2024, 1, int(day) + 1, int(hours), int(minutes))
 
     def get_formatted_datetime(self, time: int | None = None) -> str:
         if time is None:

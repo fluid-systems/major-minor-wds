@@ -483,16 +483,12 @@ class MinorAgents:
         bin_max = max(bins)
         return np.digitize(np.clip(states, bin_min, bin_max), bins, right=True)
 
-    def get_normal_daily_water_usage(
-        self, day: int | None = None
-    ) -> npt.NDArray[np.float32] | float | None:
+    def get_normal_daily_water_usage(self) -> npt.NDArray[np.float32] | float | None:
         if self.normal_usage is None:
             return None
         if isinstance(self.normal_usage, NormalUsage):
-            normal_usage = self.normal_usage.usage
-            assert isinstance(normal_usage, float)
-            return normal_usage
-        return [normal_usage.get_usage(day) for normal_usage in self.normal_usage]
+            return self.normal_usage.usage
+        return [normal_usage.usage for normal_usage in self.normal_usage]
 
     def sample_from_demand_pattern(
         self, hour: int, seed: int | None = None, std: float | None = None

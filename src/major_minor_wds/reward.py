@@ -24,7 +24,7 @@ class Reward:
         pump_flow_rates: npt.NDArray[np.float32],
         max_flow_rates: npt.NDArray[np.float32],
     ) -> Self:
-        cost = -any(pump_flow_rates > max_flow_rates)
+        cost = -np.mean(pump_flow_rates > max_flow_rates)
         self._log.append(f"Infeasible cost: {cost:.3f}")
         self._add_cost(cost, self.config.unfeasible_simulation_cost_factor)
         return self
@@ -37,9 +37,7 @@ class Reward:
         number_agents: float,
     ) -> Self:
         max_demand_cost = max_demand * number_agents
-        cost = (
-            min(round((actual_demand - desired_demand).sum(), 5), 0) / max_demand_cost
-        )
+        cost = round((actual_demand - desired_demand).sum(), 5) / max_demand_cost
         self._log.append(f"Demand cost: {cost:.3f}")
         self._add_cost(cost, self.config.demand_cost_factor)
         return self
@@ -80,15 +78,9 @@ class Reward:
         max_power_consumption: npt.NDArray[np.float32],
         min_power_consumption: npt.NDArray[np.float32],
     ) -> Self:
-        cost = max(
-            min(
-                np.mean(
-                    -(min_power_consumption - power_consumption)
-                    / (min_power_consumption - max_power_consumption)
-                ),
-                0,
-            ),
-            -1,
+        cost = np.mean(
+            -(min_power_consumption - power_consumption)
+            / (min_power_consumption - max_power_consumption)
         )
         self._log.append(f"Power consumption cost: {cost:.3f}")
         self._add_cost(cost, self.config.power_consumption_cost_factor)
@@ -152,10 +144,14 @@ class Reward:
     def _add_cost(self, cost: float, factor: float) -> Self:
         if np.isnan(cost):
             cost = -1
+        cost = max(-1, min(0, cost))
+        assert cost <= 0, "Cost should be negative"
+        assert cost >= -1, "Cost should be greater than -1"
         self._cumulative_reward += factor * cost
         return self
 
     def collect(self) -> float:
         reward = self._cumulative_reward
+        assert not np.isnan(reward), "Reward is NaN"
         self._cumulative_reward = 0.0
         return reward

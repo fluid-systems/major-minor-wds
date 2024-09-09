@@ -54,7 +54,7 @@ class DemandPattern:
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class NormalUsage:
-    usage: npt.NDArray[np.float32] | float
+    usage: float
     time_period: co.TimePeriod | None = None
 
     @classmethod
@@ -66,7 +66,7 @@ class NormalUsage:
         match time_period:
             case co.TimePeriod.DAILY:
                 days = int(number_of_hours / 7)
-                usage = np.zeros((7,), dtype=np.float32)
+                usage = np.zeros((days,), dtype=np.float32)
                 for day in range(days):
                     daily_usage = sum(
                         [
@@ -75,10 +75,7 @@ class NormalUsage:
                         ]
                     )
                     usage[day] = daily_usage
-                return np.array(
-                    [demand_pattern.get_demand(hour) for hour in range(24)],
-                    dtype=np.float32,
-                )
+                usage = float(usage.mean())
             case co.TimePeriod.WEEKLY:
                 usage = sum(
                     [
@@ -88,6 +85,3 @@ class NormalUsage:
                 )
 
         return cls(time_period, usage)
-
-    def get_usage(self, day: int) -> float:
-        return self.usage[day]
