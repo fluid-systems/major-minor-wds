@@ -187,7 +187,6 @@ class CooperativeScenarioEnv(MultiAgentEnv, BaseEnv):
             actual_demand,
             desired_demand,
             self.minor_agents.max_demand,
-            self.minor_agents.num_agents,
         )
         self.reward.compute_infeasible_simulation_cost(flow_rates, max_flow_rates)
         self.reward.compute_pump_switching_cost(pump_curve_t_1, pump_curve_t)

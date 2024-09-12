@@ -89,7 +89,7 @@ class MinorAgents:
             case _config.DemandPatternSource.DEFAULT:
                 return cls._get_default_demand_pattern()
             case _config.DemandPatternSource.CUSTOM:
-                return cls._extract_custom_demand_pattern(config)
+                return cls._extract_custom_demand_pattern(config, wn_env)
             case _:
                 raise ValueError("Invalid demand pattern source")
 
@@ -131,6 +131,18 @@ class MinorAgents:
     def _extract_custom_demand_pattern(
         cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
     ) -> list[DemandPattern] | DemandPattern:
+        general_demand_pattern = config.agents.minor_agent.demand.general_demand_pattern
+        individual_demand_pattern = (
+            config.agents.minor_agent.demand.individual_demand_pattern
+        )
+        if (
+            isinstance(general_demand_pattern, float)
+            and individual_demand_pattern is None
+        ):
+            return DemandPattern(
+                base=general_demand_pattern,
+                max_demand=config.agents.minor_agent.demand_state.max,
+            )
         demand_config = config.agents.minor_agent.demand
         junctions = wn_env.junctions
         junctions_with_individual_demand = (

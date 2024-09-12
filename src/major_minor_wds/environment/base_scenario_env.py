@@ -67,6 +67,7 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
         )
         if not succeeded:
             # See https://discuss.ray.io/t/multi-agent-truncateds-vs-terminateds/12088
+            raise ValueError("Not converged")
             terminated = True
             truncated = False
             reward = (
@@ -136,7 +137,6 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
             actual_demand,
             desired_demand,
             self.minor_agents.max_demand,
-            self.minor_agents.num_agents,
         )
         self.reward.compute_infeasible_simulation_cost(flow_rates, max_flow_rates)
         self.reward.compute_negative_pump_flow_rate_cost(flow_rates)

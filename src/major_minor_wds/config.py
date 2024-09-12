@@ -143,7 +143,7 @@ class RewardConfig(BaseConfig):
 
 class DemandConfig(BaseConfig):
     demand_pattern_source: DemandPatternSource
-    general_demand_pattern: list[float] | None = None
+    general_demand_pattern: list[float] | float | None = None
     individual_demand_pattern: dict[str, list[float]] | None = None
     deterministic: bool = False
 

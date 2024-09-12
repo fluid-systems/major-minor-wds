@@ -34,10 +34,8 @@ class Reward:
         actual_demand: npt.NDArray[np.float32],
         desired_demand: npt.NDArray[np.float32],
         max_demand: float,
-        number_agents: float,
     ) -> Self:
-        max_demand_cost = max_demand * number_agents
-        cost = round((actual_demand - desired_demand).sum(), 5) / max_demand_cost
+        cost = round((actual_demand - desired_demand).mean(), 5) / max_demand
         self._log.append(f"Demand cost: {cost:.3f}")
         self._add_cost(cost, self.config.demand_cost_factor)
         return self
@@ -105,7 +103,6 @@ class Reward:
         water_usage: npt.NDArray[np.float32] | None,
         last_event_today: bool,
         normal_daily_water_usage: npt.NDArray[np.float32] | float | None,
-        num_agents: int,
     ) -> Self:
         if not last_event_today:
             return self
@@ -114,7 +111,7 @@ class Reward:
         assert normal_daily_water_usage is not None
         cost = (
             -np.abs(water_usage - normal_daily_water_usage) / normal_daily_water_usage
-        ).sum() / num_agents
+        ).mean()
         self._log.append(f"Usage cost: {cost:.3f}")
         self._add_cost(cost, self.config.usage_cost_factor)
         return self
