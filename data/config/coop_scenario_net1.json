@@ -1,34 +1,6 @@
 {
     "scenario": {
-        "minor_policy": "cooperative",
-        "outage": {
-            "active": false,
-            "pump_outages": [
-                {
-                    "event_type": "once",
-                    "start_time": 36000000,
-                    "pump_name": "9",
-                    "max_curve": 3
-                }
-            ],
-            "pipe_outages": [
-                {
-                    "event_type": "once",
-                    "start_time": 3600000,
-                    "pipe_name": "11"
-                },
-                {
-                    "event_type": "once",
-                    "start_time": 39600000,
-                    "pipe_name": "12"
-                },
-                {
-                    "event_type": "once",
-                    "start_time": 72000000,
-                    "pipe_name": "110"
-                }
-            ]
-        }
+        "minor_policy": "cooperative"
     },
     "wn_env": {
         "network_file": "Net1.inp",
@@ -93,7 +65,7 @@
     "reward": {
         "simulation_did_not_converge_cost_factor": 0.0,
         "demand_cost_factor": 2.0,
-        "usage_cost_factor": 24,
+        "usage_cost_factor": 24.0,
         "unfeasible_simulation_cost_factor": 1.0,
         "efficiency_cost_factor": 1.0,
         "better_efficiency_available_cost_factor": 0.0,
