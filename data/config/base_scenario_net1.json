@@ -1,6 +1,6 @@
 {
     "scenario": {
-        "minor_policy": "cooperative",
+        "minor_policy": "fixed",
         "outage": {
             "active": false,
             "pump_outages": [
@@ -80,13 +80,16 @@
             "num_agents": 9,
             "n_desired_demand_bins": 5,
             "time_step": 3600,
-            "normal_daily_water_usage": 650
+            "demand": {
+                "demand_pattern_source": "custom",
+                "general_demand_pattern": 0.015
+            }
         },
         "major_agent": {
             "time_step": 3600
         },
         "multi_agent": false,
-        "normalize_observations": true,
+        "normalize_observations": false,
         "normalization_lower_bound": -1.0,
         "normalization_upper_bound": 1.0
     },
