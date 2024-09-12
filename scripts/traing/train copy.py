@@ -25,10 +25,10 @@ if __name__ == "__main__":
     register_env("BaseScenarioEnv", env_creator)
 
     steps_per_episode = env_config.steps_per_episode
-    train_batch_size = int(steps_per_episode * 10)
-    sgd_minibatch_size = int(train_batch_size / 5)
-    num_env_runners = 10
-    num_envs_per_env_runner = 1
+    num_env_runners = 16
+    num_envs_per_env_runner = 4
+    train_batch_size = steps_per_episode * num_env_runners * num_envs_per_env_runner * 2
+    sgd_minibatch_size = int(train_batch_size / 10)
     config = (
         PPOConfig()
         .environment(env="BaseScenarioEnv", env_config=env_config.model_dump())
@@ -50,16 +50,18 @@ if __name__ == "__main__":
             lr=0.003,
             lr_schedule=[
                 [0, 0.003],
-                [1_200_000, 0.003],
-                [1_300_000, 0.0003],
+                [3_000_000, 0.003],
+                [5_000_000, 0.001],
+                [10_000_000, 0.0001],
             ],
             gamma=0.99,
             clip_param=0.2,
             entropy_coeff=0.01,
             entropy_coeff_schedule=[
                 [0, 0.01],
-                [1_200_000, 0.01],
-                [1_300_000, 0],
+                [3_000_000, 0.01],
+                [4_000_000, 0.001],
+                [5_000_000, 0.000],
             ],
             model={"fcnet_hiddens": [256, 256], "fcnet_activation": "tanh"},
         )
@@ -69,10 +71,10 @@ if __name__ == "__main__":
         "PPO",
         param_space=config.to_dict(),
         run_config=air.RunConfig(
-            stop={"training_iteration": 500},
+            stop={"training_iteration": 1000},
             checkpoint_config=air.CheckpointConfig(
                 checkpoint_at_end=True,
-                checkpoint_frequency=1,
+                checkpoint_frequency=10,
             ),
             storage_path=co.RESULT_DIR,
         ),
