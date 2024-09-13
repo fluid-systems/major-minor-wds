@@ -532,7 +532,7 @@ class WaterNetworkEnv:
         self,
         log_step: int | None = None,
         time_period: co.TimePeriod = co.TimePeriod.DAILY,
-    ) -> np.ndarray:
+    ) -> npt.NDArray[np.float32]:
         if log_step is None:
             log_step = self.log_step
         return np.array(

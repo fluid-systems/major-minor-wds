@@ -47,8 +47,8 @@ config = (
     .training(
         train_batch_size=train_batch_size,
         sgd_minibatch_size=sgd_minibatch_size,
-        num_sgd_iter=20,
-        lr=0.001,
+        num_sgd_iter=10,
+        lr=0.003,
         lr_schedule=[
             [0, 0.003],
             [4_000_000, 0.003],

@@ -12,6 +12,8 @@ from major_minor_wds.reward import Reward
 
 
 class BaseEnv:
+    name: str = "BaseEnv"
+
     def __init__(self, env_config: dict[str, Any]) -> None:
         self.config = _config.EnvConfig(**env_config)
         self.wn_env: WaterNetworkEnv = WaterNetworkEnv.from_config(self.config)

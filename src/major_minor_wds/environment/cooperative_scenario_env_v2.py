@@ -18,6 +18,8 @@ ActType: TypeAlias = dict[str, MajorActions | MinorActions]
 class CooperativeScenarioEnv(gym.Env, BaseEnv):
     """In the base scenario, the minor agents have a fixed policy."""
 
+    name: str = "CooperativeScenarioEnv"
+
     def __init__(self, env_config: dict[str, Any]) -> None:
         super().__init__(env_config)
         self._agent_ids = self._get_agent_ids()

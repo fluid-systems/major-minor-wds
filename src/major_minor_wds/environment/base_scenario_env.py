@@ -18,6 +18,8 @@ _ActType: TypeAlias = MajorActions
 class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
     """In the base scenario, the minor agents have a fixed policy."""
 
+    name: str = "BaseScenarioEnv"
+
     def __init__(self, env_config: dict[str, Any]) -> None:
         super().__init__(env_config)
         self.action_space = self._get_action_space()
@@ -67,7 +69,6 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
         )
         if not succeeded:
             # See https://discuss.ray.io/t/multi-agent-truncateds-vs-terminateds/12088
-            raise ValueError("Not converged")
             terminated = True
             truncated = False
             reward = (

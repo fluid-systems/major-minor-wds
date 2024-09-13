@@ -53,6 +53,7 @@ class BaseConfig(pydantic.BaseModel):
 class MinorState(enum.StrEnum):
     DEMAND = "demand"
     WATER_USAGE = "water_usage"
+    LOCATION = "location"
 
 
 class Outage(BaseConfig):
