@@ -34,10 +34,10 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
             f"{co.MINOR_AGENT_ID_PREFIX}{i}" for i in range(self.num_agents)
         }
 
-    def _get_action_space(self) -> Dict:
+    def _get_action_space(self) -> Tuple:
         return Tuple([self.minor_agents.policy_space, self.major_agent.action_space])
 
-    def _get_observation_space(self) -> Dict:
+    def _get_observation_space(self) -> Tuple:
         return Tuple([self.minor_agents.state_space, self.major_agent.state_space])
 
     def flatten_obs(self, obs: ObsType) -> npt.NDArray[np.float32]:
@@ -64,15 +64,9 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
         minor_obs = self.minor_agents.get_aggregated_states(
             self.wn_env, log_step=log_step, init=init
         )
-        assert not np.isnan(
-            flatten(self.minor_agents.state_space, minor_obs)
-        ).any(), f"minor_obs: {minor_obs}"
         major_obs = self.major_agent.get_states(
             self.wn_env, log_step=log_step, init=init, as_obs=True
         )
-        assert not np.isnan(
-            flatten(self.major_agent.state_space, major_obs)
-        ).any(), f"major_obs: {major_obs}"
         return minor_obs, major_obs
 
     def step(self, actions: ActType) -> tuple[ObsType, float, bool, dict[str, Any]]:

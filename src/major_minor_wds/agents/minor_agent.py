@@ -29,6 +29,8 @@ class MinorAgents:
     demand_pattern: list[DemandPattern] | DemandPattern | None = None
     normal_usage: list[NormalUsage] | NormalUsage | None = None
     group_index_mapping: dict[str, npt.NDArray[np.int32]] | None = None
+    location_mean_field: npt.NDArray[np.float32] | None = None
+    location_states: npt.NDArray[np.int32] | None = None
 
     @property
     def num_agents(self) -> int:
@@ -57,6 +59,8 @@ class MinorAgents:
         state_space = cls._get_aggregated_state_spaces(config)
         demand_pattern = cls._get_demand_pattern(config, wn_env)
         group_index_mapping = cls._get_group_index_mapping(config, wn_env)
+        location_states = cls._get_location_states(config, wn_env.junction_names)
+        location_mean_field = cls._get_location_mean_field(config, location_states)
         policy_shape = cls._get_policy_shape(config)
         policy_space = cls._get_policy_space(policy_shape)
         normal_usage = cls._get_normal_usage(config, demand_pattern)
@@ -71,6 +75,8 @@ class MinorAgents:
             policy_shape=policy_shape,
             policy_space=policy_space,
             normal_usage=normal_usage,
+            location_states=location_states,
+            location_mean_field=location_mean_field,
         )
 
     @classmethod
@@ -207,17 +213,23 @@ class MinorAgents:
         shape = ()
         for state in config.agents.minor_agent.states.values():
             shape += (state.n_bins,)
+        if config.agents.minor_agent.use_location_state:
+            shape += (config.agents.minor_agent.n_groups,)
         shape += (config.agents.minor_agent.n_desired_demand_bins,)
         return shape
 
     @classmethod
     def _get_single_minor_state_spaces(cls, config: _config.EnvConfig) -> Tuple:
-        return Tuple(
-            [
-                cls._get_minor_state_space(config, state_config)
-                for state_config in config.agents.minor_agent.states.values()
-            ]
-        )
+        continuous_spaces = [
+            cls._get_minor_state_space(config, state_config)
+            for state_config in config.agents.minor_agent.states.values()
+        ]
+        if not config.agents.minor_agent.use_location_state:
+            return Tuple(continuous_spaces)
+        groups = config.agents.minor_agent.groups
+        assert groups is not None
+        location_space = cls._get_minor_location_state_space(len(groups))
+        return Tuple([*continuous_spaces, location_space])
 
     @classmethod
     def _get_minor_state_space(
@@ -234,13 +246,23 @@ class MinorAgents:
         return Box(low=low, high=high, shape=(1,), dtype=np.float32)
 
     @classmethod
+    def _get_minor_location_state_space(cls, n_locations: int) -> Discrete:
+        return Discrete(n_locations)
+
+    @classmethod
     def _get_aggregated_state_spaces(cls, config: _config.EnvConfig) -> Tuple:
-        return Tuple(
-            [
-                cls._get_aggregated_state_space(config, state_config)
-                for state_config in config.agents.minor_agent.states.values()
-            ]
+        continuous_aggregated_states = [
+            cls._get_aggregated_state_space(config, state_config)
+            for state_config in config.agents.minor_agent.states.values()
+        ]
+        if not config.agents.minor_agent.use_location_state:
+            return Tuple(continuous_aggregated_states)
+        groups = config.agents.minor_agent.groups
+        assert groups is not None
+        location_mean_field_space = cls._get_aggregated_location_state_space(
+            len(groups)
         )
+        return Tuple([*continuous_aggregated_states, location_mean_field_space])
 
     @classmethod
     def _get_aggregated_state_space(
@@ -284,6 +306,18 @@ class MinorAgents:
                 raise ValueError("Invalid aggregation method")
 
     @classmethod
+    def _get_aggregated_location_state_space(
+        cls, config: _config.EnvConfig, n_locations: int
+    ) -> Box:
+        low, high = 0, 1
+        if config.agents.normalize_observations:
+            low, high = (
+                config.agents.normalization_lower_bound,
+                config.agents.normalization_upper_bound,
+            )
+        return Box(low=low, high=high, shape=(n_locations,))
+
+    @classmethod
     def _get_group_index_mapping(
         cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
     ) -> dict[str, npt.NDArray[np.int32]] | None:
@@ -302,11 +336,55 @@ class MinorAgents:
             )
         return group_index_mapping
 
+    @classmethod
+    def _get_location_states(
+        cls, config: _config.EnvConfig, junctions: list[str]
+    ) -> npt.NDArray[np.int32] | None:
+        groups = config.agents.minor_agent.groups
+        if groups is None:
+            return None
+        group_name_index_mapping = {group.name: i for i, group in enumerate(groups)}
+        junction_location_mapping: dict[str, int] = {}
+        for group in groups:
+            junction_location_mapping.update(
+                {
+                    junction: group_name_index_mapping[group.name]
+                    for junction in group.junctions
+                }
+            )
+
+        return np.array(
+            [junction_location_mapping[junction] for junction in junctions],
+            dtype=np.int32,
+        )
+
+    @classmethod
+    def _get_location_mean_field(
+        cls, config: _config.EnvConfig, location_sates: npt.NDArray[np.int32] | None
+    ) -> npt.NDArray[np.float32] | None:
+        if location_sates is None:
+            return None
+        n_locations = config.agents.minor_agent.n_groups
+        mean_field = np.zeros((n_locations,), dtype=np.int32)
+        n_agents = len(location_sates)
+        for i in range(n_locations):
+            mean_field[i] = (location_sates == i).sum()
+        mean_field /= n_agents
+        if config.agents.normalize_observations:
+            utils.normalize(
+                mean_field,
+                0,
+                1,
+                config.agents.normalization_upper_bound,
+                config.agents.normalization_lower_bound,
+            )
+        return mean_field.astype(np.float32)
+
     def get_aggregated_states(
         self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
     ) -> tuple[npt.NDArray[np.float32], ...]:
         states = self.get_states(wn_env, log_step, init)
-        return tuple(
+        continues_aggregated_states = tuple(
             self._get_aggregated_state(state, state_config)
             for state, state_config in zip(
                 states,
@@ -314,6 +392,9 @@ class MinorAgents:
                 strict=True,
             )
         )
+        if not self.config.minor_agent.use_location_state:
+            return continues_aggregated_states
+        return (*continues_aggregated_states, self.location_mean_field)
 
     def _get_aggregated_state(
         self,
@@ -410,10 +491,13 @@ class MinorAgents:
         self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
     ) -> MinorStates:
         init = init or log_step == 0
-        return tuple(
+        continuous_states = tuple(
             self._get_state(wn_env, state_config, log_step, init)
             for state_config in self.config.minor_agent.states.values()
         )
+        if not self.config.minor_agent.use_location_state:
+            return continuous_states
+        return (*continuous_states, self.location_states)
 
     def _get_state(
         self,
@@ -430,25 +514,20 @@ class MinorAgents:
         assert isinstance(state, np.ndarray)
         return state
 
-    def get_states_of_agent(
-        self, agent_id: int, states: tuple[npt.NDArray[np.float32], ...]
-    ) -> tuple[npt.NDArray[np.float32], ...]:
-        return tuple(
-            self._get_state_of_agent(agent_id, state, state_config)
-            for state, state_config in zip(
-                states, self.config.minor_agent.states.values(), strict=True
-            )
-        )
-
     def get_discretized_states(
         self, states: tuple[npt.NDArray[np.float32], ...]
     ) -> tuple[npt.NDArray[np.int32], ...]:
-        return tuple(
+        n_continuous_states = len(self.config.minor_agent.states)
+        continuous_states = states[:n_continuous_states]
+        discretized_continuous_states = tuple(
             self._discretize_states(state, state_config.bins)
             for state, state_config in zip(
-                states, self.config.minor_agent.states.values(), strict=True
+                continuous_states, self.config.minor_agent.states.values(), strict=True
             )
         )
+        if not self.config.minor_agent.use_location_state:
+            return discretized_continuous_states
+        return (*discretized_continuous_states, self.location_states)
 
     def _get_state_of_agent(
         self,

@@ -241,9 +241,10 @@ class MinorStateConfig(BaseConfig):
 
 
 class MinorAgentConfig(BaseConfig):
-    states: dict[MinorState, MinorStateConfig]
     num_agents: int
-    n_desired_demand_bins: int
+    states: dict[MinorState, MinorStateConfig]
+    use_location_state: bool = False
+    n_desired_demand_bins: int | None = None
     junctions_to_exclude: set[str] | None = None
     groups: list[AgentGroupConfig] | None = None
     time_step: int = 3600
@@ -258,6 +259,10 @@ class MinorAgentConfig(BaseConfig):
     @property
     def water_usage_state(self) -> MinorStateConfig:
         return self.states[MinorState.WATER_USAGE]
+
+    @property
+    def n_groups(self) -> int:
+        return len(self.groups) if self.groups else 1
 
     @property
     def demand_pattern_type(self) -> DemandPatternType:
