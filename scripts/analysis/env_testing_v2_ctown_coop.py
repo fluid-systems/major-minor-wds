@@ -1,0 +1,34 @@
+import numpy as np
+
+import major_minor_wds.common as co
+import major_minor_wds.config as _config
+from major_minor_wds.environment.cooperative_scenario_env_v2 import (
+    CooperativeScenarioEnv,
+)
+from major_minor_wds.plotter_v2 import ResultPlotter
+
+env_config = _config.EnvConfig.from_json_path(
+    co.CONFIG_DIR / "coop_scenario_ctown.json"
+)
+
+env_config.simulation.stop_time = 24 * 3600
+env = CooperativeScenarioEnv(env_config.model_dump())
+obs, _ = env.reset(options={"init_tank_level_ratios": [0] * 7})
+assert env.observation_space.contains(obs)
+done = False
+cumulative_reward = 0
+while not done:
+    action = env.action_space.sample()
+    obs, reward, done, _, info = env.step(action)
+    cumulative_reward += reward
+print(f"Episode reward: {cumulative_reward}")
+plotter = ResultPlotter(env.wn_env)
+plotter.plot_power_consumption()
+plotter.plot_expected_demand()
+plotter.plot_tank_status()
+plotter.plot_pipe_status()
+plotter.plot_pump_curves_with_op()
+plotter.plot_efficiency_curves_with_op()
+for pump in env.wn_env.pumps:
+    plotter.plot_desired_and_actual_pump_curve([pump], title=pump)
+plotter.plot_tank_filled_ratio()
