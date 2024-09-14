@@ -17,4 +17,5 @@ if __name__ == "__main__":
         hiddens=[256, 256],
         training_iterations=250,
         checkpoint_frequency=10,
+        num_gpus=1,
     )

@@ -6,6 +6,7 @@
 #SBATCH --exclusive
 #SBATCH -c 1
 #SBATCH --mem-per-cpu=3800
+#SBATCH --gres=gpu
 #SBATCH -t 24:00:00
 #SBATCH -A 2473
 #SBATCH -e /work/scratch/di91cure/logs/test.err.%j

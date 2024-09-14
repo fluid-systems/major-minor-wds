@@ -27,6 +27,7 @@ def train(
     hiddens: list[int],
     training_iterations: int,
     checkpoint_frequency: int,
+    num_gpus: int,
 ):
     env_config = _config.EnvConfig.from_json_path(env_config_path)
 
@@ -43,7 +44,7 @@ def train(
         PPOConfig()
         .environment(env=env.name, env_config=env_config.model_dump())
         .framework("torch")
-        .resources()
+        .resources(num_gpus=num_gpus)
         .env_runners(
             num_env_runners=num_env_runners,
             num_envs_per_env_runner=num_envs_per_env_runner,
