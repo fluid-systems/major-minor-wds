@@ -20,7 +20,7 @@ MinorActions: TypeAlias = npt.NDArray[np.float32]
 @dataclasses.dataclass
 class MinorAgents:
     config: _config.AgentConfig
-    action_space: Discrete
+    action_space: Discrete | None
     single_agent_state_space: Tuple
     state_space: Tuple
     minor_policy: _config.MinorPolicy
@@ -197,8 +197,11 @@ class MinorAgents:
         ]
 
     @classmethod
-    def _get_action_space(cls, config: _config.EnvConfig) -> Discrete:
-        return Discrete(config.agents.minor_agent.n_desired_demand_bins)
+    def _get_action_space(cls, config: _config.EnvConfig) -> Discrete | None:
+        n_desired_demand_bins = config.agents.minor_agent.n_desired_demand_bins
+        if n_desired_demand_bins is None:
+            return None
+        return Discrete(n_desired_demand_bins)
 
     @classmethod
     def _get_policy_space(
