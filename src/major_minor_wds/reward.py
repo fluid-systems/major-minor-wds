@@ -101,10 +101,10 @@ class Reward:
     def compute_usage_cost(
         self,
         water_usage: npt.NDArray[np.float32] | None,
-        last_event_today: bool,
+        new_day: bool,
         normal_daily_water_usage: npt.NDArray[np.float32] | float | None,
     ) -> Self:
-        if not last_event_today:
+        if not new_day:
             return self
         if water_usage is None:
             return self

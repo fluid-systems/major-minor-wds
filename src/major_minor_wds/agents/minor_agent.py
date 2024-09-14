@@ -42,7 +42,12 @@ class MinorAgents:
 
     @property
     def n_actions(self) -> int:
+        assert self.config.minor_agent.n_desired_demand_bins is not None
         return self.config.minor_agent.n_desired_demand_bins
+
+    @property
+    def n_continuous_states(self) -> int:
+        return len(self.config.minor_agent.states)
 
     @cached_property
     def discretized_actions(self) -> npt.NDArray[np.float32]:
@@ -86,14 +91,15 @@ class MinorAgents:
         if (
             config.scenario.minor_policy != _config.MinorPolicy.FIXED
             and config.agents.minor_agent.normal_daily_water_usage is not None
-        ):  # if normal daily water usage is None we need the demand pattern to compute
-            # the water usage from the demand pattern
+        ):  # if normal daily water usage is None we need to compute
+            # the water usage from the demand pattern so we extract it here even though
+            # we dont need it for the cooperative case
             return None
         match config.agents.minor_agent.demand.demand_pattern_source:
             case _config.DemandPatternSource.WNTR:
                 return cls._extract_demand_pattern_from_wntr(config, wn_env)
             case _config.DemandPatternSource.DEFAULT:
-                return cls._get_default_demand_pattern()
+                return cls._get_default_demand_pattern(config)
             case _config.DemandPatternSource.CUSTOM:
                 return cls._extract_custom_demand_pattern(config, wn_env)
             case _:
@@ -137,6 +143,7 @@ class MinorAgents:
     def _extract_custom_demand_pattern(
         cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
     ) -> list[DemandPattern] | DemandPattern:
+        assert config.agents.minor_agent.demand is not None
         general_demand_pattern = config.agents.minor_agent.demand.general_demand_pattern
         individual_demand_pattern = (
             config.agents.minor_agent.demand.individual_demand_pattern
@@ -210,7 +217,7 @@ class MinorAgents:
     def _get_policy_shape(cls, config: _config.EnvConfig) -> tuple[int, ...] | None:
         if config.scenario.minor_policy is not _config.MinorPolicy.COOPERATIVE:
             return None
-        shape = ()
+        shape: tuple[int, ...] = ()
         for state in config.agents.minor_agent.states.values():
             shape += (state.n_bins,)
         if config.agents.minor_agent.use_location_state:
@@ -260,7 +267,7 @@ class MinorAgents:
         groups = config.agents.minor_agent.groups
         assert groups is not None
         location_mean_field_space = cls._get_aggregated_location_state_space(
-            len(groups)
+            config, len(groups)
         )
         return Tuple([*continuous_aggregated_states, location_mean_field_space])
 
@@ -365,7 +372,7 @@ class MinorAgents:
         if location_sates is None:
             return None
         n_locations = config.agents.minor_agent.n_groups
-        mean_field = np.zeros((n_locations,), dtype=np.int32)
+        mean_field = np.zeros((n_locations,), dtype=np.float32)
         n_agents = len(location_sates)
         for i in range(n_locations):
             mean_field[i] = (location_sates == i).sum()
@@ -378,7 +385,7 @@ class MinorAgents:
                 config.agents.normalization_upper_bound,
                 config.agents.normalization_lower_bound,
             )
-        return mean_field.astype(np.float32)
+        return mean_field
 
     def get_aggregated_states(
         self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
@@ -387,7 +394,7 @@ class MinorAgents:
         continues_aggregated_states = tuple(
             self._get_aggregated_state(state, state_config)
             for state, state_config in zip(
-                states,
+                states[: self.n_continuous_states],
                 self.config.minor_agent.states.values(),
                 strict=True,
             )
@@ -517,8 +524,7 @@ class MinorAgents:
     def get_discretized_states(
         self, states: tuple[npt.NDArray[np.float32], ...]
     ) -> tuple[npt.NDArray[np.int32], ...]:
-        n_continuous_states = len(self.config.minor_agent.states)
-        continuous_states = states[:n_continuous_states]
+        continuous_states = states[: self.n_continuous_states]
         discretized_continuous_states = tuple(
             self._discretize_states(state, state_config.bins)
             for state, state_config in zip(
@@ -550,12 +556,17 @@ class MinorAgents:
         self, wn_env: WaterNetworkEnv, init: bool = False
     ) -> tuple[npt.NDArray[np.float32], ...]:
         states = self.get_states(wn_env, init=init)
-        return tuple(
+        continuous_states_mean_field = tuple(
             self._get_mean_field(state, state_config)
             for state, state_config in zip(
-                states, self.config.minor_agent.states.values(), strict=True
+                states[: self.n_continuous_states],
+                self.config.minor_agent.states.values(),
+                strict=True,
             )
         )
+        if not self.config.minor_agent.use_location_state:
+            return continuous_states_mean_field
+        return (*continuous_states_mean_field, self.location_mean_field)
 
     def _get_mean_field(
         self, state: npt.NDArray[np.float32], state_config: _config.MinorStateConfig

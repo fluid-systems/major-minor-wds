@@ -215,10 +215,6 @@ class WaterNetworkEnv:
     def tank_pipes_index_mapping(self) -> dict[str, int]:
         return {tank_pipe.name: i for i, tank_pipe in enumerate(self.tank_pipes)}
 
-    @property
-    def is_new_day(self) -> bool:
-        return (self.time / 3600) % 24 == 0
-
     ### simulation specific methods ###
     def reset(self, reset_recorder: bool = True) -> None:
         self.wn.reset_initial_values()
@@ -243,9 +239,15 @@ class WaterNetworkEnv:
             time_step = 3600
         self.log_step += 1
         self.apply_actions(actions_minor, actions_major, time_step)
-        actual_pump_curves, actual_tank_status = self._apply_outages(
-            desired_pump_curves, desired_tank_status
-        )
+        if self.outage_config.active:
+            actual_pump_curves, actual_tank_status = self._apply_outages(
+                desired_pump_curves, desired_tank_status
+            )
+        else:
+            actual_pump_curves, actual_tank_status = (
+                desired_pump_curves,
+                desired_tank_status,
+            )
         network_results = self._perform_simulation_step(time_step)
         if network_results.error_code == wntr.sim.results.ResultsStatus.error:
             return False
@@ -420,6 +422,12 @@ class WaterNetworkEnv:
         if time is None:
             time = self.time
         return int(time // 3600)
+
+    def is_new_day(self, ignore_first_day: bool = True) -> bool:
+        time_ = self.get_day_time()
+        if ignore_first_day and self.time == 0:
+            return False
+        return time_.hour == 0 and time_.minute == 0
 
     ### methods for junctions ###
     def set_expected_demand(

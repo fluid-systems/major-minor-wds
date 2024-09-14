@@ -63,25 +63,16 @@ class NormalUsage:
     ) -> Self:
         assert demand_pattern.multiplier is not None
         number_of_hours = len(demand_pattern.multiplier)
+        total_usage = (
+            demand_pattern.multiplier.mean()
+            * demand_pattern.base
+            * 3600
+            * number_of_hours
+        )
         match time_period:
             case co.TimePeriod.DAILY:
                 days = int(number_of_hours / 7)
-                usage = np.zeros((days,), dtype=np.float32)
-                for day in range(days):
-                    daily_usage = sum(
-                        [
-                            demand_pattern.get_demand(hour) * 3600
-                            for hour in range(day * 24, (day + 1) * 24)
-                        ]
-                    )
-                    usage[day] = daily_usage
-                usage = float(usage.mean())
+                usage = total_usage / days
             case co.TimePeriod.WEEKLY:
-                usage = sum(
-                    [
-                        demand_pattern.get_demand(hour) * 3600
-                        for hour in range(number_of_hours)
-                    ]
-                )
-
-        return cls(time_period, usage)
+                usage = total_usage
+        return cls(usage=usage, time_period=time_period)

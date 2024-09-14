@@ -10,6 +10,15 @@ import major_minor_wds.config as _config
 from major_minor_wds.environment.base_env import BaseEnv
 
 
+def restore_training(experiment_name: str):
+    tuner = tune.Tuner.restore(
+        str(co.RESULT_DIR / experiment_name), trainable="PPO", resume_errored=True
+    )
+    results = tuner.fit()
+    ray.shutdown()
+    return results
+
+
 def train(
     env: BaseEnv,
     env_config_path: pl.Path,
@@ -57,6 +66,8 @@ def train(
             ],
             gamma=0.99,
             clip_param=0.2,
+            grad_clip=4.0,
+            use_kl_loss=False,
             entropy_coeff=0.01,
             entropy_coeff_schedule=[
                 [0, 0.01],

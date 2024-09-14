@@ -102,9 +102,6 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
 
     def _compute_minor_action(self, actions: ActType) -> MinorActions:
         minor_policy, _ = actions
-        # if self.wn_env.time % self.minor_agents.step_size != 0:
-        if self.wn_env.get_day_time().minute != 0:
-            return self._actions_minor
         self._actions_minor = self.minor_agents.sample_from_policy(
             minor_policy,
             self.minor_agents.get_states(self.wn_env, self.wn_env.log_step),
@@ -153,7 +150,7 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
         )
         self.reward.compute_usage_cost(
             water_usage,
-            self.wn_env.is_last_event_today(self.step_size),
+            self.wn_env.is_new_day(),
             self.minor_agents.get_normal_daily_water_usage(),
         )
         self.reward.compute_infeasible_simulation_cost(flow_rates, max_flow_rates)
