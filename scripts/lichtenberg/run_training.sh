@@ -8,7 +8,7 @@
 #SBATCH --mem-per-cpu=3800
 #SBATCH --gres=gpu
 #SBATCH -t 24:00:00
-#SBATCH -A 2473
+#SBATCH -A project02473
 #SBATCH -e /work/scratch/di91cure/logs/test.err.%j
 #SBATCH -o /work/scratch/di91cure/logs/test.out.%j
 #SBATCH --mail-user=daniele.inturri@stud.tu-darmstadt.de
