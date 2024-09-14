@@ -13,8 +13,8 @@ if __name__ == "__main__":
         env=BaseScenarioEnv,
         env_config_path=co.CONFIG_DIR / "base_scenario_ctown.json",
         num_env_runners=95,
-        num_envs_per_env_runner=4,
+        num_envs_per_env_runner=2,
         hiddens=[256, 256],
-        training_iterations=1000,
+        training_iterations=250,
         checkpoint_frequency=10,
     )
