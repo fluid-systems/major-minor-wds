@@ -15,8 +15,8 @@ if __name__ == "__main__":
         num_env_runners=95,
         num_envs_per_env_runner=2,
         hiddens=[256, 256],
-        training_iterations=250,
-        checkpoint_frequency=1,
+        training_iterations=1_000,
+        checkpoint_frequency=10,
         num_gpus=1,
         log_dir=co.HPC_RAY_TEMP_DIR,
     )
