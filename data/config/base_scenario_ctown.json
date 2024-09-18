@@ -552,7 +552,7 @@
             ]
         },
         "major_agent": {
-            "time_step": 360
+            "time_step": 600
         },
         "multi_agent": false,
         "normalize_observations": false,
