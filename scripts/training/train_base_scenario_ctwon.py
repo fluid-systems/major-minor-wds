@@ -18,4 +18,5 @@ if __name__ == "__main__":
         training_iterations=250,
         checkpoint_frequency=10,
         num_gpus=1,
+        log_dir=co.HPC_RAY_TEMP_DIR,
     )

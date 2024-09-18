@@ -10,7 +10,16 @@ import major_minor_wds.config as _config
 from major_minor_wds.environment.base_env import BaseEnv
 
 
-def restore_training(experiment_name: str):
+def _init_ray(log_dir: pl.Path | None = None):
+    if not log_dir:
+        ray.init()
+        return
+    log_dir.mkdir(exist_ok=True)
+    ray.init(_temp_dir=log_dir)
+
+
+def restore_training(experiment_name: str, log_dir: pl.Path | None = None):
+    _init_ray(log_dir)
     tuner = tune.Tuner.restore(
         str(co.RESULT_DIR / experiment_name), trainable="PPO", resume_errored=True
     )
@@ -28,7 +37,9 @@ def train(
     training_iterations: int,
     checkpoint_frequency: int,
     num_gpus: int,
+    log_dir: pl.Path | None = None,
 ):
+    _init_ray(log_dir)
     env_config = _config.EnvConfig.from_json_path(env_config_path)
 
     def env_creator(env_config):
