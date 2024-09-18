@@ -9,8 +9,8 @@
 #SBATCH --gres=gpu
 #SBATCH -t 24:00:00
 #SBATCH -A project02473
-#SBATCH -e /work/scratch/di91cure/logs/test.err.%j
-#SBATCH -o /work/scratch/di91cure/logs/test.out.%j
+#SBATCH -e /work/scratch/di91cure/logs/training.err.%j
+#SBATCH -o /work/scratch/di91cure/logs/training.out.%j
 # -------------------------------
 
 cd /home/di91cure/major-minor-wds
