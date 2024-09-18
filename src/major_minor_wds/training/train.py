@@ -15,7 +15,7 @@ def _init_ray(log_dir: pl.Path | None = None):
         ray.init()
         return
     log_dir.mkdir(exist_ok=True)
-    ray.init(_temp_dir=log_dir)
+    ray.init(_temp_dir=str(log_dir))
 
 
 def restore_training(experiment_name: str, log_dir: pl.Path | None = None):
