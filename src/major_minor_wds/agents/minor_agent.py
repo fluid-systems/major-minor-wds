@@ -186,11 +186,11 @@ class States:
                 return Box(
                     low=low,
                     high=high,
-                    shape=(state_config.n_bins,),
+                    shape=(state_config.n_states,),
                     dtype=np.float32,
                 )
             case _config.AggregationMethod.GROUP_MEAN_FIELD:
-                number_states = (state_config.n_bins) * number_groups
+                number_states = (state_config.n_states) * number_groups
                 return Box(low=low, high=high, shape=(number_states,), dtype=np.float32)
             case _:
                 raise ValueError("Invalid aggregation method")
@@ -219,12 +219,12 @@ class States:
             case float():
                 return usage
             case dict():
-                return np.array(
+                normal_usage = np.array(
                     [usage[name] for name in wn_env.junction_names], dtype=np.float32
                 )
             case None:
                 demand_pattern = _extract_demand_pattern_from_wntr(
-                    config.agents.major_agent, wn_env
+                    config.agents.minor_agent, wn_env
                 )
                 normal_usage: list[float] = []
                 for pattern in demand_pattern:
@@ -242,7 +242,9 @@ class States:
                             normal_usage.append(total_usage / days)
                         case co.TimePeriod.WEEKLY:
                             normal_usage.append(total_usage)
-                return np.array(normal_usage, dtype=np.float32)
+                normal_usage = np.array(normal_usage, dtype=np.float32)
+        assert (normal_usage == 0).any() is False
+        return normal_usage
 
     @classmethod
     def _get_location_states(
@@ -292,20 +294,22 @@ class States:
         self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
     ) -> MinorStates:
         init = init or log_step == 0
-        demand_state = self._get_demand_state(wn_env, log_step, init)
+        demand_state = self._get_demand_state(
+            wn_env, self.config.demand, log_step, init
+        )
         match self.config.water_usage is not None, self.config.location_state:
             case False, False:
                 return (demand_state,)
             case True, False:
                 water_usage_state = self._get_water_usage_state(
-                    wn_env, self.config.water_usage
+                    wn_env, self.config.water_usage, log_step, init
                 )
                 return (demand_state, water_usage_state)
             case False, True:
                 return (demand_state, self.location_states)
             case True, True:
                 water_usage_state = self._get_water_usage_state(
-                    wn_env, self.config.water_usage
+                    wn_env, self.config.water_usage, log_step, init
                 )
                 return (demand_state, water_usage_state, self.location_states)
 
@@ -460,16 +464,23 @@ class States:
     def _get_mean_field(
         self, state: npt.NDArray[np.float32], state_config: _config.MinorStateBaseConfig
     ) -> npt.NDArray[np.float32]:
-        discretized_states = self._discretize_states(state, state_config.bins)
-        mean_field = np.zeros(state_config.n_bins, dtype=np.float32)
+        discretized_states = self._discretize_states(
+            state, state_config.bins, overflow_bin=state_config.overflow_bin
+        )
+        mean_field = np.zeros(state_config.n_states, dtype=np.float32)
         for discretized_state in discretized_states:
             mean_field[discretized_state] += 1
         mean_field /= len(state)
         return mean_field
 
     def _discretize_states(
-        self, states: npt.NDArray[np.float32], bins: npt.NDArray[np.float32]
+        self,
+        states: npt.NDArray[np.float32],
+        bins: npt.NDArray[np.float32],
+        overflow_bin: bool = False,
     ) -> npt.NDArray[np.int32]:
+        if overflow_bin:
+            return np.digitize(states, bins, right=True)
         bin_min = min(bins)
         bin_max = max(bins)
         return np.digitize(np.clip(states, bin_min, bin_max), bins, right=True)
@@ -479,21 +490,27 @@ class States:
     ) -> MinorDiscretizedStates:
         states = self.get_states(wn_env, log_step, init)
         discretized_demand_state = self._discretize_states(
-            states[0], self.config.demand.bins
+            states[0],
+            self.config.demand.bins,
+            overflow_bin=self.config.demand.overflow_bin,
         )
         match self.config.water_usage is not None, self.location_states is not None:
             case False, False:
                 return (discretized_demand_state,)
             case True, False:
                 discretized_water_usage_state = self._discretize_states(
-                    states[1], self.config.water_usage.bins
+                    states[1],
+                    self.config.water_usage.bins,
+                    overflow_bin=self.config.water_usage.overflow_bin,
                 )
                 return (discretized_demand_state, discretized_water_usage_state)
             case False, True:
                 return (discretized_demand_state, self.location_states)
             case True, True:
                 discretized_water_usage_state = self._discretize_states(
-                    states[1], self.config.water_usage.bins
+                    states[1],
+                    self.config.water_usage.bins,
+                    overflow_bin=self.config.water_usage.overflow_bin,
                 )
                 return (
                     discretized_demand_state,
@@ -527,7 +544,7 @@ class ActionsBaseScenario:
         cls, config: _config.MinorAgentConfig, wn_env: WaterNetworkEnv
     ) -> list[DemandPattern] | DemandPattern:
         assert isinstance(config.actions, _config.MinorActionBaseScenarioConfig)
-        match config.actions.demand_pattern:
+        match config.actions.demand_source:
             case _config.DemandSource.WNTR:
                 return cls._extract_demand_pattern_from_wntr(config, wn_env)
             case _config.DemandSource.DEFAULT:
@@ -719,6 +736,10 @@ class MinorAgents:
     @property
     def step_size(self) -> int:
         return self.config.time_step
+
+    @property
+    def max_demand(self) -> float:
+        return self.config.actions.max_demand
 
     @classmethod
     def from_config(cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv) -> Self:

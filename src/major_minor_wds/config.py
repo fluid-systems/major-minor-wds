@@ -143,7 +143,7 @@ class MinorStateBaseConfig(BaseConfig):
     min: float = 0.0
     max: float
     n_bins: int
-    method_to_call: str
+    overflow_bin: bool = False
     aggregation_method: AggregationMethod = AggregationMethod.MEAN_FIELD
     initial_state: InitialState = InitialState.ZERO
     max_bin: float | None = None
@@ -153,6 +153,10 @@ class MinorStateBaseConfig(BaseConfig):
     @functools.cached_property
     def bins(self) -> npt.NDArray[np.float32]:
         return np.linspace(self.min, self.get_max_bin(), self.n_bins, dtype=np.float32)
+
+    @property
+    def n_states(self) -> int:
+        return self.n_bins + int(self.overflow_bin)
 
     @property
     def lower_bound(self) -> npt.NDArray[np.float32]:
@@ -240,13 +244,13 @@ class MinorStateConfig(BaseConfig):
     def shape(self) -> tuple[int, ...]:
         match (self.water_usage is not None, self.location_state):
             case False, False:
-                return (self.demand.n_bins,)
+                return (self.demand.n_states,)
             case True, False:
-                return (self.demand.n_bins, self.water_usage.n_bins)
+                return (self.demand.n_states, self.water_usage.n_states)
             case False, True:
-                return (self.demand.n_bins, self.n_groups)
+                return (self.demand.n_states, self.n_groups)
             case True, True:
-                return (self.demand.n_bins, self.water_usage.n_bins, self.n_groups)
+                return (self.demand.n_states, self.water_usage.n_states, self.n_groups)
 
 
 class MinorActionBaseScenarioConfig(BaseConfig):
