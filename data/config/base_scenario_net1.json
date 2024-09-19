@@ -59,31 +59,30 @@
     },
     "agents": {
         "minor_agent": {
+            "num_agents": 9,
             "states": {
                 "demand": {
                     "min": 0.0,
                     "max": 0.015,
                     "n_bins": 5,
-                    "method_to_call": "get_demand_of_junctions",
                     "aggregation_method": "mean_field"
                 },
                 "water_usage": {
                     "min": 0.0,
-                    "max": 1296,
+                    "max": 2,
                     "n_bins": 5,
-                    "max_bin": 900,
-                    "method_to_call": "get_water_consumption_of_junctions_during_period",
-                    "initial_state": "zero",
+                    "overflow_bin": true,
+                    "max_bin": 1.0,
+                    "usage": 650,
                     "aggregation_method": "mean_field"
                 }
             },
-            "num_agents": 9,
-            "n_desired_demand_bins": 5,
-            "time_step": 3600,
-            "demand": {
-                "demand_pattern_source": "custom",
-                "general_demand_pattern": 0.015
-            }
+            "actions": {
+                "demand_source": "custom",
+                "max_demand": 0.015,
+                "demand_pattern": 0.015
+            },
+            "time_step": 3600
         },
         "major_agent": {
             "time_step": 3600
