@@ -251,10 +251,10 @@ class MinorStateConfig(BaseConfig):
 
 class MinorActionBaseScenarioConfig(BaseConfig):
     demand_source: DemandSource = DemandSource.WNTR
+    max_demand: float
     demand_pattern: dict[str, list[float]] | list[float] | float | None = None
     demand_pattern_length: int | None = None
     deterministic: bool = True
-    max_demand: float | None = None
 
 
 class MinorActionCooperativeScenarioConfig(BaseConfig):

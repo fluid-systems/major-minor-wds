@@ -29,15 +29,15 @@ class States:
     location_mean_field: npt.NDArray[np.float32] | None = None
     location_states: npt.NDArray[np.int32] | None = None
     group_index_mapping: dict[str, npt.NDArray[np.int32]] | None = None
-    normalize_observations: bool
-    normalization_upper_bound: float
-    normalization_lower_bound: float
+    normalize_observations: bool = False
+    normalization_upper_bound: float = 1.0
+    normalization_lower_bound: float = -1.0
 
     @classmethod
     def from_config(cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv) -> Self:
         single_agent_state_space = cls._get_single_minor_state_spaces(config)
         state_space = cls._get_aggregated_state_spaces(config)
-        normal_usage = cls._get_normal_usage(config)
+        normal_usage = cls._get_normal_usage(config, wn_env)
         location_states = cls._get_location_states(config, wn_env.junction_names)
         location_mean_field = cls._get_location_mean_field(config, location_states)
         group_index_mapping = cls._get_group_index_mapping(config, wn_env)
@@ -101,6 +101,8 @@ class States:
                 return Tuple(
                     [demand_state_space, water_usage_state_space, location_state_space]
                 )
+            case _:
+                raise ValueError("Invalid state configuration")
 
     @classmethod
     def _get_minor_state_space(
@@ -126,7 +128,6 @@ class States:
         demand_state_space = cls._get_aggregated_state_space(
             config, state_config.demand
         )
-        groups = config.agents.minor_agent.states.groups
         match state_config.water_usage is not None, state_config.location_state:
             case False, False:
                 return Tuple([demand_state_space])
@@ -137,7 +138,7 @@ class States:
                 return Tuple([demand_state_space, water_usage_state_space])
             case False, True:
                 location_state_space = cls._get_aggregated_location_state_space(
-                    config, len(groups)
+                    config, config.agents.minor_agent.states.n_groups
                 )
                 return Tuple([demand_state_space, location_state_space])
             case True, True:
@@ -145,11 +146,13 @@ class States:
                     config, state_config.water_usage
                 )
                 location_state_space = cls._get_aggregated_location_state_space(
-                    config, len(groups)
+                    config, config.agents.minor_agent.states.n_groups
                 )
                 return Tuple(
                     [demand_state_space, water_usage_state_space, location_state_space]
                 )
+            case _:
+                raise ValueError("Invalid state configuration")
 
     @classmethod
     def _get_aggregated_state_space(
@@ -478,7 +481,7 @@ class States:
         discretized_demand_state = self._discretize_states(
             states[0], self.config.demand.bins
         )
-        match self.config.water_usage is not None, self.config.location_state:
+        match self.config.water_usage is not None, self.location_states is not None:
             case False, False:
                 return (discretized_demand_state,)
             case True, False:
@@ -497,6 +500,8 @@ class States:
                     discretized_water_usage_state,
                     self.location_states,
                 )
+            case _:
+                raise ValueError("Invalid state configuration")
 
 
 @dataclasses.dataclass
@@ -520,7 +525,7 @@ class ActionsBaseScenario:
     @classmethod
     def _get_demand_pattern(
         cls, config: _config.MinorAgentConfig, wn_env: WaterNetworkEnv
-    ) -> list[DemandPattern] | DemandPattern | None:
+    ) -> list[DemandPattern] | DemandPattern:
         assert isinstance(config.actions, _config.MinorActionBaseScenarioConfig)
         match config.actions.demand_pattern:
             case _config.DemandSource.WNTR:
@@ -625,7 +630,7 @@ class ActionsCoopScenario:
         assert isinstance(config.actions, _config.MinorActionCooperativeScenarioConfig)
         policy_shape = cls._get_policy_shape(config)
         policy_space = cls._get_policy_space(policy_shape)
-        discretized_actions = cls._get_discretized_actions(config)
+        discretized_actions = cls._get_discretized_actions(config.actions)
         return cls(
             config=config.actions,
             policy_space=policy_space,
@@ -648,16 +653,14 @@ class ActionsCoopScenario:
         cls,
         config: _config.MinorAgentConfig,
     ) -> tuple[int, ...]:
+        assert isinstance(config.actions, _config.MinorActionCooperativeScenarioConfig)
         return (*config.states.shape, config.actions.n_desired_demand_bins)
 
     @classmethod
     def _get_discretized_actions(
         cls,
-        config: _config.MinorActionBaseScenarioConfig
-        | _config.MinorActionCooperativeScenarioConfig,
-    ) -> npt.NDArray[np.float32] | None:
-        if isinstance(config, _config.MinorActionBaseScenarioConfig):
-            return None
+        config: _config.MinorActionCooperativeScenarioConfig,
+    ) -> npt.NDArray[np.float32]:
         return np.linspace(0, config.max_demand, config.n_desired_demand_bins)
 
     def sample_from_policy(
@@ -724,11 +727,11 @@ class MinorAgents:
         actions = (
             ActionsCoopScenario.from_config(minor_agent_config)
             if minor_policy == _config.MinorPolicy.COOPERATIVE
-            else ActionsBaseScenario(minor_agent_config)
+            else ActionsBaseScenario.from_config(minor_agent_config, wn_env)
         )
         states = States.from_config(config, wn_env)
         return cls(
-            config=config.agents,
+            config=minor_agent_config,
             states=states,
             actions=actions,
         )
