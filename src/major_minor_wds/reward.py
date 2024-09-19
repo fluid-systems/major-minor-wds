@@ -137,13 +137,10 @@ class Reward:
         if np.isnan(cost):
             cost = -1
         cost = max(-1, min(0, cost))
-        assert cost <= 0, "Cost should be negative"
-        assert cost >= -1, "Cost should be greater than -1"
         self._cumulative_reward += factor * cost
         return self
 
     def collect(self) -> float:
         reward = self._cumulative_reward
-        assert not np.isnan(reward), "Reward is NaN"
         self._cumulative_reward = 0.0
         return reward

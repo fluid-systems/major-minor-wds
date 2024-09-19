@@ -58,6 +58,26 @@ def extract_max_daily_water_usage_from_network(
     return max_daily_water_usage
 
 
+def extract_min_daily_water_usage_from_network(
+    wn: wntr.network.WaterNetworkModel,
+    exclude: set[str],
+    hours: int = 24,
+) -> float:
+    min_daily_water_usage = np.inf
+    for _, junction in wn.junctions():
+        if junction.name in exclude:
+            continue
+        bases_demand = junction.demand_timeseries_list[0].base_value
+        pattern = wn.get_pattern(junction.demand_timeseries_list[0].pattern_name)
+        multiplier = pattern.multipliers if pattern else None
+        if multiplier is None:
+            water_usage = bases_demand * hours * 3600
+        else:
+            water_usage = bases_demand * sum(multiplier[:hours]) * 3600
+        min_daily_water_usage = min(min_daily_water_usage, water_usage)
+    return min_daily_water_usage
+
+
 def extract_groups_from_network(
     wn: wntr.network.WaterNetworkModel,
     patterns: list[str] | None = None,
@@ -130,7 +150,7 @@ if __name__ == "__main__":
     NETWORK_PATH = co.NETWORK_DIR / "CTOWN.inp"
     wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
     groups = extract_groups_from_network(wn, to_json=True)
-    exclude = extract_junctions_to_exclude_from_network(wn, to_json=True)
+    exclude = extract_junctions_to_exclude_from_network(wn, to_json=False)
     print(groups)
     print(exclude)
     print("len exclude", len(exclude))
@@ -139,3 +159,5 @@ if __name__ == "__main__":
     print(max_base_demand)
     max_daily_water_usage = extract_max_daily_water_usage_from_network(wn)
     print(max_daily_water_usage)
+    min_daily_water_usage = extract_min_daily_water_usage_from_network(wn, set(exclude))
+    print(min_daily_water_usage)
