@@ -115,14 +115,13 @@ class Reward:
     def compute_unfair_usage_cost(
         self,
         water_usage: npt.NDArray[np.float32],
-        is_last_event_today: bool,
-        max_usage_upper_bound: float,
+        new_day: bool,
     ) -> Self:
-        if not is_last_event_today:
+        if not new_day:
             return self
         max_usage = water_usage.max()
         min_usage = water_usage.min()
-        cost = -(max_usage - min_usage) / max_usage_upper_bound
+        cost = -(max_usage - min_usage)
         self._log.append(f"Unfair usage cost: {cost:.3f}")
         self._add_cost(cost, self.config.unfair_usage_cost_factor)
         return self
