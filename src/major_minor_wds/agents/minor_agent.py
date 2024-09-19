@@ -1,16 +1,14 @@
 import dataclasses
-from functools import cached_property
 from typing import Self, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
 from gymnasium.spaces import Box, Discrete, Tuple
-from ray.rllib.utils.spaces.space_utils import flatten_to_single_ndarray
 
 import major_minor_wds.common as co
 import major_minor_wds.config as _config
 from major_minor_wds import utils
-from major_minor_wds.demand import DemandPattern, NormalUsage
+from major_minor_wds.demand import DemandPattern
 from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 
 MinorStates: TypeAlias = tuple[npt.NDArray[np.float32 | np.int32], ...]
@@ -323,7 +321,7 @@ class States:
         if init:
             return state_config.get_initial_state(self.num_agents)
         state: npt.NDArray[np.float32] = wn_env.get_demand_of_junctions(log_step)
-        return state
+        return np.clip(state, state_config.min, state_config.max)
 
     def _get_water_usage_state(
         self,
