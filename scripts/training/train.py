@@ -7,6 +7,9 @@ import major_minor_wds.config as _config
 from major_minor_wds.environment.base_scenario_env import (
     BaseScenarioEnv,
 )
+from major_minor_wds.environment.cooperative_scenario_env_v2 import (
+    CooperativeScenarioEnv,
+)
 from major_minor_wds.training.train import train
 
 logging.basicConfig(level=logging.DEBUG)
@@ -23,9 +26,9 @@ def main(model: str, scenario: str, local: bool) -> None:
         co.CONFIG_DIR / f"train_{'local' if local else 'hpc'}_{model}.json"
     )
     train_config = _config.TrainConfig.from_json_path(train_config_path)
-
+    env = BaseScenarioEnv if scenario == "base" else CooperativeScenarioEnv
     train(
-        env=BaseScenarioEnv,
+        env=env,
         env_config=env_config,
         train_config=train_config,
     )
