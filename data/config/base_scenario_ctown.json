@@ -126,7 +126,7 @@
                     "n_bins": 6,
                     "max_bin": 0.002,
                     "overflow_bin": true,
-                    "aggregation_method": "mean_field"
+                    "aggregation_method": "group_sum"
                 },
                 "groups": [
                     {
