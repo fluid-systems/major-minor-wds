@@ -14,7 +14,6 @@ import major_minor_wds.common as co
 class MinorPolicy(enum.StrEnum):
     FIXED = "fixed"
     COOPERATIVE = "cooperative"
-    EGOISTIC = "egoistic"
 
 
 class AggregationMethod(enum.StrEnum):
@@ -34,26 +33,15 @@ class OutageEventType(enum.StrEnum):
     ONCE = "once"
 
 
-class DemandPatternSource(enum.StrEnum):
-    WNTR = "wntr"
-    CUSTOM = "custom"
-    DEFAULT = "default"
-
-
-class DemandPatternType(enum.StrEnum):
-    GENERAL = "general"
-    INDIVIDUAL = "individual"
-
-
 class BaseConfig(pydantic.BaseModel):
     class Config:
         extra = "forbid"
 
 
-class MinorState(enum.StrEnum):
-    DEMAND = "demand"
-    WATER_USAGE = "water_usage"
-    LOCATION = "location"
+class DemandSource(enum.StrEnum):
+    CUSTOM = "custom"
+    WNTR = "wntr"
+    DEFAULT = "default"
 
 
 class Outage(BaseConfig):
@@ -142,13 +130,6 @@ class RewardConfig(BaseConfig):
     print_reward: bool = True
 
 
-class DemandConfig(BaseConfig):
-    demand_pattern_source: DemandPatternSource
-    general_demand_pattern: list[float] | float | None = None
-    individual_demand_pattern: dict[str, list[float]] | None = None
-    deterministic: bool = False
-
-
 class AgentGroupConfig(BaseConfig):
     name: str
     junctions: list[str]
@@ -158,7 +139,7 @@ class AgentGroupConfig(BaseConfig):
         return len(self.junctions)
 
 
-class MinorStateConfig(BaseConfig):
+class MinorStateBaseConfig(BaseConfig):
     min: float = 0.0
     max: float
     n_bins: int
@@ -240,43 +221,53 @@ class MinorStateConfig(BaseConfig):
         return self._upper_bound
 
 
-class MinorAgentConfig(BaseConfig):
-    num_agents: int
-    states: dict[MinorState, MinorStateConfig]
-    use_location_state: bool = False
-    n_desired_demand_bins: int | None = None
-    junctions_to_exclude: set[str] | None = None
+class WaterUsageStateConfig(MinorStateBaseConfig):
+    usage: dict[str, float] | float | None = None
+    time_period: co.TimePeriod = co.TimePeriod.DAILY
+
+
+class MinorStateConfig(BaseConfig):
+    demand: MinorStateBaseConfig
+    water_usage: WaterUsageStateConfig | None = None
+    location_state: bool = False
     groups: list[AgentGroupConfig] | None = None
-    time_step: int = 3600
-    demand: DemandConfig | None = None
-    normal_daily_water_usage: float | None = None
-    usage_time_period: co.TimePeriod = co.TimePeriod.DAILY
-
-    @property
-    def demand_state(self) -> MinorStateConfig:
-        return self.states[MinorState.DEMAND]
-
-    @property
-    def water_usage_state(self) -> MinorStateConfig:
-        return self.states[MinorState.WATER_USAGE]
 
     @property
     def n_groups(self) -> int:
         return len(self.groups) if self.groups else 1
 
     @property
-    def demand_pattern_type(self) -> DemandPatternType:
-        match self.demand.demand_pattern_source:
-            case DemandPatternSource.WNTR:
-                return DemandPatternType.INDIVIDUAL
-            case DemandPatternSource.CUSTOM:
-                if self.demand.individual_demand_pattern is not None:
-                    return DemandPatternType.INDIVIDUAL
-                return DemandPatternType.GENERAL
-            case DemandPatternSource.DEFAULT:
-                return DemandPatternType.GENERAL
-            case None:
-                return DemandPatternType.INDIVIDUAL
+    def shape(self) -> tuple[int, ...]:
+        match (self.water_usage is not None, self.location_state):
+            case False, False:
+                return (self.demand.n_bins,)
+            case True, False:
+                return (self.demand.n_bins, self.water_usage.n_bins)
+            case False, True:
+                return (self.demand.n_bins, self.n_groups)
+            case True, True:
+                return (self.demand.n_bins, self.water_usage.n_bins, self.n_groups)
+
+
+class MinorActionBaseScenarioConfig(BaseConfig):
+    demand_source: DemandSource = DemandSource.WNTR
+    demand_pattern: dict[str, list[float]] | list[float] | float | None = None
+    demand_pattern_length: int | None = None
+    deterministic: bool = True
+    max_demand: float | None = None
+
+
+class MinorActionCooperativeScenarioConfig(BaseConfig):
+    n_desired_demand_bins: int
+    max_demand: float
+
+
+class MinorAgentConfig(BaseConfig):
+    num_agents: int
+    states: MinorStateConfig
+    actions: MinorActionBaseScenarioConfig | MinorActionCooperativeScenarioConfig
+    junctions_to_exclude: set[str] | None = None
+    time_step: int = 3600
 
 
 class MajorAgentConfig(BaseConfig):

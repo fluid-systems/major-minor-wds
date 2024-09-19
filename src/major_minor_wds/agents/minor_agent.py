@@ -13,237 +13,98 @@ from major_minor_wds import utils
 from major_minor_wds.demand import DemandPattern, NormalUsage
 from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
 
-MinorStates: TypeAlias = tuple[npt.NDArray[np.float32], ...]
+MinorStates: TypeAlias = tuple[npt.NDArray[np.float32 | np.int32], ...]
+MinorObs: TypeAlias = tuple[npt.NDArray[np.float32], ...]
+MinorDiscretizedStates: TypeAlias = tuple[npt.NDArray[np.int32], ...]
 MinorActions: TypeAlias = npt.NDArray[np.float32]
 
 
 @dataclasses.dataclass
-class MinorAgents:
-    config: _config.AgentConfig
-    action_space: Discrete | None
-    single_agent_state_space: Tuple
-    state_space: Tuple
-    minor_policy: _config.MinorPolicy
-    policy_space: Box | None = None
-    policy_shape: tuple[int, ...] | None = None
-    demand_pattern: list[DemandPattern] | DemandPattern | None = None
-    normal_usage: list[NormalUsage] | NormalUsage | None = None
-    group_index_mapping: dict[str, npt.NDArray[np.int32]] | None = None
+class States:
+    config: _config.MinorStateConfig
+    num_agents: int
+    space: Tuple
+    single_agent_space: Tuple
+    normal_usage: npt.NDArray[np.float32] | float | None = None
     location_mean_field: npt.NDArray[np.float32] | None = None
     location_states: npt.NDArray[np.int32] | None = None
-
-    @property
-    def num_agents(self) -> int:
-        return self.config.minor_agent.num_agents
-
-    @property
-    def max_demand(self) -> float:
-        return self.config.minor_agent.demand_state.max
-
-    @property
-    def n_actions(self) -> int:
-        assert self.config.minor_agent.n_desired_demand_bins is not None
-        return self.config.minor_agent.n_desired_demand_bins
-
-    @property
-    def n_continuous_states(self) -> int:
-        return len(self.config.minor_agent.states)
-
-    @cached_property
-    def discretized_actions(self) -> npt.NDArray[np.float32]:
-        return np.linspace(0, self.max_demand, self.n_actions)
-
-    @property
-    def step_size(self) -> int:
-        return self.config.minor_agent.time_step
+    group_index_mapping: dict[str, npt.NDArray[np.int32]] | None = None
+    normalize_observations: bool
+    normalization_upper_bound: float
+    normalization_lower_bound: float
 
     @classmethod
     def from_config(cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv) -> Self:
-        action_space = cls._get_action_space(config)
         single_agent_state_space = cls._get_single_minor_state_spaces(config)
         state_space = cls._get_aggregated_state_spaces(config)
-        demand_pattern = cls._get_demand_pattern(config, wn_env)
-        group_index_mapping = cls._get_group_index_mapping(config, wn_env)
+        normal_usage = cls._get_normal_usage(config)
         location_states = cls._get_location_states(config, wn_env.junction_names)
         location_mean_field = cls._get_location_mean_field(config, location_states)
-        policy_shape = cls._get_policy_shape(config)
-        policy_space = cls._get_policy_space(policy_shape)
-        normal_usage = cls._get_normal_usage(config, demand_pattern)
+        group_index_mapping = cls._get_group_index_mapping(config, wn_env)
         return cls(
-            config=config.agents,
-            action_space=action_space,
-            single_agent_state_space=single_agent_state_space,
-            state_space=state_space,
-            minor_policy=config.scenario.minor_policy,
-            demand_pattern=demand_pattern,
-            group_index_mapping=group_index_mapping,
-            policy_shape=policy_shape,
-            policy_space=policy_space,
+            config=config.agents.minor_agent.states,
+            num_agents=config.agents.minor_agent.num_agents,
+            space=state_space,
+            single_agent_space=single_agent_state_space,
             normal_usage=normal_usage,
-            location_states=location_states,
             location_mean_field=location_mean_field,
+            location_states=location_states,
+            group_index_mapping=group_index_mapping,
+            normalize_observations=config.agents.normalize_observations,
+            normalization_upper_bound=config.agents.normalization_upper_bound,
+            normalization_lower_bound=config.agents.normalization_lower_bound,
         )
 
     @classmethod
-    def _get_demand_pattern(
+    def _get_group_index_mapping(
         cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
-    ) -> list[DemandPattern] | DemandPattern | None:
-        if (
-            config.scenario.minor_policy != _config.MinorPolicy.FIXED
-            and config.agents.minor_agent.normal_daily_water_usage is not None
-        ):  # if normal daily water usage is None we need to compute
-            # the water usage from the demand pattern so we extract it here even though
-            # we dont need it for the cooperative case
+    ) -> dict[str, npt.NDArray[np.int32]] | None:
+        groups = config.agents.minor_agent.states.groups
+        if groups is None:
             return None
-        match config.agents.minor_agent.demand.demand_pattern_source:
-            case _config.DemandPatternSource.WNTR:
-                return cls._extract_demand_pattern_from_wntr(config, wn_env)
-            case _config.DemandPatternSource.DEFAULT:
-                return cls._get_default_demand_pattern(config)
-            case _config.DemandPatternSource.CUSTOM:
-                return cls._extract_custom_demand_pattern(config, wn_env)
-            case _:
-                raise ValueError("Invalid demand pattern source")
-
-    @classmethod
-    def _extract_demand_pattern_from_wntr(
-        cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
-    ) -> list[DemandPattern]:
-        patterns: dict[str, npt.NDArray[np.float32]] = {}
-        for pattern_name, pattern in wn_env.wn.patterns():
-            patterns[pattern_name] = pattern.multipliers.astype(np.float32)
-
-        demands: list[DemandPattern] = []
-        for junction in wn_env.junctions:
-            base_value = junction.demand_timeseries_list[0].base_value
-            pattern_name = junction.demand_timeseries_list[0].pattern_name
-            pattern = patterns[pattern_name] if pattern_name else None
-            demands.append(
-                DemandPattern(
-                    base=base_value,
-                    multiplier=pattern,
-                    max_demand=config.agents.minor_agent.demand_state.max,
-                )
+        index_mapping: dict[str, int] = {}
+        for i, junction in enumerate(wn_env.junctions):
+            index_mapping[junction.name] = i
+        group_index_mapping: dict[str, npt.NDArray[np.int32]] = {}
+        for group in groups:
+            group_name = group.name
+            group_index_mapping[group_name] = np.array(
+                [index_mapping[junction_name] for junction_name in group.junctions],
+                dtype=np.int32,
             )
-        return demands
-
-    @classmethod
-    def _get_default_demand_pattern(cls, config: _config.EnvConfig) -> DemandPattern:
-        total_hours = int(config.simulation.stop_time / 3600)
-        time = np.arange(0, total_hours, dtype=np.float32)
-        multiplier = np.abs(np.sin(np.pi / 24 * time))
-        max_demand = config.agents.minor_agent.demand_state.max
-        return DemandPattern(
-            base=max_demand,
-            multiplier=multiplier,
-            max_demand=max_demand,
-        )
-
-    @classmethod
-    def _extract_custom_demand_pattern(
-        cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
-    ) -> list[DemandPattern] | DemandPattern:
-        assert config.agents.minor_agent.demand is not None
-        general_demand_pattern = config.agents.minor_agent.demand.general_demand_pattern
-        individual_demand_pattern = (
-            config.agents.minor_agent.demand.individual_demand_pattern
-        )
-        if (
-            isinstance(general_demand_pattern, float)
-            and individual_demand_pattern is None
-        ):
-            return DemandPattern(
-                base=general_demand_pattern,
-                max_demand=config.agents.minor_agent.demand_state.max,
-            )
-        demand_config = config.agents.minor_agent.demand
-        junctions = wn_env.junctions
-        junctions_with_individual_demand = (
-            set(demand_config.individual_demand_pattern)
-            if demand_config.individual_demand_pattern is not None
-            else set()
-        )
-        if not junctions_with_individual_demand:
-            return DemandPattern(
-                base=1,
-                max_demand=config.agents.minor_agent.demand_state.max,
-                multiplier=np.array(
-                    demand_config.general_demand_pattern, dtype=np.float32
-                ),
-            )
-        demand_patterns: list[DemandPattern] = []
-        junctions_with_general_demand = (
-            set(junctions) - junctions_with_individual_demand
-        )
-
-    @classmethod
-    def _get_normal_usage(
-        cls,
-        config: _config.EnvConfig,
-        demand_pattern: list[DemandPattern] | DemandPattern | None,
-    ) -> list[NormalUsage] | NormalUsage | None:
-        if config.scenario.minor_policy == _config.MinorPolicy.FIXED:
-            return None
-        if config.agents.minor_agent.normal_daily_water_usage is not None:
-            return NormalUsage(
-                usage=config.agents.minor_agent.normal_daily_water_usage,
-            )
-        usage_time_period = config.agents.minor_agent.usage_time_period
-        if isinstance(demand_pattern, DemandPattern):
-            return NormalUsage.from_demand_pattern(demand_pattern, usage_time_period)
-        return [
-            NormalUsage.from_demand_pattern(pattern, usage_time_period)
-            for pattern in demand_pattern
-        ]
-
-    @classmethod
-    def _get_action_space(cls, config: _config.EnvConfig) -> Discrete | None:
-        n_desired_demand_bins = config.agents.minor_agent.n_desired_demand_bins
-        if n_desired_demand_bins is None:
-            return None
-        return Discrete(n_desired_demand_bins)
-
-    @classmethod
-    def _get_policy_space(
-        cls, policy_shape: tuple[int, ...] | None = None
-    ) -> Box | None:
-        if policy_shape is None:
-            return
-        return Box(
-            low=-1,
-            high=1,
-            shape=(np.prod(policy_shape).item(),),
-            dtype=np.float32,
-        )
-
-    @classmethod
-    def _get_policy_shape(cls, config: _config.EnvConfig) -> tuple[int, ...] | None:
-        if config.scenario.minor_policy is not _config.MinorPolicy.COOPERATIVE:
-            return None
-        shape: tuple[int, ...] = ()
-        for state in config.agents.minor_agent.states.values():
-            shape += (state.n_bins,)
-        if config.agents.minor_agent.use_location_state:
-            shape += (config.agents.minor_agent.n_groups,)
-        shape += (config.agents.minor_agent.n_desired_demand_bins,)
-        return shape
+        return group_index_mapping
 
     @classmethod
     def _get_single_minor_state_spaces(cls, config: _config.EnvConfig) -> Tuple:
-        continuous_spaces = [
-            cls._get_minor_state_space(config, state_config)
-            for state_config in config.agents.minor_agent.states.values()
-        ]
-        if not config.agents.minor_agent.use_location_state:
-            return Tuple(continuous_spaces)
-        groups = config.agents.minor_agent.groups
-        assert groups is not None
-        location_space = cls._get_minor_location_state_space(len(groups))
-        return Tuple([*continuous_spaces, location_space])
+        state_config = config.agents.minor_agent.states
+        demand_state_space = cls._get_minor_state_space(config, state_config.demand)
+        match state_config.water_usage is not None, state_config.location_state:
+            case False, False:
+                return Tuple([demand_state_space])
+            case True, False:
+                water_usage_state_space = cls._get_minor_state_space(
+                    config, state_config.water_usage
+                )
+                return Tuple([demand_state_space, water_usage_state_space])
+            case False, True:
+                location_state_space = cls._get_minor_location_state_space(
+                    state_config.n_groups
+                )
+                return Tuple([demand_state_space, location_state_space])
+            case True, True:
+                water_usage_state_space = cls._get_minor_state_space(
+                    config, state_config.water_usage
+                )
+                location_state_space = cls._get_minor_location_state_space(
+                    state_config.n_groups
+                )
+                return Tuple(
+                    [demand_state_space, water_usage_state_space, location_state_space]
+                )
 
     @classmethod
     def _get_minor_state_space(
-        cls, config: _config.EnvConfig, state_config: _config.MinorStateConfig
+        cls, config: _config.EnvConfig, state_config: _config.MinorStateBaseConfig
     ) -> Box:
         if config.agents.normalize_observations:
             low, high = (
@@ -261,24 +122,40 @@ class MinorAgents:
 
     @classmethod
     def _get_aggregated_state_spaces(cls, config: _config.EnvConfig) -> Tuple:
-        continuous_aggregated_states = [
-            cls._get_aggregated_state_space(config, state_config)
-            for state_config in config.agents.minor_agent.states.values()
-        ]
-        if not config.agents.minor_agent.use_location_state:
-            return Tuple(continuous_aggregated_states)
-        groups = config.agents.minor_agent.groups
-        assert groups is not None
-        location_mean_field_space = cls._get_aggregated_location_state_space(
-            config, len(groups)
+        state_config = config.agents.minor_agent.states
+        demand_state_space = cls._get_aggregated_state_space(
+            config, state_config.demand
         )
-        return Tuple([*continuous_aggregated_states, location_mean_field_space])
+        groups = config.agents.minor_agent.states.groups
+        match state_config.water_usage is not None, state_config.location_state:
+            case False, False:
+                return Tuple([demand_state_space])
+            case True, False:
+                water_usage_state_space = cls._get_aggregated_state_space(
+                    config, state_config.water_usage
+                )
+                return Tuple([demand_state_space, water_usage_state_space])
+            case False, True:
+                location_state_space = cls._get_aggregated_location_state_space(
+                    config, len(groups)
+                )
+                return Tuple([demand_state_space, location_state_space])
+            case True, True:
+                water_usage_state_space = cls._get_aggregated_state_space(
+                    config, state_config.water_usage
+                )
+                location_state_space = cls._get_aggregated_location_state_space(
+                    config, len(groups)
+                )
+                return Tuple(
+                    [demand_state_space, water_usage_state_space, location_state_space]
+                )
 
     @classmethod
     def _get_aggregated_state_space(
-        cls, config: _config.EnvConfig, state_config: _config.MinorStateConfig
+        cls, config: _config.EnvConfig, state_config: _config.MinorStateBaseConfig
     ) -> Box:
-        groups = config.agents.minor_agent.groups
+        groups = config.agents.minor_agent.states.groups
         n_agents = config.agents.minor_agent.num_agents
         # get_lower_bound and get_upper_bound must be called because they
         # get stored in the state_config object and are needed when normalizing
@@ -328,29 +205,47 @@ class MinorAgents:
         return Box(low=low, high=high, shape=(n_locations,))
 
     @classmethod
-    def _get_group_index_mapping(
+    def _get_normal_usage(
         cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv
-    ) -> dict[str, npt.NDArray[np.int32]] | None:
-        groups = config.agents.minor_agent.groups
-        if groups is None:
+    ) -> npt.NDArray[np.float32] | float | None:
+        usage_config = config.agents.minor_agent.states.water_usage
+        if usage_config is None:
             return None
-        index_mapping: dict[str, int] = {}
-        for i, junction in enumerate(wn_env.junctions):
-            index_mapping[junction.name] = i
-        group_index_mapping: dict[str, npt.NDArray[np.int32]] = {}
-        for group in groups:
-            group_name = group.name
-            group_index_mapping[group_name] = np.array(
-                [index_mapping[junction_name] for junction_name in group.junctions],
-                dtype=np.int32,
-            )
-        return group_index_mapping
+        usage = usage_config.usage
+        match usage:
+            case float():
+                return usage
+            case dict():
+                return np.array(
+                    [usage[name] for name in wn_env.junction_names], dtype=np.float32
+                )
+            case None:
+                demand_pattern = _extract_demand_pattern_from_wntr(
+                    config.agents.major_agent, wn_env
+                )
+                normal_usage: list[float] = []
+                for pattern in demand_pattern:
+                    assert pattern.multiplier is not None
+                    number_of_hours = len(pattern.multiplier)
+                    total_usage = (
+                        pattern.multiplier.mean()
+                        * pattern.base
+                        * 3600
+                        * number_of_hours
+                    )
+                    match usage_config.time_period:
+                        case co.TimePeriod.DAILY:
+                            days = int(number_of_hours / 7)
+                            normal_usage.append(total_usage / days)
+                        case co.TimePeriod.WEEKLY:
+                            normal_usage.append(total_usage)
+                return np.array(normal_usage, dtype=np.float32)
 
     @classmethod
     def _get_location_states(
         cls, config: _config.EnvConfig, junctions: list[str]
     ) -> npt.NDArray[np.int32] | None:
-        groups = config.agents.minor_agent.groups
+        groups = config.agents.minor_agent.states.groups
         if groups is None:
             return None
         group_name_index_mapping = {group.name: i for i, group in enumerate(groups)}
@@ -374,7 +269,7 @@ class MinorAgents:
     ) -> npt.NDArray[np.float32] | None:
         if location_sates is None:
             return None
-        n_locations = config.agents.minor_agent.n_groups
+        n_locations = config.agents.minor_agent.states.n_groups
         mean_field = np.zeros((n_locations,), dtype=np.float32)
         n_agents = len(location_sates)
         for i in range(n_locations):
@@ -390,26 +285,88 @@ class MinorAgents:
             )
         return mean_field
 
-    def get_aggregated_states(
+    def get_states(
         self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
-    ) -> tuple[npt.NDArray[np.float32], ...]:
-        states = self.get_states(wn_env, log_step, init)
-        continues_aggregated_states = tuple(
-            self._get_aggregated_state(state, state_config)
-            for state, state_config in zip(
-                states[: self.n_continuous_states],
-                self.config.minor_agent.states.values(),
-                strict=True,
+    ) -> MinorStates:
+        init = init or log_step == 0
+        demand_state = self._get_demand_state(wn_env, log_step, init)
+        match self.config.water_usage is not None, self.config.location_state:
+            case False, False:
+                return (demand_state,)
+            case True, False:
+                water_usage_state = self._get_water_usage_state(
+                    wn_env, self.config.water_usage
+                )
+                return (demand_state, water_usage_state)
+            case False, True:
+                return (demand_state, self.location_states)
+            case True, True:
+                water_usage_state = self._get_water_usage_state(
+                    wn_env, self.config.water_usage
+                )
+                return (demand_state, water_usage_state, self.location_states)
+
+    def _get_demand_state(
+        self,
+        wn_env: WaterNetworkEnv,
+        state_config: _config.MinorStateBaseConfig,
+        log_step: int | None = None,
+        init: bool = False,
+    ) -> npt.NDArray[np.float32]:
+        if init:
+            return state_config.get_initial_state(self.num_agents)
+        state: npt.NDArray[np.float32] = wn_env.get_demand_of_junctions(log_step)
+        return state
+
+    def _get_water_usage_state(
+        self,
+        wn_env: WaterNetworkEnv,
+        state_config: _config.WaterUsageStateConfig,
+        log_step: int | None = None,
+        init: bool = False,
+    ) -> npt.NDArray[np.float32]:
+        assert self.normal_usage is not None
+        if init:
+            return state_config.get_initial_state(self.num_agents)
+        state: npt.NDArray[np.float32] = (
+            wn_env.get_water_consumption_of_junctions_during_period(
+                log_step, state_config.time_period
             )
         )
-        if not self.config.minor_agent.use_location_state:
-            return continues_aggregated_states
-        return (*continues_aggregated_states, self.location_mean_field)
+        state /= self.normal_usage
+        return state
+
+    def get_aggregated_states(
+        self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
+    ) -> MinorObs:
+        states = self.get_states(wn_env, log_step, init)
+        aggregated_demand_state = self._get_aggregated_state(
+            states[0], self.config.demand
+        )
+        match self.config.water_usage is not None, self.config.location_state:
+            case False, False:
+                return (aggregated_demand_state,)
+            case True, False:
+                aggregated_water_usage_state = self._get_aggregated_state(
+                    states[1], self.config.water_usage
+                )
+                return (aggregated_demand_state, aggregated_water_usage_state)
+            case False, True:
+                return (aggregated_demand_state, self.location_mean_field)
+            case True, True:
+                aggregated_water_usage_state = self._get_aggregated_state(
+                    states[1], self.config.water_usage
+                )
+                return (
+                    aggregated_demand_state,
+                    aggregated_water_usage_state,
+                    self.location_mean_field,
+                )
 
     def _get_aggregated_state(
         self,
         state: npt.NDArray[np.float32],
-        state_config: _config.MinorStateConfig,
+        state_config: _config.MinorStateBaseConfig,
     ) -> npt.NDArray[np.float32]:
         match state_config.aggregation_method:
             case _config.AggregationMethod.SUM:
@@ -432,20 +389,20 @@ class MinorAgents:
     def _get_aggregated_sum_state(
         self,
         state: npt.NDArray[np.float32],
-        state_config: _config.MinorStateConfig,
+        state_config: _config.MinorStateBaseConfig,
         grouped: bool,
     ) -> npt.NDArray[np.float32]:
-        groups = self.config.minor_agent.groups
+        groups = self.config.groups
         if not grouped:
             aggregated_state = np.array([state.sum()], dtype=np.float32)
-            if not self.config.normalize_observations:
+            if not self.normalize_observations:
                 return aggregated_state
             return utils.normalize(
                 aggregated_state,
                 state_config.lower_bound,
                 state_config.upper_bound,
-                self.config.normalization_upper_bound,
-                self.config.normalization_lower_bound,
+                self.normalization_upper_bound,
+                self.normalization_lower_bound,
             )
         aggregated_state = []
         for group in groups:
@@ -453,33 +410,33 @@ class MinorAgents:
             group_states = state[self.group_index_mapping[group_name]]
             aggregated_state.append(group_states.sum())
         aggregated_state = np.array(aggregated_state, dtype=np.float32)
-        if not self.config.normalize_observations:
+        if not self.normalize_observations:
             return aggregated_state
         return utils.normalize(
             aggregated_state,
             state_config.lower_bound,
             state_config.upper_bound,
-            self.config.normalization_upper_bound,
-            self.config.normalization_lower_bound,
+            self.normalization_upper_bound,
+            self.normalization_lower_bound,
         )
 
     def _get_aggregated_mean_field_state(
         self,
         state: npt.NDArray[np.float32],
-        state_config: _config.MinorStateConfig,
+        state_config: _config.MinorStateBaseConfig,
         grouped: bool,
     ) -> npt.NDArray[np.float32]:
-        groups = self.config.minor_agent.groups
+        groups = self.config.groups
         if not grouped:
             aggregated_state = self._get_mean_field(state, state_config)
-            if not self.config.normalize_observations:
+            if not self.normalize_observations:
                 return aggregated_state
             return utils.normalize(
                 aggregated_state,
                 state_config.lower_bound,
                 state_config.upper_bound,
-                self.config.normalization_upper_bound,
-                self.config.normalization_lower_bound,
+                self.normalization_upper_bound,
+                self.normalization_lower_bound,
             )
         aggregated_state = []
         for group in groups:
@@ -487,92 +444,18 @@ class MinorAgents:
             group_states = state[self.group_index_mapping[group_name]]
             aggregated_state.append(self._get_mean_field(group_states, state_config))
         aggregated_state = np.concatenate(aggregated_state)
-        if not self.config.normalize_observations:
+        if not self.normalize_observations:
             return aggregated_state
         return utils.normalize(
             aggregated_state,
             state_config.lower_bound,
             state_config.upper_bound,
-            self.config.normalization_upper_bound,
-            self.config.normalization_lower_bound,
+            self.normalization_upper_bound,
+            self.normalization_lower_bound,
         )
-
-    def get_states(
-        self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
-    ) -> MinorStates:
-        init = init or log_step == 0
-        continuous_states = tuple(
-            self._get_state(wn_env, state_config, log_step, init)
-            for state_config in self.config.minor_agent.states.values()
-        )
-        if not self.config.minor_agent.use_location_state:
-            return continuous_states
-        return (*continuous_states, self.location_states)
-
-    def _get_state(
-        self,
-        wn_env: WaterNetworkEnv,
-        state_config: _config.MinorStateConfig,
-        log_step: int | None = None,
-        init: bool = False,
-    ) -> npt.NDArray[np.float32]:
-        if init:
-            return state_config.get_initial_state(self.num_agents)
-        state: npt.NDArray[np.float32] = getattr(wn_env, state_config.method_to_call)(
-            log_step
-        )
-        assert isinstance(state, np.ndarray)
-        return state
-
-    def get_discretized_states(
-        self, states: tuple[npt.NDArray[np.float32], ...]
-    ) -> tuple[npt.NDArray[np.int32], ...]:
-        continuous_states = states[: self.n_continuous_states]
-        discretized_continuous_states = tuple(
-            self._discretize_states(state, state_config.bins)
-            for state, state_config in zip(
-                continuous_states, self.config.minor_agent.states.values(), strict=True
-            )
-        )
-        if not self.config.minor_agent.use_location_state:
-            return discretized_continuous_states
-        return (*discretized_continuous_states, self.location_states)
-
-    def _get_state_of_agent(
-        self,
-        agent_id: int,
-        state: npt.NDArray[np.float32],
-        state_config: _config.MinorStateConfig,
-    ) -> npt.NDArray[np.float32]:
-        state = np.array([state[agent_id]], dtype=np.float32)
-        if self.config.normalize_observations:
-            state = utils.normalize(
-                state,
-                state_config.min,
-                state_config.max,
-                self.config.normalization_upper_bound,
-                self.config.normalization_lower_bound,
-            )
-        return state
-
-    def get_mean_fields(
-        self, wn_env: WaterNetworkEnv, init: bool = False
-    ) -> tuple[npt.NDArray[np.float32], ...]:
-        states = self.get_states(wn_env, init=init)
-        continuous_states_mean_field = tuple(
-            self._get_mean_field(state, state_config)
-            for state, state_config in zip(
-                states[: self.n_continuous_states],
-                self.config.minor_agent.states.values(),
-                strict=True,
-            )
-        )
-        if not self.config.minor_agent.use_location_state:
-            return continuous_states_mean_field
-        return (*continuous_states_mean_field, self.location_mean_field)
 
     def _get_mean_field(
-        self, state: npt.NDArray[np.float32], state_config: _config.MinorStateConfig
+        self, state: npt.NDArray[np.float32], state_config: _config.MinorStateBaseConfig
     ) -> npt.NDArray[np.float32]:
         discretized_states = self._discretize_states(state, state_config.bins)
         mean_field = np.zeros(state_config.n_bins, dtype=np.float32)
@@ -588,18 +471,125 @@ class MinorAgents:
         bin_max = max(bins)
         return np.digitize(np.clip(states, bin_min, bin_max), bins, right=True)
 
-    def get_normal_daily_water_usage(self) -> npt.NDArray[np.float32] | float | None:
-        if self.normal_usage is None:
-            return None
-        if isinstance(self.normal_usage, NormalUsage):
-            return self.normal_usage.usage
-        return [normal_usage.usage for normal_usage in self.normal_usage]
+    def get_discretized_states(
+        self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
+    ) -> MinorDiscretizedStates:
+        states = self.get_states(wn_env, log_step, init)
+        discretized_demand_state = self._discretize_states(
+            states[0], self.config.demand.bins
+        )
+        match self.config.water_usage is not None, self.config.location_state:
+            case False, False:
+                return (discretized_demand_state,)
+            case True, False:
+                discretized_water_usage_state = self._discretize_states(
+                    states[1], self.config.water_usage.bins
+                )
+                return (discretized_demand_state, discretized_water_usage_state)
+            case False, True:
+                return (discretized_demand_state, self.location_states)
+            case True, True:
+                discretized_water_usage_state = self._discretize_states(
+                    states[1], self.config.water_usage.bins
+                )
+                return (
+                    discretized_demand_state,
+                    discretized_water_usage_state,
+                    self.location_states,
+                )
+
+
+@dataclasses.dataclass
+class ActionsBaseScenario:
+    config: _config.MinorActionBaseScenarioConfig
+    num_agents: int
+    demand_pattern: list[DemandPattern] | DemandPattern
+
+    @classmethod
+    def from_config(
+        cls, config: _config.MinorAgentConfig, wn_env: WaterNetworkEnv
+    ) -> Self:
+        assert isinstance(config.actions, _config.MinorActionBaseScenarioConfig)
+        demand_pattern = cls._get_demand_pattern(config, wn_env)
+        return cls(
+            config=config.actions,
+            demand_pattern=demand_pattern,
+            num_agents=config.num_agents,
+        )
+
+    @classmethod
+    def _get_demand_pattern(
+        cls, config: _config.MinorAgentConfig, wn_env: WaterNetworkEnv
+    ) -> list[DemandPattern] | DemandPattern | None:
+        assert isinstance(config.actions, _config.MinorActionBaseScenarioConfig)
+        match config.actions.demand_pattern:
+            case _config.DemandSource.WNTR:
+                return cls._extract_demand_pattern_from_wntr(config, wn_env)
+            case _config.DemandSource.DEFAULT:
+                return cls._get_default_demand_pattern(config)
+            case _config.DemandSource.CUSTOM:
+                return cls._extract_custom_demand_pattern(config, wn_env)
+            case _:
+                raise ValueError("Invalid demand pattern source")
+
+    @classmethod
+    def _extract_demand_pattern_from_wntr(
+        cls, config: _config.MinorAgentConfig, wn_env: WaterNetworkEnv
+    ) -> list[DemandPattern]:
+        return _extract_demand_pattern_from_wntr(config, wn_env)
+
+    @classmethod
+    def _get_default_demand_pattern(
+        cls, config: _config.MinorAgentConfig
+    ) -> DemandPattern:
+        assert isinstance(config.actions, _config.MinorActionBaseScenarioConfig)
+        time = np.arange(0, config.actions.demand_pattern_length, dtype=np.float32)
+        multiplier = np.abs(np.sin(np.pi / 24 * time))
+        max_demand = config.actions.max_demand
+        return DemandPattern(
+            base=max_demand,
+            multiplier=multiplier,
+            max_demand=max_demand,
+        )
+
+    @classmethod
+    def _extract_custom_demand_pattern(
+        cls, config: _config.MinorAgentConfig, wn_env: WaterNetworkEnv
+    ) -> list[DemandPattern] | DemandPattern:
+        assert isinstance(config.actions, _config.MinorActionBaseScenarioConfig)
+        match config.actions.demand_pattern:
+            case float():
+                return DemandPattern(
+                    base=config.actions.demand_pattern,
+                    max_demand=config.actions.max_demand,
+                )
+            case list():
+                return DemandPattern(
+                    base=1,
+                    max_demand=config.actions.max_demand,
+                    multiplier=np.array(
+                        config.actions.demand_pattern, dtype=np.float32
+                    ),
+                )
+            case dict():
+                return [
+                    DemandPattern(
+                        base=1,
+                        max_demand=config.actions.max_demand,
+                        multiplier=np.array(
+                            config.actions.demand_pattern[junction_name],
+                            dtype=np.float32,
+                        ),
+                    )
+                    for junction_name in wn_env.junction_names
+                ]
+            case _:
+                raise ValueError("Invalid demand pattern")
 
     def sample_from_demand_pattern(
         self, hour: int, seed: int | None = None, std: float | None = None
     ) -> npt.NDArray[np.float32]:
-        assert self.demand_pattern is not None
-        deterministic = self.config.minor_agent.demand.deterministic
+        deterministic = self.config.deterministic
         demand = np.zeros((self.num_agents,), dtype=np.float32)
         if isinstance(self.demand_pattern, DemandPattern):
             for i in range(self.num_agents):
@@ -617,11 +607,63 @@ class MinorAgents:
             )
         return demand
 
-    def flatten_obs(self, obs: MinorStates) -> npt.NDArray[np.float32]:
-        return flatten_to_single_ndarray(obs)
+
+@dataclasses.dataclass
+class ActionsCoopScenario:
+    config: _config.MinorActionCooperativeScenarioConfig
+    num_agents: int
+    policy_space: Box
+    policy_shape: tuple[int, ...]
+    discretized_actions: npt.NDArray[np.float32]
+
+    @property
+    def n_actions(self) -> int:
+        return self.config.n_desired_demand_bins
+
+    @classmethod
+    def from_config(cls, config: _config.MinorAgentConfig) -> Self:
+        assert isinstance(config.actions, _config.MinorActionCooperativeScenarioConfig)
+        policy_shape = cls._get_policy_shape(config)
+        policy_space = cls._get_policy_space(policy_shape)
+        discretized_actions = cls._get_discretized_actions(config)
+        return cls(
+            config=config.actions,
+            policy_space=policy_space,
+            policy_shape=policy_shape,
+            discretized_actions=discretized_actions,
+            num_agents=config.num_agents,
+        )
+
+    @classmethod
+    def _get_policy_space(cls, policy_shape: tuple[int, ...]) -> Box:
+        return Box(
+            low=-1,
+            high=1,
+            shape=(np.prod(policy_shape).item(),),
+            dtype=np.float32,
+        )
+
+    @classmethod
+    def _get_policy_shape(
+        cls,
+        config: _config.MinorAgentConfig,
+    ) -> tuple[int, ...]:
+        return (*config.states.shape, config.actions.n_desired_demand_bins)
+
+    @classmethod
+    def _get_discretized_actions(
+        cls,
+        config: _config.MinorActionBaseScenarioConfig
+        | _config.MinorActionCooperativeScenarioConfig,
+    ) -> npt.NDArray[np.float32] | None:
+        if isinstance(config, _config.MinorActionBaseScenarioConfig):
+            return None
+        return np.linspace(0, config.max_demand, config.n_desired_demand_bins)
 
     def sample_from_policy(
-        self, minor_policy: npt.NDArray[np.float32], states: MinorStates
+        self,
+        minor_policy: npt.NDArray[np.float32],
+        discretized_states: MinorDiscretizedStates,
     ) -> MinorActions:
         minor_policy = np.reshape(minor_policy, self.policy_shape) + 1 + 1e-10
         # normalize the policy to get a probability distribution
@@ -632,7 +674,6 @@ class MinorAgents:
         cum_h = np.cumsum(h, axis=-1)
         # add zeros to get the bins correct
         # get the intervals for each agent depending on its discretized state
-        discretized_states = self.get_discretized_states(states)
         cum_ps = np.concatenate(
             [
                 np.zeros((self.num_agents, 1)),
@@ -655,3 +696,96 @@ class MinorAgents:
         actions_idxs = np.sum(actions_one_hot * idxs, axis=1)
         actions_minor = self.discretized_actions[actions_idxs]
         return actions_minor
+
+
+@dataclasses.dataclass
+class MinorAgents:
+    config: _config.MinorAgentConfig
+    states: States
+    actions: ActionsBaseScenario | ActionsCoopScenario
+
+    @property
+    def state_space(self) -> Tuple:
+        return self.states.space
+
+    @property
+    def action_space(self) -> Box:
+        assert isinstance(self.actions, ActionsCoopScenario)
+        return self.actions.policy_space
+
+    @property
+    def step_size(self) -> int:
+        return self.config.time_step
+
+    @classmethod
+    def from_config(cls, config: _config.EnvConfig, wn_env: WaterNetworkEnv) -> Self:
+        minor_agent_config = config.agents.minor_agent
+        minor_policy = config.scenario.minor_policy
+        actions = (
+            ActionsCoopScenario.from_config(minor_agent_config)
+            if minor_policy == _config.MinorPolicy.COOPERATIVE
+            else ActionsBaseScenario(minor_agent_config)
+        )
+        states = States.from_config(config, wn_env)
+        return cls(
+            config=config.agents,
+            states=states,
+            actions=actions,
+        )
+
+    def get_observations(
+        self, wn_env: WaterNetworkEnv, log_step: int | None = None, init: bool = False
+    ) -> MinorObs:
+        return self.states.get_aggregated_states(wn_env, log_step, init)
+
+    def get_states(
+        self,
+        wn_env: WaterNetworkEnv,
+        log_step: int | None = None,
+        init: bool = False,
+    ) -> MinorStates:
+        return self.states.get_states(wn_env, log_step, init)
+
+    def get_discretized_states(
+        self,
+        wn_env: WaterNetworkEnv,
+        log_step: int | None = None,
+        init: bool = False,
+    ) -> MinorDiscretizedStates:
+        return self.states.get_discretized_states(wn_env, log_step, init)
+
+    def sample_from_policy(
+        self,
+        minor_policy: npt.NDArray[np.float32],
+        discretized_states: MinorDiscretizedStates,
+    ) -> MinorActions:
+        assert isinstance(self.actions, ActionsCoopScenario)
+        return self.actions.sample_from_policy(minor_policy, discretized_states)
+
+    def sample_from_demand_pattern(
+        self, hour: int, seed: int | None = None, std: float | None = None
+    ) -> npt.NDArray[np.float32]:
+        assert isinstance(self.actions, ActionsBaseScenario)
+        return self.actions.sample_from_demand_pattern(hour, seed, std)
+
+
+def _extract_demand_pattern_from_wntr(
+    config: _config.MinorAgentConfig, wn_env: WaterNetworkEnv
+) -> list[DemandPattern]:
+    patterns: dict[str, npt.NDArray[np.float32]] = {}
+    for pattern_name, pattern in wn_env.wn.patterns():
+        patterns[pattern_name] = pattern.multipliers.astype(np.float32)
+
+    demands: list[DemandPattern] = []
+    for junction in wn_env.junctions:
+        base_value = junction.demand_timeseries_list[0].base_value
+        pattern_name = junction.demand_timeseries_list[0].pattern_name
+        pattern = patterns[pattern_name] if pattern_name else None
+        demands.append(
+            DemandPattern(
+                base=base_value,
+                multiplier=pattern,
+                max_demand=config.states.demand.max,
+            )
+        )
+    return demands

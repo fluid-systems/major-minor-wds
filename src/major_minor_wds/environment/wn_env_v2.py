@@ -466,7 +466,9 @@ class WaterNetworkEnv:
             [expected_demand_df.iloc[[i]] for i in range(len(expected_demand_df))]
         )
 
-    def get_demand_of_junctions(self, log_step: int | None = None) -> np.ndarray:
+    def get_demand_of_junctions(
+        self, log_step: int | None = None
+    ) -> npt.NDArray[np.float32]:
         if log_step is None:
             log_step = self.log_step
         return np.array(

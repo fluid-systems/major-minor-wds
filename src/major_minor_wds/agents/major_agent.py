@@ -106,6 +106,14 @@ class MajorAgent:
     def step_size(self) -> int:
         return self.config.major_agent.time_step
 
+    def get_observations(
+        self,
+        wn_env: WaterNetworkEnv,
+        log_step: int | None = None,
+        init: bool = False,
+    ) -> MajorStates:
+        return self.get_states(wn_env, log_step, init, as_obs=True)
+
     def get_states(
         self,
         wn_env: WaterNetworkEnv,

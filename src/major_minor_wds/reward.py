@@ -102,16 +102,12 @@ class Reward:
         self,
         water_usage: npt.NDArray[np.float32] | None,
         new_day: bool,
-        normal_daily_water_usage: npt.NDArray[np.float32] | float | None,
     ) -> Self:
         if not new_day:
             return self
         if water_usage is None:
             return self
-        assert normal_daily_water_usage is not None
-        cost = (
-            -np.abs(water_usage - normal_daily_water_usage) / normal_daily_water_usage
-        ).mean()
+        cost = -(np.abs(water_usage - 1)).mean()
         self._log.append(f"Usage cost: {cost:.3f}")
         self._add_cost(cost, self.config.usage_cost_factor)
         return self

@@ -35,7 +35,7 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
         }
 
     def _get_action_space(self) -> Tuple:
-        return Tuple([self.minor_agents.policy_space, self.major_agent.action_space])
+        return Tuple([self.minor_agents.action_space, self.major_agent.action_space])
 
     def _get_observation_space(self) -> Tuple:
         return Tuple([self.minor_agents.state_space, self.major_agent.state_space])
@@ -61,11 +61,11 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
     def get_observations(
         self, log_step: int | None = None, init: bool = False
     ) -> ObsType:
-        minor_obs = self.minor_agents.get_aggregated_states(
+        minor_obs = self.minor_agents.get_observations(
             self.wn_env, log_step=log_step, init=init
         )
-        major_obs = self.major_agent.get_states(
-            self.wn_env, log_step=log_step, init=init, as_obs=True
+        major_obs = self.major_agent.get_observations(
+            self.wn_env, log_step=log_step, init=init
         )
         return minor_obs, major_obs
 
@@ -104,7 +104,7 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
         minor_policy, _ = actions
         self._actions_minor = self.minor_agents.sample_from_policy(
             minor_policy,
-            self.minor_agents.get_states(self.wn_env, self.wn_env.log_step),
+            self.minor_agents.get_discretized_states(self.wn_env, self.wn_env.log_step),
         )
         return self._actions_minor
 
@@ -151,7 +151,6 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
         self.reward.compute_usage_cost(
             water_usage,
             self.wn_env.is_new_day(),
-            self.minor_agents.get_normal_daily_water_usage(),
         )
         self.reward.compute_infeasible_simulation_cost(flow_rates, max_flow_rates)
         self.reward.compute_pump_switching_cost(pump_curve_t_1, pump_curve_t)
