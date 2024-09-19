@@ -21,7 +21,10 @@ def _init_ray(log_dir: pl.Path | None = None):
 def restore_training(experiment_name: str, log_dir: pl.Path | None = None):
     _init_ray(log_dir)
     tuner = tune.Tuner.restore(
-        str(co.RESULT_DIR / experiment_name), trainable="PPO", resume_errored=True
+        str(co.RESULT_DIR / experiment_name),
+        trainable="PPO",
+        resume_unfinished=True,
+        resume_errored=True,
     )
     results = tuner.fit()
     ray.shutdown()
@@ -30,17 +33,10 @@ def restore_training(experiment_name: str, log_dir: pl.Path | None = None):
 
 def train(
     env: BaseEnv,
-    env_config_path: pl.Path,
-    num_env_runners: int,
-    num_envs_per_env_runner: int,
-    hiddens: list[int],
-    training_iterations: int,
-    checkpoint_frequency: int,
-    num_gpus: int,
-    log_dir: pl.Path | None = None,
+    env_config: _config.EnvConfig,
+    train_config: _config.TrainConfig,
 ):
-    _init_ray(log_dir)
-    env_config = _config.EnvConfig.from_json_path(env_config_path)
+    _init_ray(train_config.log_dir)
 
     def env_creator(env_config):
         return env(env_config)
@@ -48,17 +44,22 @@ def train(
     register_env(env.name, env_creator)
 
     steps_per_episode = env_config.steps_per_episode
-    train_batch_size = steps_per_episode * num_env_runners * num_envs_per_env_runner * 2
+    train_batch_size = (
+        steps_per_episode
+        * train_config.num_env_runners
+        * train_config.num_envs_per_env_runner
+        * 2
+    )
     sgd_minibatch_size = int(train_batch_size / 10)
 
     config = (
         PPOConfig()
         .environment(env=env.name, env_config=env_config.model_dump())
         .framework("torch")
-        .resources(num_gpus=num_gpus)
+        .resources(num_gpus=train_config.num_gpus)
         .env_runners(
-            num_env_runners=num_env_runners,
-            num_envs_per_env_runner=num_envs_per_env_runner,
+            num_env_runners=train_config.num_env_runners,
+            num_envs_per_env_runner=train_config.num_envs_per_env_runner,
             rollout_fragment_length=int(
                 steps_per_episode
             ),  # see https://github.com/ray-project/ray/issues/10179
@@ -68,25 +69,19 @@ def train(
         .training(
             train_batch_size=train_batch_size,
             sgd_minibatch_size=sgd_minibatch_size,
-            num_sgd_iter=10,
-            lr=0.003,
-            lr_schedule=[
-                [0, 0.003],
-                [4_000_000, 0.003],
-                [5_000_000, 0.001],
-                [10_000_000, 0.0001],
-            ],
-            gamma=0.99,
-            clip_param=0.2,
-            grad_clip=4.0,
-            use_kl_loss=False,
-            entropy_coeff=0.01,
-            entropy_coeff_schedule=[
-                [0, 0.01],
-                [5_000_000, 0.01],
-                [10_000_000, 0],
-            ],
-            model={"fcnet_hiddens": hiddens, "fcnet_activation": "tanh"},
+            num_sgd_iter=train_config.num_sgd_iter,
+            lr=train_config.lr,
+            lr_schedule=train_config.lr_schedule,
+            gamma=train_config.gamma,
+            clip_param=train_config.clip_param,
+            grad_clip=train_config.grad_clip,
+            use_kl_loss=train_config.use_kl_loss,
+            entropy_coeff=train_config.entropy_coeff,
+            entropy_coeff_schedule=train_config.entropy_coeff_schedule,
+            model={
+                "fcnet_hiddens": train_config.hiddens,
+                "fcnet_activation": train_config.activation,
+            },
         )
     )
 
@@ -94,10 +89,10 @@ def train(
         "PPO",
         param_space=config.to_dict(),
         run_config=air.RunConfig(
-            stop={"training_iteration": training_iterations},
+            stop={"training_iteration": train_config.training_iterations},
             checkpoint_config=air.CheckpointConfig(
                 checkpoint_at_end=True,
-                checkpoint_frequency=checkpoint_frequency,
+                checkpoint_frequency=train_config.checkpoint_frequency,
             ),
             storage_path=co.RESULT_DIR,
         ),

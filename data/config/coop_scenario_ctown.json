@@ -122,9 +122,11 @@
             "states": {
                 "demand": {
                     "min": 0.0,
-                    "max": 0.001,
-                    "n_bins": 5,
-                    "aggregation_method": "mean_field"
+                    "max": 0.004,
+                    "n_bins": 6,
+                    "max_bin": 0.002,
+                    "overflow_bin": true,
+                    "aggregation_method": "group_sum"
                 },
                 "water_usage": {
                     "min": 0.0,
@@ -498,8 +500,8 @@
                 ]
             },
             "actions": {
-                "n_desired_demand_bins": 5,
-                "max_demand": 0.001
+                "demand_source": "wntr",
+                "max_demand": 0.004
             },
             "junctions_to_exclude": [
                 "J415",
@@ -560,7 +562,7 @@
             "time_step": 3600
         },
         "major_agent": {
-            "time_step": 3600
+            "time_step": 600
         },
         "multi_agent": false,
         "normalize_observations": false,

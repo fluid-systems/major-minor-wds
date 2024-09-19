@@ -49,4 +49,4 @@ sleep 20
 ray status
 
 # run script
-python ./scripts/training/train_base_scenario_ctwon.py
+python ./scripts/training/train_base_scenario_ctwon_hpc.py

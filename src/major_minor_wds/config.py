@@ -37,11 +37,21 @@ class BaseConfig(pydantic.BaseModel):
     class Config:
         extra = "forbid"
 
+    @classmethod
+    def from_json_path(cls, path: pl.Path) -> Self:
+        with path.open() as f:
+            return cls(**json.load(f))
+
 
 class DemandSource(enum.StrEnum):
     CUSTOM = "custom"
     WNTR = "wntr"
     DEFAULT = "default"
+
+
+class LogDirType(enum.StrEnum):
+    LOCAL = "local"
+    HPC = "hpc"
 
 
 class Outage(BaseConfig):
@@ -299,11 +309,6 @@ class EnvConfig(BaseConfig):
     agents: AgentConfig
     reward: RewardConfig
 
-    @classmethod
-    def from_json_path(cls, path: pl.Path) -> Self:
-        with path.open() as f:
-            return cls(**json.load(f))
-
     @property
     def step_size(self) -> int:
         return min(self.agents.minor_agent.time_step, self.agents.major_agent.time_step)
@@ -311,3 +316,32 @@ class EnvConfig(BaseConfig):
     @property
     def steps_per_episode(self) -> int:
         return int(self.simulation.stop_time / self.step_size)
+
+
+class TrainConfig(BaseConfig):
+    seed: int | None = None
+    num_env_runners: int
+    num_envs_per_env_runner: int
+    num_gpus: int
+    num_sgd_iter: int
+    lr: float
+    lr_schedule: list[tuple[int, float]]
+    gamma: float
+    clip_param: float
+    grad_clip: float
+    use_kl_loss: bool
+    entropy_coeff: float
+    entropy_coeff_schedule: list[tuple[int, float]]
+    hiddens: list[int]
+    activation: str
+    checkpoint_frequency: int
+    training_iterations: int
+    log_dir_type: LogDirType = LogDirType.LOCAL
+
+    @property
+    def log_dir(self) -> pl.Path | None:
+        match self.log_dir_type:
+            case LogDirType.LOCAL:
+                return None
+            case LogDirType.HPC:
+                return co.HPC_RAY_TEMP_DIR

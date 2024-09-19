@@ -16,8 +16,10 @@ while not done:
     action = env.action_space.sample()
     obs, reward, done, _, info = env.step(action)
     cumulative_reward += reward
+    print(env.minor_agents.get_states(env.wn_env)[1])
+    print(env.minor_agents.get_discretized_states(env.wn_env)[1])
+    print(env.minor_agents.get_observations(env.wn_env)[1])
 print(f"Episode reward: {cumulative_reward}")
-env.minor_agents.get_mean_fields(env.wn_env, init=True)
 plotter = ResultPlotter(env.wn_env)
 plotter.plot_tank_status()
 plotter.plot_pipe_status(["11", "12", "110"])

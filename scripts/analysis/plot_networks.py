@@ -10,28 +10,28 @@ from major_minor_wds.wn_env import WaterNetworkEnv
 import major_minor_wds.common as co
 
 
-NETWORK_PATH = co.NETWORK_DIR / "Net1.inp"
 NETWORK_PATH = co.NETWORK_DIR / "CTOWN.inp"
+NETWORK_PATH = co.NETWORK_DIR / "Net1.inp"
 
 
 wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
 
-name_junctions_mapping = {}
+# name_junctions_mapping = {}
 
-for _, junction in wn.junctions():
-    pattern_name = junction.demand_timeseries_list[0].pattern_name
-    if pattern_name not in name_junctions_mapping:
-        name_junctions_mapping[pattern_name] = []
-    name_junctions_mapping[pattern_name].append(junction)
+# for _, junction in wn.junctions():
+#     pattern_name = junction.demand_timeseries_list[0].pattern_name
+#     if pattern_name not in name_junctions_mapping:
+#         name_junctions_mapping[pattern_name] = []
+#     name_junctions_mapping[pattern_name].append(junction)
 
 
-pattern_name = "DMA2_pat"
-junction_name = [junction.name for junction in name_junctions_mapping[pattern_name]]
+# pattern_name = "DMA2_pat"
+# junction_name = [junction.name for junction in name_junctions_mapping[pattern_name]]
 
-tank_names = wn.tank_name_list
-pump_names = wn.pump_name_list
-print(pump_names)
-valve_names = wn.valve_name_list
+# tank_names = wn.tank_name_list
+# pump_names = wn.pump_name_list
+# print(pump_names)
+# valve_names = wn.valve_name_list
 ax = wntr.graphics.plot_network(
     wn,
     node_labels=True,
@@ -39,8 +39,7 @@ ax = wntr.graphics.plot_network(
     title=wn.name,
     node_size=20,
     link_width=2,
-    node_attribute=junction_name,
-    link_attribute=pump_names + valve_names,
+    node_attribute="elevation",
 )
 plt.show()
 # fig = plt.figure()

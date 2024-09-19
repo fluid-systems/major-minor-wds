@@ -7,7 +7,6 @@ env_config = _config.EnvConfig.from_json_path(
     co.CONFIG_DIR / "base_scenario_ctown.json"
 )
 
-
 env = BaseScenarioEnv(env_config.model_dump())
 obs, _ = env.reset(options={"init_tank_level_ratios": [1.0] * 7})
 env.flatten_obs(obs)
@@ -18,9 +17,9 @@ while not done:
     assert env.observation_space.contains(obs)
     action = env.action_space.sample()
     obs, reward, done, _, info = env.step(action)
+    print(obs[0])
     cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")
-env.minor_agents.get_mean_fields(env.wn_env, init=True)
 plotter_ = plotter.ResultPlotter(env.wn_env)
 plotter_.plot_tank_filled_ratio()
 plotter_.plot_desired_and_actual_pump_curve()
