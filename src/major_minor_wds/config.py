@@ -201,6 +201,11 @@ class RewardConfig(BaseConfig):
 
 
 class AgentGroupConfig(BaseConfig):
+    """Configuration of a group of minor agents.
+
+    This is used to for the location state and group the demand and water usage state.
+    """
+
     name: str
     junctions: list[str]
 
@@ -210,22 +215,54 @@ class AgentGroupConfig(BaseConfig):
 
 
 class MinorStateBaseConfig(BaseConfig):
+    """Base configuration for a minor state.
+
+    In the base scenario the minor states are aggregated. The aggregation method
+    is defined by passing the corresponding AggregationMethod Enum.
+    For more information on the different aggregation methods see the AggregationMethod
+    Enum.
+    """
+
+    """Min possible value of the the minor state."""
     min: float = 0.0
+    """Max possible value of the the minor state."""
     max: float
+    """Number of bins for the mean field for example. If GROUP_MEAN_FIELD is selected,
+    the states of each group are aggregated into their own mean field with each having
+    n bins.
+    """
     n_bins: int
+    """Add extra bin if max_bin if less than max."""
     overflow_bin: bool = False
+    """Aggregation method for the minor states."""
     aggregation_method: AggregationMethod = AggregationMethod.MEAN_FIELD
+    """"Initial state."""
     initial_state: InitialState = InitialState.ZERO
+    """This value is used when defining the max value of a bin. If not specified the
+    max possible value if used as the the last bin.
+    """
     max_bin: float | None = None
+
+    """Bounds for the aggregated minor states. Should not be specified by the user."""
     _lower_bound: npt.NDArray[np.float32] | None = None
     _upper_bound: npt.NDArray[np.float32] | None = None
 
     @functools.cached_property
     def bins(self) -> npt.NDArray[np.float32]:
+        """Bins of the minor states used for discretization.
+
+        Returns:
+            npt.NDArray[np.float32]: Bins.
+        """
         return np.linspace(self.min, self.get_max_bin(), self.n_bins, dtype=np.float32)
 
     @property
     def n_states(self) -> int:
+        """Number of discrete states.
+
+        Returns:
+            int: Number of discrete states.
+        """
         return self.n_bins + int(self.overflow_bin)
 
     @property
@@ -241,9 +278,20 @@ class MinorStateBaseConfig(BaseConfig):
         return self._upper_bound
 
     def get_max_bin(self) -> float:
+        """Get the max bin.
+
+        If max_bin is not specified, this will be the max possible state value."""
         return self.max_bin or self.max
 
     def get_initial_state(self, num_agents: int) -> npt.NDArray[np.float32]:
+        """Get the initial state for all minor agents.
+
+        Args:
+            num_agents (int): Number of minor agents.
+
+        Returns:
+            npt.NDArray[np.float32]: Initial state for all minor agents.
+        """
         match self.initial_state:
             case InitialState.ZERO:
                 return self.get_initial_zero_state(num_agents)
@@ -263,6 +311,16 @@ class MinorStateBaseConfig(BaseConfig):
     def get_lower_bound(
         self, num_agents: int, groups: list[AgentGroupConfig] | None = None
     ) -> npt.NDArray[np.float32] | float:
+        """Compute the lower bound for the aggregated state.
+
+        Args:
+            num_agents (int): Number of minor agents.
+            groups (list[AgentGroupConfig] | None, optional): Minor agent groups.
+                Defaults to None.
+
+        Returns:
+            npt.NDArray[np.float32] | float: lower bound for aggregated state.
+        """
         match self.aggregation_method:
             case AggregationMethod.SUM:
                 self._lower_bound = self.min * num_agents
@@ -280,6 +338,16 @@ class MinorStateBaseConfig(BaseConfig):
     def get_upper_bound(
         self, num_agents: int, groups: list[AgentGroupConfig] | None = None
     ) -> npt.NDArray[np.float32]:
+        """Compute the upper bound for the aggregated state.
+
+        Args:
+            num_agents (int): Number of minor agents.
+            groups (list[AgentGroupConfig] | None, optional): Minor agent groups.
+                Defaults to None.
+
+        Returns:
+            npt.NDArray[np.float32] | float: upper bound for aggregated state.
+        """
         match self.aggregation_method:
             case AggregationMethod.SUM:
                 self._upper_bound = self.max * num_agents
@@ -296,14 +364,42 @@ class MinorStateBaseConfig(BaseConfig):
 
 
 class WaterUsageStateConfig(MinorStateBaseConfig):
+    """Configuration of the water usage state.
+
+    This also defines the target usage a minor agent should have each day or week.
+    This is used to normalize this state and compute a water usage reward. Ideally
+    the minor agents should learn in the coop scenario to exactly consume the target
+    usage.
+    """
+
+    """Target usage. Passing a float will set the target usage to the same amount
+    for all minor agents. If a dict is passed the key must be the name of a junction
+    and the value the target usage. If left None, the usage will be computed from
+    the demand pattern defined in the inp file. The total usage over the whole period
+    if computed. If the time period is weekly the target usage is set to the total
+    usage. If set to daily we compute the target usage by dividing the total usage by
+    the number of days simulated.
+    """
     usage: dict[str, float] | float | None = None
     time_period: co.TimePeriod = co.TimePeriod.DAILY
 
 
 class MinorStateConfig(BaseConfig):
+    """Configuration of all minor states."""
+
+    """Demand state defining the current demand of the minor agents. Must always
+    be specified."""
     demand: MinorStateBaseConfig
+
+    """Water usage state defining how much water a minor agent has used during a day
+    or a week."""
     water_usage: WaterUsageStateConfig | None = None
+
+    """Location state. Can only be used if agent groups are defined. Each group
+    corresponds to one location."""
     location_state: bool = False
+
+    """Minor Agents groups used for the location state and different aggregation meths."""
     groups: list[AgentGroupConfig] | None = None
 
     @property
@@ -312,6 +408,11 @@ class MinorStateConfig(BaseConfig):
 
     @property
     def shape(self) -> tuple[int, ...]:
+        """State dimensionality. Used for defining the minor policy dimension table.
+
+        Returns:
+            tuple[int, ...]: State dimensionality
+        """
         match (self.water_usage is not None, self.location_state):
             case False, False:
                 return (self.demand.n_states,)
@@ -324,40 +425,98 @@ class MinorStateConfig(BaseConfig):
 
 
 class MinorActionBaseScenarioConfig(BaseConfig):
+    """Configuration of minor actions for the Base Scenario in which the policy is fixed.
+
+    The agents do not learn a policy in this case instead the actions are predefined by
+    defining a demand pattern for the minor agents.
+    """
+
+    """Source of the demand pattern. If wntr is specified the pattern defined in the
+    inp file will be used. If custom is specified, a demand pattern can be defined
+    by specifying demand_pattern. If default is selected, the pattern will be
+    model as a sin function."""
     demand_source: DemandSource = DemandSource.WNTR
+
+    """Max possible demand a minor agent can choose."""
     max_demand: float
+
+    """Demand pattern to defined if demand_source if specified as custom. If only a
+    number is passed. the demand will be constant and the same for each agent.
+    If a list is passed the pattern will be used for all agents. If a dict is passed
+    a pattern can be defined for each agents. The keys are the names of the junction."""
     demand_pattern: dict[str, list[float]] | list[float] | float | None = None
+
+    """If default is defined as a demand pattern source the length need to be defined.
+    So when simulation 24 hours, 24 must be passed."""
     demand_pattern_length: int | None = None
+
+    """If deterministic is set to false, the actual demand is drawn from a normal
+    distribution with the mean being the defined demand at this points and the std
+    being 10 % of the mean.
+    """
     deterministic: bool = True
 
 
 class MinorActionCooperativeScenarioConfig(BaseConfig):
+    """Configuration of minor actions for the coop scenario.
+
+    In this scenario the minor agents learn a policy to choose a certain demand.
+    """
+
+    """Number of different demand the minor agents can choose from."""
     n_desired_demand_bins: int
+
+    """Max demand the agents can choose. This should be the same to the max value in
+    the state config for the demand state."""
     max_demand: float
 
 
 class MinorAgentConfig(BaseConfig):
+    """Configuration of minor agents."""
+
+    """Defines how many minor agents are part of the env."""
     num_agents: int
+
+    """State configuration."""
     states: MinorStateConfig
+
+    """Action Configuration. Choose right model depending on scenario."""
     actions: MinorActionBaseScenarioConfig | MinorActionCooperativeScenarioConfig
+
+    """Exclude junction that exist in the water network model. The demand of the excluded
+    junction will be set to zero."""
     junctions_to_exclude: set[str] | None = None
+
+    """Time step of minor agents. If set to 3600 s, the minor agents will compute a new
+    action every 3600 s."""
     time_step: int = 3600
 
 
 class MajorAgentConfig(BaseConfig):
+    """Configuration of major agent."""
+
+    """Time step of major agent. If set to 360 s, the major agent will compute a new
+    action every 360 s."""
     time_step: int = 360
 
 
 class AgentConfig(BaseConfig):
+    """Configuration of minor and major agents."""
+
     minor_agent: MinorAgentConfig
     major_agent: MajorAgentConfig
-    multi_agent: bool
+    multi_agent: bool | None = None
+
+    """Continuous observations will be normalized if set to true."""
     normalize_observations: bool = False
     normalization_lower_bound: float = -1.0
     normalization_upper_bound: float = 1.0
 
 
 class SimulationConfig(BaseConfig):
+    """Configuration for the simulation of one episode."""
+
+    """Length of one episode."""
     stop_time: int = 24 * 3600
     seed: int | None = None
 
