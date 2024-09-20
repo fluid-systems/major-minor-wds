@@ -6,7 +6,7 @@
 #SBATCH --exclusive
 #SBATCH -c 1
 #SBATCH --mem-per-cpu=3800
-#SBATCH --gres=gpu
+#SBATCH --gres=gpu:1
 #SBATCH -t 24:00:00
 #SBATCH -A project02473
 #SBATCH -e /work/scratch/di91cure/logs/training.err.%j
