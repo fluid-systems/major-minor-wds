@@ -20,9 +20,9 @@ while not done:
     print(obs[0])
     cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")
-plotter_ = plotter.ResultPlotter(env.wn_env)
-plotter_.plot_tank_filled_ratio()
-plotter_.plot_desired_and_actual_pump_curve()
-plotter_.plot_expected_demand()
-for pump in env.wn_env.pumps:
-    plotter_.plot_efficiency_curves_with_op([pump], title=pump)
+# plotter_ = plotter.ResultPlotter(env.wn_env)
+# plotter_.plot_tank_filled_ratio()
+# plotter_.plot_desired_and_actual_pump_curve()
+# plotter_.plot_expected_demand()
+# for pump in env.wn_env.pumps:
+#     plotter_.plot_efficiency_curves_with_op([pump], title=pump)
