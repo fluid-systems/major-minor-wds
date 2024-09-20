@@ -4,7 +4,7 @@
    contain the root `toctree` directive.
 
 Welcome to major-minor-wds's documentation!
-===================================================
+===========================================
 
 .. toctree::
    :maxdepth: 2

@@ -55,7 +55,13 @@ class LogDirType(enum.StrEnum):
 
 
 class Outage(BaseConfig):
+    """Base class for pump and pipe outages."""
+
+    """Type of the outage. If daily the outage will happen every day at the start time."""
     event_type: OutageEventType
+
+    """Time in seconds a outages should happen.
+    If the event time is daily a time under 24*60*60 seconds must be specified."""
     start_time: int  # in seconds
 
     def is_active(self, daily_hours: int, total_hours: int) -> bool:
@@ -66,7 +72,12 @@ class Outage(BaseConfig):
 
 
 class PumpOutageConfig(Outage):
+    """Configuration for a pump outage. A pump outage is a limitation of the pump speed."""
+
+    """Name of the pump that should be limited."""
     pump_name: str
+
+    """Maximum curve that should be used during the outage. If zero the pump will be turned off."""
     max_curve: int
 
     @property
@@ -75,28 +86,60 @@ class PumpOutageConfig(Outage):
 
 
 class PipeOutageConfig(Outage):
+    """Configuration for a pipe outage. A pipe outage is a closed pipe."""
+
+    """Name of the pipe that should be closed."""
     pipe_name: str
 
 
 class OutageConfig(BaseConfig):
+    """Configuration for the outages in the water network."""
+
+    """Whether outages are active. If false the outages will not be activated even if defined."""
     active: bool = False
+
+    """List of pump outages and pipe outages. A outage can be a one time event or happen daily."""
     pump_outages: list[PumpOutageConfig] = []
     pipe_outages: list[PipeOutageConfig] = []
 
 
 class Scenario(BaseConfig):
+    """Configuration for the scenario to be simulated."""
+
+    """minor_policy is fixed or cooperative. This will define which scenario wll be run."""
     minor_policy: MinorPolicy
+
+    """outage configuration for the scenario."""
     outage: OutageConfig = OutageConfig()
 
 
 class PumpConfig(BaseConfig):
+    """Configuration for a pump in the water network.
+
+    This will define the flow rate-head and efficiency curves of the pump."""
+
+    """Name of the configuration. This will be used to map the config to a pump."""
     name: str
+
+    """Flow rate-head curve points of the base pump curve. The other curves will
+    deviate from this curve."""
     base_curve_points: list[tuple[float, float]]
+
+    """The flow rate of the best efficiency point of the base pump curve."""
     q_bep: float
+
+    """The efficiency of the best efficiency point of the base pump curve."""
     n_bep: float
+
+    """The efficiency at almost zero flow rate of the base pump curve"""
     n_0: float
+
+    """Defined how many curves should be generated below and above the base curve."""
     n_lower_curves: int
     n_higher_curves: int
+
+    """The speed increment between the curves. A value of 0.1 means that the first higher
+    curve is 10% faster than the base curve."""
     increment: float
 
     @property
@@ -105,9 +148,20 @@ class PumpConfig(BaseConfig):
 
 
 class WaterNetworkEnvConfig(BaseConfig):
+    """Configuration for the water network environment."""
+
+    """Path to the water network file."""
     network_file: pl.Path
+
+    """Pump configurations where the key is the name of the configuration."""
     pump_configs: dict[str, PumpConfig]
+
+    """Mapping of pump configurations to pumps in the water network.
+    The key is the name of the pump in the wntr water network.
+    The value is the name of the pump configuration."""
     pump_config_mapping: dict[str, str]
+
+    """Number of tanks in the water network."""
     n_tanks: int
 
     @pydantic.field_validator("network_file", mode="before")
@@ -125,6 +179,12 @@ class WaterNetworkEnvConfig(BaseConfig):
 
 
 class RewardConfig(BaseConfig):
+    """Configuration for the reward function of the water network environment.
+
+    Each reward is always clipped between -1 and 0. To weight the rewards the factors
+    can be adjusted. The cum reward is calculated as the sum of the weighted rewards.
+    """
+
     simulation_did_not_converge_cost_factor: float = 1_000.0
     demand_cost_factor: float = 0.0
     usage_cost_factor: float = 0.0
@@ -303,6 +363,8 @@ class SimulationConfig(BaseConfig):
 
 
 class EnvConfig(BaseConfig):
+    """Configuration for the water network environment and agents."""
+
     scenario: Scenario
     simulation: SimulationConfig
     wn_env: WaterNetworkEnvConfig
@@ -319,6 +381,12 @@ class EnvConfig(BaseConfig):
 
 
 class TrainConfig(BaseConfig):
+    """Configuration for training a PPO agent.
+
+    These parameters will be passed to the rllib PPO trainer and ray tuner. See the
+    documentation ray for more information.
+    """
+
     seed: int | None = None
     num_env_runners: int
     num_envs_per_env_runner: int

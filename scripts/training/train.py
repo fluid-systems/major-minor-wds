@@ -15,11 +15,16 @@ from major_minor_wds.training.train import train
 logging.basicConfig(level=logging.DEBUG)
 
 
-@click.command()
+@click.command(help="Train major and minor agents for a given model and scenario.")
 @click.argument("model", type=click.STRING)
 @click.argument("scenario", type=click.Choice(["base", "coop"]))
-@click.option("--local", is_flag=True)
+@click.option("--local", is_flag=True, help="Train locally or in the TU Darmstadt HPC.")
 def main(model: str, scenario: str, local: bool) -> None:
+    """Train major and minor agents for a given model and scenario.
+
+    MODEL the name of the water network model the agent should be trained on.
+    SCENARIO the scenario the agents should be trained in. Either 'base' or 'coop'.
+    """
     env_config_path = co.CONFIG_DIR / f"{scenario}_scenario_{model}.json"
     env_config = _config.EnvConfig.from_json_path(env_config_path)
     train_config_path = (

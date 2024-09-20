@@ -1,83 +1,46 @@
-import pathlib as pl
+import click
+from ray.rllib.utils.spaces.space_utils import clip_action
 
-import numpy as np
-from ray.rllib.policy.policy import Policy
-from ray.rllib.utils.spaces.space_utils import flatten_to_single_ndarray
-from ray.tune.analysis import ExperimentAnalysis
-
-from major_minor_wds.major_env import WaterNetworkM3FCEnv
-from major_minor_wds.plotter import ResultPlotter
-
-ROOT_DIR = pl.Path(__file__).parents[1]
-DATA_DIR = ROOT_DIR / "data"
-RESULT_DIR = ROOT_DIR / ".results"
-PLOT_DIR = ROOT_DIR / "plots"
-
-
-pump_points = [
-    (0.05, 21.56),
-    (0.07, 42.26),
-    (0.08, 55.20),
-    (0.09, 69.85),
-    (0.095, 77.83),
-    (0.1, 86.24),
-    (0.105, 95.08),
-    (0.11, 104.35),
-    (0.115, 114.05),
-    (0.12, 124.18),
-]
-checkpoint_dir = RESULT_DIR / "PPO_2024-07-16_11-25-13"
-checkpoint_dir = RESULT_DIR / "PPO_2024-07-16_14-16-40"
-checkpoint_dir = RESULT_DIR / "PPO_2024-07-15_09-25-40"
-checkpoint_dir = RESULT_DIR / "PPO_2024-07-14_18-55-42"
-checkpoint_dir = RESULT_DIR / "PPO_2024-07-21_16-25-57"
-checkpoint_dir = RESULT_DIR / "PPO_2024-07-21_12-38-00"
-
-experiment = ExperimentAnalysis(checkpoint_dir)
-best_trial = experiment.get_best_trial(metric="episode_reward_mean", mode="max")
-best_checkpoint = pl.Path(best_trial.checkpoint.path) / "policies" / "default_policy"
-assert best_checkpoint.exists(), "Checkpoint directory does not exist"
-restored_policy = Policy.from_checkpoint(best_checkpoint)
-
-config = restored_policy.config["env_config"]
-config["stop_time"] = 24 * 3600 * 2
-env = WaterNetworkM3FCEnv(config)
-options = {"init_tank_level_ratio": 0.5, "max_demand": 0.01}
-obs, _ = env.reset(options=options, seed=42)
-done = False
-cumulative_reward = 0
-rewards = []
-while not done:
-    obs = flatten_to_single_ndarray(obs)
-    obs_1 = obs[:-2]
-    obs_2 = obs[-2]
-    obs_2_one_hot = np.zeros((env.major_state_space[-2].n,))
-    obs_2_one_hot[int(obs_2)] = 1
-    obs_3 = obs[-1]
-    obs_3_one_hot = np.zeros((env.major_state_space[-1].n,))
-    obs_3_one_hot[int(obs_3)] = 1
-    obs = np.concatenate([obs_1, obs_2_one_hot, obs_3_one_hot])
-    action = restored_policy.compute_single_action(obs, explore=False)
-    # action = [(3, 0)]
-    obs, reward, done, _, info = env.step(action[0])
-    cumulative_reward += reward
-    rewards.append(reward)
-print(f"Episode reward: {cumulative_reward}")
-
-total_energy_consumption = (
-    sum([env.wn_env.get_pump_energy_consumption(i) for i in range(env.wn_env.log_step)])
-    / 3600
-    / 1000
+import major_minor_wds.common as co
+import major_minor_wds.utils as utils
+from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
+from major_minor_wds.environment.cooperative_scenario_env_v2 import (
+    CooperativeScenarioEnv,
 )
-print(f"Total energy consumption: {total_energy_consumption} kWh")
-total_water_usage = sum(
-    env.wn_env.recorder.get_total_water_consumption_of_junction(
-        junction, env.wn_env.log_step
+from major_minor_wds.plotter_v2 import ResultPlotter
+
+
+@click.command(help="Evaluate the best policy of a given experiment.")
+@click.argument("run_name", type=click.STRING)
+@click.argument("scenario", type=click.Choice(["base", "coop"]))
+@click.argument("init_tank_levels", nargs=-1, type=click.FLOAT, required=False)
+@click.option("--store", is_flag=True, help="Store the results in the plot directory.")
+def main(
+    run_name: str, scenario: str, init_tank_levels: list[str], store: bool
+) -> None:
+    restored_policy = utils.restore_policy(run_name)
+
+    env_config = restored_policy.config["env_config"]
+    env = (
+        CooperativeScenarioEnv(env_config)
+        if scenario == "coop"
+        else BaseScenarioEnv(env_config)
     )
-    for junction in env.wn_env.junctions
-)
-print(f"Total water usage: {total_water_usage} m^3")
-plotter = ResultPlotter(env.wn_env, DATA_DIR / "FST.mplstyle")
-# plotter._plot_rewards(rewards)
-# plotter.plot_pump_efficiency()
-plotter.plot_all(combined=False, save_dir=PLOT_DIR)
+    options = {"init_tank_level_ratios": init_tank_levels or None}
+    obs, _ = env.reset(options=options, seed=42)
+    done = False
+    cumulative_reward = 0
+    while not done:
+        obs = env.flatten_obs(obs)
+        action = restored_policy.compute_single_action(obs, explore=True)
+        minor_action, major_action = action[0]
+        if scenario == "coop":
+            minor_action = clip_action(minor_action, env.action_space[0])
+        action = (minor_action, major_action)
+        obs, reward, terminated, truncated, _ = env.step(action)
+        cumulative_reward += reward
+        done = terminated or truncated
+    print(f"Cumulative reward: {cumulative_reward}")
+    plotter = ResultPlotter(env.wn_env)
+
+    plotter.plot_all(combined=False, save_dir=co.PLOT_DIR if store else None)
