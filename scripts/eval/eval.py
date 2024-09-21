@@ -44,3 +44,7 @@ def main(
     plotter = ResultPlotter(env.wn_env)
 
     plotter.plot_all(combined=False, save_dir=co.PLOT_DIR if store else None)
+
+
+if __name__ == "__main__":
+    main()
