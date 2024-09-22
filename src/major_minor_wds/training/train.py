@@ -1,3 +1,4 @@
+import multiprocessing as mp
 import pathlib as pl
 
 import ray
@@ -44,11 +45,13 @@ def train(
     register_env(env.name, env_creator)
 
     steps_per_episode = env_config.steps_per_episode
+    num_env_runners = (
+        mp.cpu_count() - 1
+        if train_config.num_env_runners == -1
+        else train_config.num_env_runners
+    )
     train_batch_size = (
-        steps_per_episode
-        * train_config.num_env_runners
-        * train_config.num_envs_per_env_runner
-        * 2
+        steps_per_episode * num_env_runners * train_config.num_envs_per_env_runner * 2
     )
     sgd_minibatch_size = int(train_batch_size / 10)
 

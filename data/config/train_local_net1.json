@@ -1,5 +1,5 @@
 {
-    "num_env_runners": 16,
+    "num_env_runners": -1,
     "num_envs_per_env_runner": 2,
     "num_gpus": 0,
     "num_sgd_iter": 10,
