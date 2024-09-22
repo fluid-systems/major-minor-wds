@@ -434,13 +434,13 @@ class MinorActionBaseScenarioConfig(BaseConfig):
     """Source of the demand pattern. If wntr is specified the pattern defined in the
     inp file will be used. If custom is specified, a demand pattern can be defined
     by specifying demand_pattern. If default is selected, the pattern will be
-    model as a sin function."""
+    modeled as a sin function."""
     demand_source: DemandSource = DemandSource.WNTR
 
     """Max possible demand a minor agent can choose."""
     max_demand: float
 
-    """Demand pattern to defined if demand_source if specified as custom. If only a
+    """Demand pattern to define if demand_source is specified as custom. If only a
     number is passed. the demand will be constant and the same for each agent.
     If a list is passed the pattern will be used for all agents. If a dict is passed
     a pattern can be defined for each agents. The keys are the names of the junction."""
