@@ -49,4 +49,4 @@ sleep 20
 ray status
 
 # run script
-python ./scripts/training/train.py net1 coop --outage
+python ./scripts/training/train.py net1 coop --hpc --outage

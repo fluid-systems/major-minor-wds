@@ -36,8 +36,9 @@ def train(
     env: BaseEnv,
     env_config: _config.EnvConfig,
     train_config: _config.TrainConfig,
+    log_dir: pl.Path | None = None,
 ):
-    _init_ray(train_config.log_dir)
+    _init_ray(log_dir)
 
     def env_creator(env_config):
         return env(env_config)

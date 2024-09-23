@@ -563,7 +563,6 @@ class TrainConfig(BaseConfig):
     activation: str
     checkpoint_frequency: int
     training_iterations: int
-    log_dir_type: LogDirType = LogDirType.LOCAL
 
     @property
     def log_dir(self) -> pl.Path | None:
