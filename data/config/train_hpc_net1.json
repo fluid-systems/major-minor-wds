@@ -47,5 +47,6 @@
     ],
     "activation": "tanh",
     "checkpoint_frequency": 100,
-    "training_iterations": 10000
+    "training_iterations": 10000,
+    "log_dir_type": "hpc"
 }
