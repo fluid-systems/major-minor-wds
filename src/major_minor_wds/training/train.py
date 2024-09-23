@@ -62,7 +62,7 @@ def train(
         .framework("torch")
         .resources(num_gpus=train_config.num_gpus)
         .env_runners(
-            num_env_runners=train_config.num_env_runners,
+            num_env_runners=num_env_runners,
             num_envs_per_env_runner=train_config.num_envs_per_env_runner,
             rollout_fragment_length=int(
                 steps_per_episode
