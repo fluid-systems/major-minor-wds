@@ -28,11 +28,13 @@ def restore_policy(
 
 
 def extract_max_demand_from_network(
-    wn: wntr.network.WaterNetworkModel,
+    wn: wntr.network.WaterNetworkModel, exclude: set[str] | None = None
 ) -> tuple[float, float]:
     max_demand = 0.0
     max_base_demand = 0.0
     for _, junction in wn.junctions():
+        if junction.name in exclude:
+            continue
         bases_demand = junction.demand_timeseries_list[0].base_value
         pattern = wn.get_pattern(junction.demand_timeseries_list[0].pattern_name)
         multiplier = pattern.multipliers if pattern else None
@@ -43,10 +45,13 @@ def extract_max_demand_from_network(
 
 
 def extract_max_daily_water_usage_from_network(
-    wn: wntr.network.WaterNetworkModel, hours: int = 24
+    wn: wntr.network.WaterNetworkModel, hours: int = 24, exclude: set[str] | None = None
 ) -> float:
     max_daily_water_usage = 0.0
-    for _, junction in wn.junctions():
+    exclude = exclude or set()
+    for name, junction in wn.junctions():
+        if name in exclude:
+            continue
         bases_demand = junction.demand_timeseries_list[0].base_value
         pattern = wn.get_pattern(junction.demand_timeseries_list[0].pattern_name)
         multiplier = pattern.multipliers if pattern else None
@@ -154,10 +159,14 @@ if __name__ == "__main__":
     print(groups)
     print(exclude)
     print("len exclude", len(exclude))
-    max_demand, max_base_demand = extract_max_demand_from_network(wn)
+    exclude = set(exclude)
+    exclude.add("J93")
+    max_demand, max_base_demand = extract_max_demand_from_network(wn, exclude=exclude)
     print(max_demand)
     print(max_base_demand)
-    max_daily_water_usage = extract_max_daily_water_usage_from_network(wn)
+    max_daily_water_usage = extract_max_daily_water_usage_from_network(
+        wn, exclude=exclude
+    )
     print(max_daily_water_usage)
     min_daily_water_usage = extract_min_daily_water_usage_from_network(wn, set(exclude))
     print(min_daily_water_usage)

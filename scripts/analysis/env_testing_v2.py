@@ -8,7 +8,7 @@ env_config = _config.EnvConfig.from_json_path(
 )
 env_config.simulation.stop_time = 24 * 3600
 env = BaseScenarioEnv(env_config.model_dump())
-obs, _ = env.reset(options={"init_tank_level_ratios": [1.0] * 7})
+obs, _ = env.reset(options={"init_tank_level_ratios": [0.5] * 7})
 env.flatten_obs(obs)
 assert env.observation_space.contains(obs)
 done = False
@@ -23,7 +23,7 @@ while not done:
     cumulative_reward += reward
 print(f"Episode reward: {cumulative_reward}")
 plotter_ = plotter.ResultPlotter(env.wn_env)
-plotter_.plot_all(combined=False, save_dir=co.PLOT_DIR)
+plotter_.plot_all(combined=False)
 # plotter_.plot_tank_filled_ratio()
 # plotter_.plot_desired_and_actual_pump_curve()
 # plotter_.plot_expected_demand()

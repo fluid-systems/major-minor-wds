@@ -118,13 +118,13 @@
     },
     "agents": {
         "minor_agent": {
-            "num_agents": 334,
+            "num_agents": 333,
             "states": {
                 "demand": {
                     "min": 0.0,
-                    "max": 0.004,
+                    "max": 0.0016,
                     "n_bins": 6,
-                    "max_bin": 0.002,
+                    "max_bin": 0.0016,
                     "overflow_bin": true,
                     "aggregation_method": "group_sum"
                 },
@@ -334,7 +334,6 @@
                             "J81",
                             "J88",
                             "J90",
-                            "J93",
                             "J147",
                             "J148",
                             "J149",
@@ -492,9 +491,10 @@
             },
             "actions": {
                 "demand_source": "wntr",
-                "max_demand": 0.004
+                "max_demand": 0.0016
             },
             "junctions_to_exclude": [
+                "J93",
                 "J415",
                 "J416",
                 "J418",
@@ -553,7 +553,7 @@
             "time_step": 3600
         },
         "major_agent": {
-            "time_step": 3600
+            "time_step": 360
         },
         "multi_agent": false,
         "normalize_observations": false,
@@ -561,7 +561,7 @@
         "normalization_upper_bound": 1.0
     },
     "reward": {
-        "simulation_did_not_converge_cost_factor": 100.0,
+        "simulation_did_not_converge_cost_factor": 1000.0,
         "demand_cost_factor": 2.0,
         "unfeasible_simulation_cost_factor": 1.0,
         "efficiency_cost_factor": 1.0,
