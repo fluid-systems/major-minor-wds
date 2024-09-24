@@ -12,9 +12,30 @@ import major_minor_wds.common as co
 
 NETWORK_PATH = co.NETWORK_DIR / "L-TOWN.inp"
 NETWORK_PATH = co.NETWORK_DIR / "CTOWN.inp"
+NETWORK_PATH = co.NETWORK_DIR / "Net3.inp"
+NETWORK_PATH = co.NETWORK_DIR / "modena.inp"
 
 
 wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
+
+# patterns = wn.pattern_name_list
+# aggregated_demand = []
+# aggregated_demand = np.zeros((len(patterns), 168))
+# mapping = {name: i for i, name in enumerate(patterns)}
+# for _, junction in wn.junctions():
+#     base = junction.demand_timeseries_list[0].base_value
+#     pattern = junction.demand_timeseries_list[0].pattern
+#     if pattern is None:
+#         continue
+#     name = pattern.name
+#     i = mapping[name]
+#     multiplier = junction.demand_timeseries_list[0].pattern.multipliers
+#     demand = base * multiplier
+#     aggregated_demand[i, :] += demand
+
+# for i in range(len(patterns)):
+#     plt.plot(aggregated_demand[i])
+# plt.show()
 
 # name_junctions_mapping = {}
 

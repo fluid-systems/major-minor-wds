@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH -J base_scenario_ctown
+#SBATCH -J training
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=96
 #SBATCH --ntasks=96
@@ -49,4 +49,4 @@ sleep 20
 ray status
 
 # run script
-python ./scripts/training/train.py ctown base --hpc
+python ./scripts/training/train.py "$ARG1" "$ARG2" --hpc

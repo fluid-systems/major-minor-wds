@@ -7,11 +7,13 @@ from major_minor_wds.environment.cooperative_scenario_env_v2 import (
 )
 from major_minor_wds.plotter_v2 import ResultPlotter
 
-env_config = _config.EnvConfig.from_json_path(co.CONFIG_DIR / "coop_scenario_net1.json")
+env_config = _config.EnvConfig.from_json_path(
+    co.CONFIG_DIR / "coop_scenario_ctown.json"
+)
 
 
 env = CooperativeScenarioEnv(env_config.model_dump())
-obs, _ = env.reset(options={"init_tank_level_ratios": [0] * 1})
+obs, _ = env.reset(options={"init_tank_level_ratios": [0] * 7})
 assert env.observation_space.contains(obs)
 done = False
 cumulative_reward = 0
@@ -29,7 +31,9 @@ plotter.plot_power_consumption()
 plotter.plot_expected_demand()
 plotter.plot_tank_status()
 plotter.plot_pipe_status()
-plotter.plot_pump_curves_with_op()
+
+for pump in env.wn_env.pumps:
+    plotter.plot_pump_curves_with_op([pump], title=pump)
 plotter.plot_efficiency_curves_with_op()
 for pump in env.wn_env.pumps:
     plotter.plot_desired_and_actual_pump_curve([pump], title=pump)

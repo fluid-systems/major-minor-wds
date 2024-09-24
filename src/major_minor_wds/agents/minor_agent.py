@@ -249,7 +249,7 @@ class States:
         cls, config: _config.EnvConfig, junctions: list[str]
     ) -> npt.NDArray[np.int32] | None:
         groups = config.agents.minor_agent.states.groups
-        if groups is None:
+        if groups is None or not config.agents.minor_agent.states.location_state:
             return None
         group_name_index_mapping = {group.name: i for i, group in enumerate(groups)}
         junction_location_mapping: dict[str, int] = {}
@@ -492,7 +492,7 @@ class States:
             self.config.demand.bins,
             overflow_bin=self.config.demand.overflow_bin,
         )
-        match self.config.water_usage is not None, self.location_states is not None:
+        match self.config.water_usage is not None, self.config.location_state:
             case False, False:
                 return (discretized_demand_state,)
             case True, False:
