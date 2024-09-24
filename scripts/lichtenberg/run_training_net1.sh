@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH -J base_scenario_ctown
+#SBATCH -J net1_coop
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=96
 #SBATCH --ntasks=96
