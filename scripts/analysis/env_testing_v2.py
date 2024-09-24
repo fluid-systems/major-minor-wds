@@ -1,3 +1,4 @@
+import time
 import major_minor_wds.common as co
 import major_minor_wds.config as _config
 import major_minor_wds.plotter_v2 as plotter
@@ -14,13 +15,15 @@ assert env.observation_space.contains(obs)
 done = False
 cumulative_reward = 0
 while not done:
+    start_time = time.time()
     assert env.observation_space.contains(obs)
     action = env.action_space.sample()
-    print("Action:", action)
+    # print("Action:", action)
     obs, reward, done, _, info = env.step(action)
-    print("Observation:", obs)
-    print("Reward:", reward)
+    # print("Observation:", obs)
+    # print("Reward:", reward)
     cumulative_reward += reward
+    print(f"Step time: {time.time() - start_time}")
 print(f"Episode reward: {cumulative_reward}")
 plotter_ = plotter.ResultPlotter(env.wn_env)
 plotter_.plot_all(combined=False)
