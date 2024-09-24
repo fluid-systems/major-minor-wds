@@ -19,8 +19,15 @@ def _init_ray(log_dir: pl.Path | None = None):
     ray.init(_temp_dir=str(log_dir))
 
 
-def restore_training(experiment_name: str, log_dir: pl.Path | None = None):
+def restore_training(
+    experiment_name: str, env: BaseEnv, log_dir: pl.Path | None = None
+):
+    def env_creator(env_config):
+        return env(env_config)
+
+    register_env(env.name, env_creator)
     _init_ray(log_dir)
+
     tuner = tune.Tuner.restore(
         str(co.RESULT_DIR / experiment_name),
         trainable="PPO",

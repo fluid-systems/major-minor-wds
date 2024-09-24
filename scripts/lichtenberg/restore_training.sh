@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH -J base_scenario_ctown
+#SBATCH -J resotre_training_coop_net1
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=96
 #SBATCH --ntasks=96
@@ -49,4 +49,4 @@ sleep 20
 ray status
 
 # run script
-python ./scripts/training/restore_training.py  PPO_2024-09-23_12-04-17 --hpc
+python ./scripts/training/restore_training.py coop PPO_2024-09-23_12-04-17 --hpc
