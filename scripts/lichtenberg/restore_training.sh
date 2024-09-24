@@ -49,4 +49,4 @@ sleep 20
 ray status
 
 # run script
-python ./scripts/training/restore_training.py  --hpc
+python ./scripts/training/restore_training.py  PPO_2024-09-23_12-04-17 --hpc
