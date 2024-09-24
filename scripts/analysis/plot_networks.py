@@ -10,8 +10,8 @@ from major_minor_wds.wn_env import WaterNetworkEnv
 import major_minor_wds.common as co
 
 
+NETWORK_PATH = co.NETWORK_DIR / "L-TOWN.inp"
 NETWORK_PATH = co.NETWORK_DIR / "CTOWN.inp"
-NETWORK_PATH = co.NETWORK_DIR / "Net1.inp"
 
 
 wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
@@ -28,18 +28,15 @@ wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
 # pattern_name = "DMA2_pat"
 # junction_name = [junction.name for junction in name_junctions_mapping[pattern_name]]
 
-# tank_names = wn.tank_name_list
-# pump_names = wn.pump_name_list
+tank_names = wn.tank_name_list
+pump_names = wn.pump_name_list
 # print(pump_names)
 # valve_names = wn.valve_name_list
 ax = wntr.graphics.plot_network(
     wn,
-    node_labels=True,
-    link_labels=True,
+    node_attribute=tank_names,
+    link_attribute=pump_names,
     title=wn.name,
-    node_size=20,
-    link_width=2,
-    node_attribute="elevation",
 )
 plt.show()
 # fig = plt.figure()
