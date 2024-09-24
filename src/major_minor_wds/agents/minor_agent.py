@@ -241,7 +241,7 @@ class States:
                         case co.TimePeriod.WEEKLY:
                             normal_usage.append(total_usage)
                 normal_usage = np.array(normal_usage, dtype=np.float32)
-        assert (normal_usage == 0).any() is False
+        assert not (normal_usage == 0).any()
         return normal_usage
 
     @classmethod
