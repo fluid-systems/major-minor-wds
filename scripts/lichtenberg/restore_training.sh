@@ -49,4 +49,4 @@ sleep 20
 ray status
 
 # run script
-python ./scripts/training/restore_training.py "$ARG1" "$ARG2" --hpc
+python ./scripts/training/restore_training.py "$1" "$2" --hpc
