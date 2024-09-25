@@ -107,6 +107,7 @@ def extract_groups_from_network(
 def extract_junctions_to_exclude_from_network(
     wn: wntr.network.WaterNetworkModel,
     patterns_to_exclude: set[str] | None = None,
+    exclude_zero_base_demand: bool = True,
     to_json: bool = False,
 ) -> list[str]:
     patterns = set(wn.pattern_name_list)
@@ -118,6 +119,11 @@ def extract_junctions_to_exclude_from_network(
             junctions_to_exclude.append(junction.name)
             continue
         if pattern_name not in patterns:
+            junctions_to_exclude.append(junction.name)
+        if (
+            exclude_zero_base_demand
+            and junction.demand_timeseries_list[0].base_value == 0
+        ):
             junctions_to_exclude.append(junction.name)
     if not to_json:
         return junctions_to_exclude
@@ -152,7 +158,7 @@ def normalize(
 if __name__ == "__main__":
     import major_minor_wds.common as co
 
-    NETWORK_PATH = co.NETWORK_DIR / "CTOWN.inp"
+    NETWORK_PATH = co.NETWORK_DIR / "water_sensor_network_1.inp"
     wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
     groups = extract_groups_from_network(wn, to_json=True)
     exclude = extract_junctions_to_exclude_from_network(wn, to_json=False)
@@ -160,7 +166,7 @@ if __name__ == "__main__":
     print(exclude)
     print("len exclude", len(exclude))
     exclude = set(exclude)
-    exclude.add("J93")
+    # exclude.add("J93")
     max_demand, max_base_demand = extract_max_demand_from_network(wn, exclude=exclude)
     print(max_demand)
     print(max_base_demand)
