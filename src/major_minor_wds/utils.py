@@ -158,7 +158,7 @@ def normalize(
 if __name__ == "__main__":
     import major_minor_wds.common as co
 
-    NETWORK_PATH = co.NETWORK_DIR / "water_sensor_network_1.inp"
+    NETWORK_PATH = co.NETWORK_DIR / "wsn1.inp"
     wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
     groups = extract_groups_from_network(wn, to_json=True)
     exclude = extract_junctions_to_exclude_from_network(wn, to_json=False)

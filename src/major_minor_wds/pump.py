@@ -253,11 +253,15 @@ class PumpCurve:
             q, self.head_flow_rate_curve(q), n
         ).compute_power_consumption()
 
-    def plot_head_flow_rate_curve(self, ax: plt.Axes | None = None, **kwargs) -> None:
+    def plot_head_flow_rate_curve(
+        self, ax: plt.Axes | None = None, with_bep: bool = True, **kwargs
+    ) -> None:
         if ax is None:
             fig = plt.figure()
             ax = fig.add_subplot(111)
         self.head_flow_rate_curve.plot(ax, **kwargs)
+        if with_bep:
+            ax.scatter(self.q_bep, self.h_bep, color="black", marker="x")
 
     def plot_efficiency_curve(self, ax: plt.Axes | None = None, **kwargs) -> None:
         if ax is None:
@@ -435,15 +439,18 @@ if __name__ == "__main__":
     base_pump_curves = [(0, 90), (30 / 1_000, 70), (50 / 1_000, 30)]
     base_pump_curves = [(0, 90), (30 / 1_000, 50), (40 / 1_000, 10)]
     base_pump_curves = [(0.095, 77.83)]
+    base_pump_curves = [[0, 225.552], [0.126, 161.544], [0.204, 62.484]]
+    base_pump_curves = [[0, 135.636], [0.0498, 111.252], [0.0921, 36.576]]
+
     pump_config = _config.PumpConfig(
         name="1",
         base_curve_points=base_pump_curves,
-        q_bep=0.095,
+        q_bep=0.06,
         n_bep=0.8,
         n_0=0.1,
-        n_lower_curves=5,
-        n_higher_curves=3,
-        increment=0.1,
+        n_lower_curves=4,
+        n_higher_curves=4,
+        increment=0.15,
     )
     pump = Pump.from_pump_config(None, pump_config)
     fig = plt.figure()

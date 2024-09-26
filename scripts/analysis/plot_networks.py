@@ -12,9 +12,9 @@ import major_minor_wds.common as co
 
 NETWORK_PATH = co.NETWORK_DIR / "CTOWN.inp"
 NETWORK_PATH = co.NETWORK_DIR / "modena.inp"
-NETWORK_PATH = co.NETWORK_DIR / "water_sensor_network_1.inp"
 NETWORK_PATH = co.NETWORK_DIR / "L-TOWN.inp"
 NETWORK_PATH = co.NETWORK_DIR / "Net3.inp"
+NETWORK_PATH = co.NETWORK_DIR / "wsn1.inp"
 
 
 wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
