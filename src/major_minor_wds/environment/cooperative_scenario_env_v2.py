@@ -143,9 +143,7 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
         self.reward.compute_power_consumption_cost(
             power_consumption, max_power_consumption, min_power_consumption
         )
-        self.reward.compute_demand_cost(
-            actual_demand, desired_demand, self.minor_agents.max_demand
-        )
+        self.reward.compute_aggregated_demand_cost(actual_demand, desired_demand)
         self.reward.compute_usage_cost(water_usage, self.wn_env.is_new_day())
         self.reward.compute_unfair_usage_cost(water_usage, self.wn_env.is_new_day())
         self.reward.compute_infeasible_simulation_cost(flow_rates, max_flow_rates)

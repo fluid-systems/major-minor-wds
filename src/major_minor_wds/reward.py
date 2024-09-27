@@ -40,6 +40,16 @@ class Reward:
         self._add_cost(cost, self.config.demand_cost_factor)
         return self
 
+    def compute_aggregated_demand_cost(
+        self,
+        actual_demand: npt.NDArray[np.float32],
+        desired_demand: npt.NDArray[np.float32],
+    ) -> Self:
+        cost = -(desired_demand.sum() - actual_demand.sum()) / desired_demand.sum()
+        self._log.append(f"Aggregated demand cost: {cost:.3f}")
+        self._add_cost(cost, self.config.demand_cost_factor)
+        return self
+
     def compute_efficiency_cost(
         self,
         efficiency: npt.NDArray[np.float32],
