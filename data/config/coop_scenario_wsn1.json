@@ -1,0 +1,170 @@
+{
+    "scenario": {
+        "minor_policy": "cooperative"
+    },
+    "simulation": {
+        "stop_time": 345600
+    },
+    "wn_env": {
+        "network_file": "wsn1.inp",
+        "pump_configs": {
+            "CURVE-0": {
+                "name": "CURVE-0",
+                "base_curve_points": [
+                    [
+                        0,
+                        135.636
+                    ],
+                    [
+                        0.0498,
+                        111.252
+                    ],
+                    [
+                        0.0921,
+                        36.576
+                    ]
+                ],
+                "q_bep": 0.06,
+                "n_bep": 0.8,
+                "n_0": 0.1,
+                "n_lower_curves": 1,
+                "n_higher_curves": 7,
+                "increment": 0.1
+            },
+            "CURVE-2": {
+                "name": "CURVE-2",
+                "base_curve_points": [
+                    [
+                        0,
+                        225.552
+                    ],
+                    [
+                        0.126,
+                        161.544
+                    ],
+                    [
+                        0.204,
+                        62.484
+                    ]
+                ],
+                "q_bep": 0.12,
+                "n_bep": 0.8,
+                "n_0": 0.1,
+                "n_lower_curves": 4,
+                "n_higher_curves": 4,
+                "increment": 0.15
+            }
+        },
+        "pump_config_mapping": {
+            "PUMP-170": "CURVE-0",
+            "PUMP-172": "CURVE-2"
+        },
+        "n_tanks": 2
+    },
+    "agents": {
+        "minor_agent": {
+            "num_agents": 79,
+            "states": {
+                "demand": {
+                    "min": 0.0,
+                    "max": 0.02,
+                    "max_bin": 0.01,
+                    "n_bins": 5,
+                    "overflow_bin": true,
+                    "aggregation_method": "mean_field"
+                },
+                "water_usage": {
+                    "min": 0.0,
+                    "max": 8330,
+                    "max_bin": 1,
+                    "n_bins": 5,
+                    "overflow_bin": true,
+                    "aggregation_method": "mean_field"
+                },
+                "groups": null
+            },
+            "actions": {
+                "n_desired_demand_bins": 6,
+                "max_demand": 0.02,
+                "bins": [
+                    0.0,
+                    0.00001,
+                    0.0001,
+                    0.001,
+                    0.01,
+                    0.02
+                ]
+            },
+            "junctions_to_exclude": [
+                "JUNCTION-1",
+                "JUNCTION-7",
+                "JUNCTION-9",
+                "JUNCTION-13",
+                "JUNCTION-14",
+                "JUNCTION-16",
+                "JUNCTION-21",
+                "JUNCTION-24",
+                "JUNCTION-26",
+                "JUNCTION-29",
+                "JUNCTION-36",
+                "JUNCTION-38",
+                "JUNCTION-47",
+                "JUNCTION-48",
+                "JUNCTION-56",
+                "JUNCTION-59",
+                "JUNCTION-60",
+                "JUNCTION-61",
+                "JUNCTION-62",
+                "JUNCTION-63",
+                "JUNCTION-64",
+                "JUNCTION-65",
+                "JUNCTION-66",
+                "JUNCTION-67",
+                "JUNCTION-78",
+                "JUNCTION-79",
+                "JUNCTION-80",
+                "JUNCTION-85",
+                "JUNCTION-86",
+                "JUNCTION-87",
+                "JUNCTION-88",
+                "JUNCTION-90",
+                "JUNCTION-91",
+                "JUNCTION-92",
+                "JUNCTION-105",
+                "JUNCTION-106",
+                "JUNCTION-109",
+                "JUNCTION-110",
+                "JUNCTION-111",
+                "JUNCTION-112",
+                "JUNCTION-113",
+                "JUNCTION-115",
+                "JUNCTION-119",
+                "JUNCTION-120",
+                "JUNCTION-121",
+                "JUNCTION-125",
+                "JUNCTION-128"
+            ],
+            "time_step": 3600
+        },
+        "major_agent": {
+            "time_step": 3600
+        },
+        "multi_agent": false,
+        "normalize_observations": false,
+        "normalization_lower_bound": -1.0,
+        "normalization_upper_bound": 1.0
+    },
+    "reward": {
+        "simulation_did_not_converge_cost_factor": 1000.0,
+        "demand_cost_factor": 2.0,
+        "usage_cost_factor": 24.0,
+        "unfeasible_simulation_cost_factor": 1.0,
+        "efficiency_cost_factor": 1.0,
+        "better_efficiency_available_cost_factor": 0.0,
+        "negative_pump_flow_rate_cost_factor": 1.0,
+        "tank_filled_ratio_too_low_cost_factor": 1.0,
+        "power_consumption_cost_factor": 1.0,
+        "pump_switching_speed_cost_factor": 0.2,
+        "tank_switching_cost_factor": 0.2
+    }
+}

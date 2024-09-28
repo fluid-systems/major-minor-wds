@@ -3,7 +3,7 @@ from typing import Any, TypeAlias
 import gymnasium as gym
 import numpy as np
 import numpy.typing as npt
-from gymnasium.spaces import Dict, Tuple
+from gymnasium.spaces import Tuple
 from gymnasium.spaces.utils import flatten
 
 import major_minor_wds.common as co
@@ -22,17 +22,11 @@ class CooperativeScenarioEnv(gym.Env, BaseEnv):
 
     def __init__(self, env_config: dict[str, Any]) -> None:
         super().__init__(env_config)
-        self._agent_ids = self._get_agent_ids()
         self._action_space_in_preferred_format = True
         self.action_space = self._get_action_space()
         self._obs_space_in_preferred_format = True
         self.observation_space = self._get_observation_space()
         self._actions_minor: MinorActions = np.zeros((self.num_agents,))
-
-    def _get_agent_ids(self) -> set[str]:
-        return {f"{co.MAJOR_AGENT_ID_PREFIX}0"} | {
-            f"{co.MINOR_AGENT_ID_PREFIX}{i}" for i in range(self.num_agents)
-        }
 
     def _get_action_space(self) -> Tuple:
         return Tuple([self.minor_agents.action_space, self.major_agent.action_space])

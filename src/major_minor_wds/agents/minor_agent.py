@@ -676,7 +676,7 @@ class ActionsCoopScenario:
         cls,
         config: _config.MinorActionCooperativeScenarioConfig,
     ) -> npt.NDArray[np.float32]:
-        return np.linspace(0, config.max_demand, config.n_desired_demand_bins)
+        return config.actions
 
     def sample_from_policy(
         self,
