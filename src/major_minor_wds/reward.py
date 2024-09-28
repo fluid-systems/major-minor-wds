@@ -86,9 +86,11 @@ class Reward:
         max_power_consumption: npt.NDArray[np.float32],
         min_power_consumption: npt.NDArray[np.float32],
     ) -> Self:
-        cost = np.mean(
-            -(min_power_consumption - power_consumption)
-            / (min_power_consumption - max_power_consumption)
+        max_power_consumption_sum = max_power_consumption.sum()
+        min_power_consumption_sum = min_power_consumption.sum()
+        power_consumption_sum = power_consumption.sum()
+        cost = -(min_power_consumption_sum - power_consumption_sum) / (
+            min_power_consumption_sum - max_power_consumption_sum
         )
         self._log.append(f"Power consumption cost: {cost:.3f}")
         self._add_cost(cost, self.config.power_consumption_cost_factor)
