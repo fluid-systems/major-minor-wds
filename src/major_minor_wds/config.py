@@ -478,7 +478,7 @@ class MinorActionCooperativeScenarioConfig(BaseConfig):
     @property
     def actions(self) -> npt.NDArray[np.float32]:
         if self.bins is not None:
-            return np.linspace(self.bins, dtype=np.float32)
+            return np.array(self.bins, dtype=np.float32)
         return np.linspace(
             0, self.max_demand, self.n_desired_demand_bins, dtype=np.float32
         )
