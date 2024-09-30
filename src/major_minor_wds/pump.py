@@ -439,29 +439,36 @@ if __name__ == "__main__":
     base_pump_curves = [(0, 90), (30 / 1_000, 70), (50 / 1_000, 30)]
     base_pump_curves = [(0, 90), (30 / 1_000, 50), (40 / 1_000, 10)]
     base_pump_curves = [(0.095, 77.83)]
-    base_pump_curves = [[0, 225.552], [0.126, 161.544], [0.204, 62.484]]
     base_pump_curves = [[0, 135.636], [0.0498, 111.252], [0.0921, 36.576]]
+    base_pump_curves = [
+        [0, 91.44],
+        [0.1262, 89],
+        [0.252, 82.296],
+        [0.3786, 70.104],
+        [0.5048, 55.167],
+    ]
+    base_pump_curves = [[0.6, 300]]
 
     pump_config = _config.PumpConfig(
         name="1",
         base_curve_points=base_pump_curves,
-        q_bep=0.06,
+        q_bep=0.65,
         n_bep=0.8,
         n_0=0.1,
         n_lower_curves=4,
         n_higher_curves=4,
-        increment=0.15,
+        increment=0.1,
     )
     pump = Pump.from_pump_config(None, pump_config)
     fig = plt.figure()
     ax = fig.add_subplot(111)
     for curve in pump.pump_curves.values():
-        curve.plot_power_consumption(ax)
+        curve.plot_head_flow_rate_curve(ax)
     plt.show()
     fig = plt.figure()
     ax = fig.add_subplot(111)
     for curve in pump.pump_curves.values():
-        curve.plot_head_flow_rate_curve(ax)
+        curve.plot_power_consumption(ax)
     plt.show()
     fig = plt.figure()
     ax = fig.add_subplot(111)

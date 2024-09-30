@@ -487,8 +487,8 @@ class MinorActionCooperativeScenarioConfig(BaseConfig):
 class MinorAgentConfig(BaseConfig):
     """Configuration of minor agents."""
 
-    """Defines how many minor agents are part of the env."""
-    num_agents: int
+    """Define how many agents are located at each junction."""
+    junction_agent_mapping: dict[str, int]
 
     """State configuration."""
     states: MinorStateConfig
@@ -503,6 +503,12 @@ class MinorAgentConfig(BaseConfig):
     """Time step of minor agents. If set to 3600 s, the minor agents will compute a new
     action every 3600 s."""
     time_step: int = 3600
+
+    track: list[int] | None = None
+
+    @property
+    def num_agents(self) -> int:
+        return sum(self.junction_agent_mapping.values())
 
 
 class MajorAgentConfig(BaseConfig):

@@ -6,6 +6,7 @@ import numpy as np
 import wntr
 from ray.rllib.policy.policy import Policy
 from ray.tune.analysis import ExperimentAnalysis
+from scipy.interpolate import interp1d
 
 import major_minor_wds.common as co
 import major_minor_wds.config as _config
@@ -155,24 +156,57 @@ def normalize(
     return (upper_bound - lower_bound) * (x - x_min) / (x_max - x_min) + lower_bound
 
 
+def compute_tank_dimensions(
+    total_volume: float, n_tanks: int, d: float | None = None, h: float | None = None
+) -> tuple[float, float]:
+    if d is None and h is None:
+        raise ValueError("Either d or h must be provided")
+    if d is not None and h is not None:
+        raise ValueError("Only one of d or h must be provided")
+    if d is not None:
+        h = total_volume / (n_tanks * np.pi * (d / 2) ** 2)
+    else:
+        d = 2 * np.sqrt(total_volume / (n_tanks * np.pi * h))
+    return d, h
+
+
+def generate_demand_pattern_from_model(
+    wn: wntr.network.WaterNetworkModel,
+    pattern_name: str,
+    n_days: int,
+    base_demand: float,
+) -> list[float]:
+    pattern = wn.get_pattern(pattern_name).multipliers
+    interp_func = interp1d(range(len(pattern)), pattern, kind="cubic")
+    new_x = np.linspace(0, len(pattern) - 1, 24)
+    new_pattern = interp_func(new_x)
+    demand = base_demand * new_pattern
+    return list(demand) * n_days
+
+
 if __name__ == "__main__":
     import major_minor_wds.common as co
 
-    NETWORK_PATH = co.NETWORK_DIR / "wsn1.inp"
+    NETWORK_PATH = co.NETWORK_DIR / "anytown_modified.inp"
     wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
-    groups = extract_groups_from_network(wn, to_json=True)
-    exclude = extract_junctions_to_exclude_from_network(wn, to_json=False)
-    print(groups)
-    print(exclude)
-    print("len exclude", len(exclude))
-    exclude = set(exclude)
-    # exclude.add("J93")
-    max_demand, max_base_demand = extract_max_demand_from_network(wn, exclude=exclude)
-    print(max_demand)
-    print(max_base_demand)
-    max_daily_water_usage = extract_max_daily_water_usage_from_network(
-        wn, exclude=exclude
-    )
-    print(max_daily_water_usage)
-    min_daily_water_usage = extract_min_daily_water_usage_from_network(wn, set(exclude))
-    print(min_daily_water_usage)
+    demand_pattern = generate_demand_pattern_from_model(wn, "1", 7, 0.0003)
+    print("Max demand: ", max(demand_pattern))
+    print("Min demand: ", min(demand_pattern))
+    print("Daily usage: ", sum(demand_pattern) * 3600)
+    print(demand_pattern)
+    # groups = extract_groups_from_network(wn, to_json=True)
+    # exclude = extract_junctions_to_exclude_from_network(wn, to_json=False)
+    # print(groups)
+    # print(exclude)
+    # print("len exclude", len(exclude))
+    # exclude = set(exclude)
+    # # exclude.add("J93")
+    # max_demand, max_base_demand = extract_max_demand_from_network(wn, exclude=exclude)
+    # print(max_demand)
+    # print(max_base_demand)
+    # max_daily_water_usage = extract_max_daily_water_usage_from_network(
+    #     wn, exclude=exclude
+    # )
+    # print(max_daily_water_usage)
+    # min_daily_water_usage = extract_min_daily_water_usage_from_network(wn, set(exclude))
+    # print(min_daily_water_usage)

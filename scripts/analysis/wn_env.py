@@ -12,6 +12,7 @@ from major_minor_wds.wn_env import WaterNetworkEnv
 
 NETWORK_PATH = co.NETWORK_DIR / "water_sensor_network_1.inp"
 NETWORK_PATH = co.NETWORK_DIR / "ctown.inp"
+NETWORK_PATH = co.NETWORK_DIR / "anytown.inp"
 
 
 if __name__ == "__main__":

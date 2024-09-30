@@ -15,6 +15,7 @@ NETWORK_PATH = co.NETWORK_DIR / "modena.inp"
 NETWORK_PATH = co.NETWORK_DIR / "L-TOWN.inp"
 NETWORK_PATH = co.NETWORK_DIR / "Net3.inp"
 NETWORK_PATH = co.NETWORK_DIR / "wsn1.inp"
+NETWORK_PATH = co.NETWORK_DIR / "anytown.inp"
 
 
 wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
@@ -54,10 +55,13 @@ tank_names = wn.tank_name_list
 pump_names = wn.pump_name_list
 # print(pump_names)
 # valve_names = wn.valve_name_list
+
+wntr.graphics.plot_pump_curve(wn.get_link("82"))
+plt.show()
 ax = wntr.graphics.plot_network(
     wn,
-    link_attribute=pump_names,
-    node_attribute=tank_names,
+    # link_attribute=pump_names,
+    # node_attribute=tank_names,
     title=wn.name,
 )
 plt.show()

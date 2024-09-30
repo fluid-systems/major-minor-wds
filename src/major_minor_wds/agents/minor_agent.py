@@ -627,6 +627,15 @@ class ActionsBaseScenario:
             )
         return demand
 
+    def compute_junction_demand(
+        self, minor_agent_demand: npt.NDArray[np.float32]
+    ) -> npt.NDArray[np.float32]:
+        junction_demand: npt.NDArray[np.float32] = np.zeros((self.num_junctions,))
+        for i, index in enumerate(self.junction_index_mapping.values()):
+            junction_demand[i] = minor_agent_demand[index].sum()
+
+        return junction_demand
+
 
 @dataclasses.dataclass
 class ActionsCoopScenario:

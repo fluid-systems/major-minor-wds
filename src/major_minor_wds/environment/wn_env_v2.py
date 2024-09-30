@@ -31,12 +31,23 @@ class Recorder:
     setting: list[pd.DataFrame] = dataclasses.field(default_factory=list)
     head: list[pd.DataFrame] = dataclasses.field(default_factory=list)
     demand: list[pd.DataFrame] = dataclasses.field(default_factory=list)
+    demand_minor_agent: dict[int, list[float]] = dataclasses.field(default_factory=list)
     pressure: list[pd.DataFrame] = dataclasses.field(default_factory=list)
     leak_demand: list[pd.DataFrame] = dataclasses.field(default_factory=list)
     expected_demand: list[pd.DataFrame] = dataclasses.field(default_factory=list)
+    expected_demand_minor_agent: dict[int, list[float]] = dataclasses.field(
+        default_factory=list
+    )
+    current_demand_minor_agent: npt.NDArray[np.float32] | None = None
+    last_step_demand_minor_agent: npt.NDArray[np.float32] | None = None
     water_consumption_of_junctions: dict[str, list[float]] = dataclasses.field(
         default_factory=dict
     )
+    water_consumption_of_minor_agents: dict[int, list[float]] = dataclasses.field(
+        default_factory=list
+    )
+    last_step_water_consumption_of_minor_agents: npt.NDArray[np.float32] | None = None
+    current_water_consumption_of_minor_agents: npt.NDArray[np.float32] | None = None
     pump_curve: list[list[str]] = dataclasses.field(default_factory=list)
     pump_curve_desired: list[list[str]] = dataclasses.field(default_factory=list)
     tank_status: list[list[int]] = dataclasses.field(default_factory=list)
@@ -115,10 +126,12 @@ class WaterNetworkEnv:
     tank_pipes: list[wntr.network.elements.Pipe]
     tanks: list[wntr.network.elements.Tank]
     junctions: list[wntr.network.Junction]
+    junction_agent_slice_mapping: dict[str, tuple[int, int]]
     recorder: Recorder
     time: int = 0
     log_step: int = 0
     outage_config: _config.OutageConfig | None = None
+    track_agent: list[int] | None = None
 
     @classmethod
     def from_file(
@@ -126,8 +139,10 @@ class WaterNetworkEnv:
         wn_path: pl.Path,
         pump_configs: dict[str, _config.PumpConfig],
         pump_config_mappings: dict[str, str],
+        junction_agent_mapping: dict[str, int],
         outage_config: _config.OutageConfig | None = None,
         junctions_to_exclude: set[str] | None = None,
+        track_agent: list[int] | None = None,
     ) -> Self:
         wn = wntr.network.WaterNetworkModel(wn_path)
 
@@ -177,6 +192,10 @@ class WaterNetworkEnv:
             if junction_name not in junctions_to_exclude
         ]
 
+        junction_agent_slice_mapping = _get_junction_agent_slice_mapping(
+            junction_agent_mapping
+        )
+
         simulator = wntr.sim.WNTRSimulator(wn)
         return cls(
             wn=wn,
@@ -187,16 +206,20 @@ class WaterNetworkEnv:
             tanks=tanks,
             junctions=junctions,
             outage_config=outage_config,
+            junction_agent_slice_mapping=junction_agent_slice_mapping,
+            track_agent=track_agent,
         )
 
     @classmethod
     def from_config(cls, env_config: _config.EnvConfig) -> Self:
         return cls.from_file(
-            env_config.wn_env.network_file,
-            env_config.wn_env.pump_configs,
-            env_config.wn_env.pump_config_mapping,
-            env_config.scenario.outage,
-            env_config.agents.minor_agent.junctions_to_exclude,
+            wn_path=env_config.wn_env.network_file,
+            pump_configs=env_config.wn_env.pump_configs,
+            pump_config_mappings=env_config.wn_env.pump_config_mapping,
+            junction_agent_mapping=env_config.agents.minor_agent.junction_agent_mapping,
+            outage_config=env_config.scenario.outage,
+            junctions_to_exclude=env_config.agents.minor_agent.junctions_to_exclude,
+            track_agent=env_config.agents.minor_agent.track,
         )
 
     @cached_property
@@ -234,7 +257,9 @@ class WaterNetworkEnv:
         """Performs a step in the water network environment."""
         desired_pump_curves, desired_tank_status = actions_major
         if self.log_step == 0:
-            self._record_initial_values(desired_pump_curves, desired_tank_status)
+            self._record_initial_values(
+                desired_pump_curves, desired_tank_status, actions_minor
+            )
         if time_step is None:
             time_step = 3600
         self.log_step += 1
@@ -260,6 +285,17 @@ class WaterNetworkEnv:
             actual_tank_status,
             time_step,
         )
+        actual_demand_minor_agents = self._distribute_demand_to_minor_agents(
+            actions_minor, self.get_demand_of_junctions()
+        )
+        water_consumption_minor_agents = self._compute_minor_agent_water_consumption(
+            actual_demand_minor_agents, time_step
+        )
+        self._record_minor_agent_demand(actual_demand_minor_agents)
+        self._record_minor_agent_water_consumption(water_consumption_minor_agents)
+        self._record_single_agents(
+            actions_minor, actual_demand_minor_agents, water_consumption_minor_agents
+        )
         return True
 
     def _perform_simulation_step(self, time_step: int) -> wntr.sim.SimulationResults:
@@ -272,6 +308,37 @@ class WaterNetworkEnv:
 
         self.wn.options.hydraulic.demand_model = "PDD"
         return self.simulator.run_sim()
+
+    def _distribute_demand_to_minor_agents(
+        self,
+        actions_minor: npt.NDArray[np.float32],
+        demand_of_junctions: npt.NDArray[np.float32],
+    ) -> None:
+        actual_demand_minor_agents = np.zeros_like(actions_minor)
+        for i, junction in enumerate(self.junctions):
+            start_idx, end_idx = self.junction_agent_slice_mapping[junction.name]
+            junction_demand = demand_of_junctions[i]
+            active_agents = np.where(actions_minor[start_idx:end_idx] > 0)[0]
+            active_desired_demand = actions_minor[start_idx:end_idx][active_agents]
+            total_desired_demand = active_desired_demand.sum()
+            if np.isclose(total_desired_demand, 0, rtol=1e-10, atol=1e-10):
+                actual_demand_minor_agents[start_idx:end_idx] = 0
+                continue
+            proportions = active_desired_demand / total_desired_demand
+            actual_demand_minor_agents[start_idx:end_idx][active_agents] = (
+                junction_demand * proportions
+            )
+        return actual_demand_minor_agents
+
+    def _compute_minor_agent_water_consumption(
+        self, actual_demand_minor_agents: npt.NDArray[np.float32], time_step: int
+    ) -> npt.NDArray[np.float32]:
+        # lets first assume daily water consumption as state
+        # TODO do daily water consumption right
+        last_step_water_consumption = (
+            self.recorder.current_water_consumption_of_minor_agents
+        )
+        return last_step_water_consumption + actual_demand_minor_agents * time_step
 
     def apply_actions(
         self,
@@ -377,7 +444,10 @@ class WaterNetworkEnv:
         self._record_total_water_consumption()
 
     def _record_initial_values(
-        self, pump_curves: np.ndarray, tank_status: np.ndarray
+        self,
+        pump_curves: np.ndarray,
+        tank_status: np.ndarray,
+        actions_minor: np.ndarray,
     ) -> None:
         self.recorder.timestamps.append(0)
         self.recorder.tank_status.append(list(tank_status))
@@ -388,12 +458,60 @@ class WaterNetworkEnv:
             junction[0]: [0] for junction in self.wn.junctions()
         }
         self.recorder.time_step.append(0)
+        self.recorder.last_step_demand_minor_agent = np.zeros_like(actions_minor)
+        self.recorder.last_step_water_consumption_of_minor_agents = np.zeros_like(
+            actions_minor
+        )
+        if self.track_agent is None:
+            return
+        for agent_idx in self.track_agent:
+            self.recorder.demand_minor_agent[agent_idx] = [0.0]
+            self.recorder.expected_demand_minor_agent[agent_idx] = [0.0]
+            self.recorder.water_consumption_of_minor_agents[agent_idx] = [0.0]
 
     def _record_total_water_consumption(self) -> None:
         for junction in self.junctions:
             self.recorder.water_consumption_of_junctions[junction.name].append(
                 self.recorder.water_consumption_of_junctions[junction.name][-1]
                 + self.get_water_consumption_of_junction(junction)
+            )
+
+    def _record_minor_agent_demand(
+        self,
+        actual_demand_minor_agents: npt.NDArray[np.float32],
+    ) -> None:
+        self.recorder.last_step_demand_minor_agent = (
+            self.recorder.current_demand_minor_agent
+        )
+        self.recorder.current_demand_minor_agent = actual_demand_minor_agents
+
+    def _record_minor_agent_water_consumption(
+        self, water_consumption_minor_agents: npt.NDArray[np.float32]
+    ) -> None:
+        self.recorder.last_step_water_consumption_of_minor_agents = (
+            self.recorder.current_water_consumption_of_minor_agents
+        )
+        self.recorder.current_water_consumption_of_minor_agents = (
+            water_consumption_minor_agents
+        )
+
+    def _record_single_agents(
+        self,
+        actions_minor: npt.NDArray[np.float32],
+        actual_demand_minor_agents: npt.NDArray[np.float32],
+        water_consumption_minor_agents: npt.NDArray[np.float32],
+    ) -> None:
+        if self.track_agent is None:
+            return
+        for agent_idx in self.track_agent:
+            self.recorder.demand_minor_agent[agent_idx].append(
+                actual_demand_minor_agents[agent_idx]
+            )
+            self.recorder.expected_demand_minor_agent[agent_idx].append(
+                actions_minor[agent_idx]
+            )
+            self.recorder.water_consumption_of_minor_agents[agent_idx].append(
+                water_consumption_minor_agents[agent_idx]
             )
 
     ### Time information ###
@@ -459,7 +577,9 @@ class WaterNetworkEnv:
             columns=[junction.name for junction in junctions],
             index=index,
         )
-        for junction, expected_demand in zip(junctions, expected_demands, strict=True):
+        for junction in junctions:
+            start_idx, end_idx = self.junction_agent_slice_mapping[junction.name]
+            expected_demand = expected_demands[start_idx:end_idx].sum()
             self.set_expected_demand(junction, expected_demand)
             expected_demand_df[junction.name] = expected_demand
         self.recorder.expected_demand.extend(
@@ -746,3 +866,14 @@ class WaterNetworkEnv:
         for i, timestamp in enumerate(timestamps[::-1]):
             if timestamp % 86400 == 0:
                 return log_step - i
+
+
+def _get_junction_agent_slice_mapping(
+    junction_agent_mapping: dict[str, int],
+) -> dict[str, tuple[int, int]]:
+    junction_agent_slice_mapping = {}
+    start = 0
+    for junction_name, agent_index in junction_agent_mapping.items():
+        junction_agent_slice_mapping[junction_name] = (start, start + agent_index)
+        start += agent_index
+    return junction_agent_slice_mapping
