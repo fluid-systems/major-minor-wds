@@ -38,8 +38,8 @@
         ]
     ],
     "hiddens": [
-        512,
-        512
+        256,
+        256
     ],
     "activation": "tanh",
     "checkpoint_frequency": 10,
