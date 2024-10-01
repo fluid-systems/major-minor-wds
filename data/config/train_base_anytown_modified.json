@@ -1,0 +1,47 @@
+{
+    "num_env_runners": 95,
+    "num_envs_per_env_runner": 2,
+    "num_gpus": 1,
+    "num_sgd_iter": 10,
+    "lr": 0.001,
+    "lr_schedule": [
+        [
+            0,
+            0.001
+        ],
+        [
+            10000000,
+            0.001
+        ],
+        [
+            20000000,
+            0.0001
+        ]
+    ],
+    "gamma": 0.99,
+    "clip_param": 0.2,
+    "grad_clip": 4.0,
+    "use_kl_loss": true,
+    "entropy_coeff": 0.01,
+    "entropy_coeff_schedule": [
+        [
+            0,
+            0.01
+        ],
+        [
+            5000000,
+            0.01
+        ],
+        [
+            10000000,
+            0
+        ]
+    ],
+    "hiddens": [
+        512,
+        512
+    ],
+    "activation": "tanh",
+    "checkpoint_frequency": 10,
+    "training_iterations": 10000
+}
