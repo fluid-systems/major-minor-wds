@@ -296,7 +296,9 @@ class WaterNetworkEnv:
             actual_demand_minor_agents, time_step
         )
         self._record_minor_agent_demand(actual_demand_minor_agents)
-        self._record_minor_agent_water_consumption(water_consumption_minor_agents)
+        self._record_minor_agent_water_consumption(
+            water_consumption_minor_agents, time_step
+        )
         self._record_single_agents(
             actions_minor, actual_demand_minor_agents, water_consumption_minor_agents
         )
@@ -499,7 +501,7 @@ class WaterNetworkEnv:
         self.recorder.current_demand_minor_agent = actual_demand_minor_agents
 
     def _record_minor_agent_water_consumption(
-        self, water_consumption_minor_agents: npt.NDArray[np.float32]
+        self, water_consumption_minor_agents: npt.NDArray[np.float32], time_step: int
     ) -> None:
         self.recorder.last_step_water_consumption_of_minor_agents = (
             self.recorder.current_water_consumption_of_minor_agents
@@ -507,10 +509,10 @@ class WaterNetworkEnv:
         self.recorder.current_water_consumption_of_minor_agents = (
             water_consumption_minor_agents
         )
-        self.recorder.water_consumption_until_last_starting_day_last = (
-            self.recorder.water_consumption_until_last_starting_day_curr
-        )
         if self.is_new_day():
+            self.recorder.water_consumption_until_last_starting_day_last = (
+                self.recorder.water_consumption_until_last_starting_day_curr
+            )
             self.recorder.water_consumption_until_last_starting_day_curr = (
                 self.recorder.current_water_consumption_of_minor_agents.copy()
             )
@@ -541,7 +543,7 @@ class WaterNetworkEnv:
     def get_datetime(self, time: int | None = None) -> datetime.datetime:
         if time is None:
             time = self.time
-        hours, minutes = divmod(self.time / 60, 60)
+        hours, minutes = divmod(time / 60, 60)
         day, hours = divmod(hours, 24)
         return datetime.datetime(2024, 1, int(day) + 1, int(hours), int(minutes))
 
@@ -696,6 +698,7 @@ class WaterNetworkEnv:
             log_step = self.log_step
         match time_period:
             case co.TimePeriod.DAILY:
+                # TODO this cant be right for at least one step
                 if log_step == self.log_step - 1:
                     return (
                         self.recorder.last_step_water_consumption_of_minor_agents
@@ -703,7 +706,7 @@ class WaterNetworkEnv:
                     )
                 return (
                     self.recorder.current_water_consumption_of_minor_agents
-                    - self.recorder.water_consumption_until_last_starting_day_curr
+                    - self.recorder.water_consumption_until_last_starting_day_last
                 )
             case co.TimePeriod.WEEKLY:
                 if log_step == self.log_step - 1:
