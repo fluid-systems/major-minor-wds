@@ -46,7 +46,12 @@ class Recorder:
     )
     last_step_water_consumption_of_minor_agents: npt.NDArray[np.float32] | None = None
     current_water_consumption_of_minor_agents: npt.NDArray[np.float32] | None = None
-    water_consumption_until_last_starting_day: npt.NDArray[np.float32] | None = None
+    water_consumption_until_last_starting_day_curr: npt.NDArray[np.float32] | None = (
+        None
+    )
+    water_consumption_until_last_starting_day_last: npt.NDArray[np.float32] | None = (
+        None
+    )
     pump_curve: list[list[str]] = dataclasses.field(default_factory=list)
     pump_curve_desired: list[list[str]] = dataclasses.field(default_factory=list)
     tank_status: list[list[int]] = dataclasses.field(default_factory=list)
@@ -464,7 +469,10 @@ class WaterNetworkEnv:
         self.recorder.current_water_consumption_of_minor_agents = np.zeros_like(
             actions_minor
         )
-        self.recorder.water_consumption_until_last_starting_day = np.zeros_like(
+        self.recorder.water_consumption_until_last_starting_day_curr = np.zeros_like(
+            actions_minor
+        )
+        self.recorder.water_consumption_until_last_starting_day_last = np.zeros_like(
             actions_minor
         )
         if self.track_agent is None:
@@ -499,11 +507,13 @@ class WaterNetworkEnv:
         self.recorder.current_water_consumption_of_minor_agents = (
             water_consumption_minor_agents
         )
-        self.recorder.water_consumption_until_last_starting_day = (
-            self.recorder.current_water_consumption_of_minor_agents.copy()
+        self.recorder.water_consumption_until_last_starting_day_last = (
+            self.recorder.water_consumption_until_last_starting_day_curr
         )
-        if self.get_day_time().hour == 0:
-            self.recorder.water_consumption_until_last_starting_day *= 0
+        if self.is_new_day():
+            self.recorder.water_consumption_until_last_starting_day_curr = (
+                self.recorder.current_water_consumption_of_minor_agents.copy()
+            )
 
     def _record_single_agents(
         self,
@@ -686,17 +696,14 @@ class WaterNetworkEnv:
             log_step = self.log_step
         match time_period:
             case co.TimePeriod.DAILY:
-                water_consumption_until_last_starting_day = (
-                    self.recorder.water_consumption_until_last_starting_day
-                )
                 if log_step == self.log_step - 1:
                     return (
                         self.recorder.last_step_water_consumption_of_minor_agents
-                        - water_consumption_until_last_starting_day
+                        - self.recorder.water_consumption_until_last_starting_day_last
                     )
                 return (
                     self.recorder.current_water_consumption_of_minor_agents
-                    - water_consumption_until_last_starting_day
+                    - self.recorder.water_consumption_until_last_starting_day_curr
                 )
             case co.TimePeriod.WEEKLY:
                 if log_step == self.log_step - 1:

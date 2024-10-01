@@ -10,7 +10,7 @@ env_config = _config.EnvConfig.from_json_path(
 )
 env_config.simulation.stop_time = 24 * 3600 * 7
 env = BaseScenarioEnv(env_config.model_dump())
-obs, _ = env.reset(options={"init_tank_level_ratios": [1] * 2})
+obs, _ = env.reset(options={"init_tank_level_ratios": [0] * 2})
 env.flatten_obs(obs)
 assert env.observation_space.contains(obs)
 done = False
@@ -22,6 +22,7 @@ while not done:
     # print("Action:", action)
     action = (action[0], (1, 1))
     obs, reward, done, _, info = env.step(action)
+    print("Observation:", obs)
     # print("Observation:", obs)
     # print("Reward:", reward)
     cumulative_reward += reward

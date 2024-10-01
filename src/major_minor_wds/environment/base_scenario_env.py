@@ -45,7 +45,6 @@ class BaseScenarioEnv(gym.Env[_ObsType, _ActType], BaseEnv):
             options = {}
         super().reset(seed=seed, options=options)
         self.wn_env.reset()
-        # TODO do the same for max demand? but spaces need to be adjusted accordingly
         self._update_init_tank_levels(options.get("init_tank_level_ratios", None))
         obs = self.get_observations(init=True)
         return obs, {}
