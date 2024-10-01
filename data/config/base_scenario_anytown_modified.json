@@ -239,7 +239,11 @@
                 "75",
                 "115"
             ],
-            "time_step": 3600
+            "time_step": 3600,
+            "track": [
+                1,
+                200
+            ]
         },
         "major_agent": {
             "time_step": 3600

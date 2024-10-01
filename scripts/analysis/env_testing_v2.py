@@ -8,7 +8,7 @@ from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
 env_config = _config.EnvConfig.from_json_path(
     co.CONFIG_DIR / "base_scenario_anytown_modified.json"
 )
-env_config.simulation.stop_time = 24 * 3610 * 7
+env_config.simulation.stop_time = 24 * 3600 * 7
 env = BaseScenarioEnv(env_config.model_dump())
 obs, _ = env.reset(options={"init_tank_level_ratios": [1] * 2})
 env.flatten_obs(obs)
@@ -20,7 +20,7 @@ while not done:
     assert env.observation_space.contains(obs)
     action = env.action_space.sample()
     # print("Action:", action)
-    action = ((0,), (1, 1))
+    action = (action[0], (1, 1))
     obs, reward, done, _, info = env.step(action)
     # print("Observation:", obs)
     # print("Reward:", reward)

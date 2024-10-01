@@ -1,6 +1,5 @@
 import dataclasses
 import datetime
-import enum
 import pathlib as pl
 from functools import cached_property
 from typing import Literal, Self, TypeVar
@@ -12,11 +11,10 @@ import wntr
 import wntr.metrics.economic
 import wntr.sim.results
 
+import major_minor_wds.common as co
 import major_minor_wds.config as _config
 import major_minor_wds.pump as _pump
 import major_minor_wds.utils as utils
-import major_minor_wds.common as co
-
 
 PumpOrPipeOutage = TypeVar(
     "PumpOrPipeOutage", _config.PumpOutageConfig, _config.PipeOutageConfig
@@ -31,12 +29,12 @@ class Recorder:
     setting: list[pd.DataFrame] = dataclasses.field(default_factory=list)
     head: list[pd.DataFrame] = dataclasses.field(default_factory=list)
     demand: list[pd.DataFrame] = dataclasses.field(default_factory=list)
-    demand_minor_agent: dict[int, list[float]] = dataclasses.field(default_factory=list)
+    demand_minor_agent: dict[int, list[float]] = dataclasses.field(default_factory=dict)
     pressure: list[pd.DataFrame] = dataclasses.field(default_factory=list)
     leak_demand: list[pd.DataFrame] = dataclasses.field(default_factory=list)
     expected_demand: list[pd.DataFrame] = dataclasses.field(default_factory=list)
     expected_demand_minor_agent: dict[int, list[float]] = dataclasses.field(
-        default_factory=list
+        default_factory=dict
     )
     current_demand_minor_agent: npt.NDArray[np.float32] | None = None
     last_step_demand_minor_agent: npt.NDArray[np.float32] | None = None
@@ -44,10 +42,11 @@ class Recorder:
         default_factory=dict
     )
     water_consumption_of_minor_agents: dict[int, list[float]] = dataclasses.field(
-        default_factory=list
+        default_factory=dict
     )
     last_step_water_consumption_of_minor_agents: npt.NDArray[np.float32] | None = None
     current_water_consumption_of_minor_agents: npt.NDArray[np.float32] | None = None
+    water_consumption_until_last_starting_day: npt.NDArray[np.float32] | None = None
     pump_curve: list[list[str]] = dataclasses.field(default_factory=list)
     pump_curve_desired: list[list[str]] = dataclasses.field(default_factory=list)
     tank_status: list[list[int]] = dataclasses.field(default_factory=list)
@@ -462,6 +461,12 @@ class WaterNetworkEnv:
         self.recorder.last_step_water_consumption_of_minor_agents = np.zeros_like(
             actions_minor
         )
+        self.recorder.current_water_consumption_of_minor_agents = np.zeros_like(
+            actions_minor
+        )
+        self.recorder.water_consumption_until_last_starting_day = np.zeros_like(
+            actions_minor
+        )
         if self.track_agent is None:
             return
         for agent_idx in self.track_agent:
@@ -494,6 +499,11 @@ class WaterNetworkEnv:
         self.recorder.current_water_consumption_of_minor_agents = (
             water_consumption_minor_agents
         )
+        self.recorder.water_consumption_until_last_starting_day = (
+            self.recorder.current_water_consumption_of_minor_agents.copy()
+        )
+        if self.get_day_time().hour == 0:
+            self.recorder.water_consumption_until_last_starting_day *= 0
 
     def _record_single_agents(
         self,
@@ -599,6 +609,15 @@ class WaterNetworkEnv:
             dtype=np.float32,
         )
 
+    def get_demand_of_agents(
+        self, log_step: int | None = None
+    ) -> npt.NDArray[np.float32]:
+        if log_step is None:
+            log_step = self.log_step
+        if log_step == self.log_step - 1:
+            return self.recorder.last_step_demand_minor_agent
+        return self.recorder.current_demand_minor_agent
+
     def get_junction_from_name(self, name: str) -> wntr.network.Junction:
         return self.wn.get_node(name)
 
@@ -657,6 +676,32 @@ class WaterNetworkEnv:
             case co.TimePeriod.WEEKLY:
                 # for now, we assure that the simulation is run for max a week
                 return total_water_used
+
+    def get_agents_water_consumption(
+        self,
+        log_step: int | None = None,
+        time_period: co.TimePeriod = co.TimePeriod.DAILY,
+    ) -> npt.NDArray[np.float32]:
+        if log_step is None:
+            log_step = self.log_step
+        match time_period:
+            case co.TimePeriod.DAILY:
+                water_consumption_until_last_starting_day = (
+                    self.recorder.water_consumption_until_last_starting_day
+                )
+                if log_step == self.log_step - 1:
+                    return (
+                        self.recorder.last_step_water_consumption_of_minor_agents
+                        - water_consumption_until_last_starting_day
+                    )
+                return (
+                    self.recorder.current_water_consumption_of_minor_agents
+                    - water_consumption_until_last_starting_day
+                )
+            case co.TimePeriod.WEEKLY:
+                if log_step == self.log_step - 1:
+                    return self.recorder.last_step_water_consumption_of_minor_agents
+                return self.recorder.current_water_consumption_of_minor_agents
 
     def get_water_consumption_of_junctions_during_period(
         self,

@@ -320,7 +320,7 @@ class States:
     ) -> npt.NDArray[np.float32]:
         if init:
             return state_config.get_initial_state(self.num_agents)
-        state: npt.NDArray[np.float32] = wn_env.get_demand_of_junctions(log_step)
+        state: npt.NDArray[np.float32] = wn_env.get_demand_of_agents(log_step)
         return np.clip(state, state_config.min, state_config.max)
 
     def _get_water_usage_state(
@@ -333,10 +333,8 @@ class States:
         assert self.normal_usage is not None
         if init:
             return state_config.get_initial_state(self.num_agents)
-        state: npt.NDArray[np.float32] = (
-            wn_env.get_water_consumption_of_junctions_during_period(
-                log_step, state_config.time_period
-            )
+        state: npt.NDArray[np.float32] = wn_env.get_agents_water_consumption(
+            log_step, self.config.water_usage.time_period
         )
         state /= self.normal_usage
         return state

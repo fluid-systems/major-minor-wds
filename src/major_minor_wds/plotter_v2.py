@@ -1,4 +1,5 @@
 import dataclasses
+import datetime
 import math
 import pathlib as pl
 from collections.abc import Iterator
@@ -7,7 +8,7 @@ from typing import Self
 import matplotlib.lines as mlines
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
+import numpy.typing as npt
 import wntr
 
 import major_minor_wds.environment.wn_env_v2 as wn_env
@@ -629,6 +630,58 @@ class ResultPlotter:
             plt.show()
         return self
 
+    def plot_minor_agent_demand(
+        self,
+        agents: list[int] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+    ) -> Self:
+        _combined = ax is not None
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+        if agents is None:
+            agents = self.wn_env.track_agent
+        if agents is None:
+            return self
+
+        colors = self._get_colors(len(agents))
+        for agent in agents:
+            color = next(colors)
+            expected_demand = self.wn_env.recorder.expected_demand_minor_agent[agent]
+            actual_demand = self.wn_env.recorder.demand_minor_agent[agent]
+            ax.plot(
+                self.wn_env.recorder.hours_timestamps,
+                expected_demand,
+                label=agent,
+                c=color,
+                drawstyle="steps-pre",
+            )
+            ax.plot(
+                self.wn_env.recorder.hours_timestamps,
+                actual_demand,
+                label=f"{agent} actual",
+                linestyle="--",
+                c=color,
+                drawstyle="steps-pre",
+            )
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("DEMAND in $m^3/s$")
+        if save_dir is not None and not _combined:
+            fig.savefig(save_dir / "expected_demand_agents.png")
+            return self
+        if not _combined:
+            plt.show()
+        return self
+
     def plot_water_usage(
         self,
         junctions: list[str] | str | None = None,
@@ -665,6 +718,48 @@ class ResultPlotter:
         ax.legend()
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "water_usage.png")
+            return self
+        if not _combined:
+            plt.show()
+        return self
+
+    def plot_minor_agent_water_usage(
+        self,
+        agents: list[int] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+    ) -> Self:
+        _combined = ax is not None
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+        if agents is None:
+            agents = self.wn_env.track_agent
+        if agents is None:
+            return self
+
+        colors = self._get_colors(len(agents))
+        for agent in agents:
+            color = next(colors)
+            ax.plot(
+                self.wn_env.recorder.hours_timestamps,
+                self.wn_env.recorder.water_consumption_of_minor_agents[agent],
+                label=agent,
+                c=color,
+            )
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("WATER USAGE in $m^3$")
+        ax.legend()
+        if save_dir is not None and not _combined:
+            fig.savefig(save_dir / "water_usage_agents.png")
             return self
         if not _combined:
             plt.show()
@@ -714,6 +809,60 @@ class ResultPlotter:
         ax.legend()
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "daily_water_usage.png")
+            return self
+        if not _combined:
+            plt.show()
+        return self
+
+    def plot_daily_minor_agent_water_usage(
+        self,
+        agents: list[int] | None = None,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+    ) -> Self:
+        _combined = ax is not None
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+        if agents is None:
+            agents = self.wn_env.track_agent
+        if agents is None:
+            return self
+
+        colors = self._get_colors(len(agents))
+        new_indices = _get_new_day_indices(self.wn_env.recorder.timestamps)
+        for agent in agents:
+            daily_water_usage = self.wn_env.recorder.water_consumption_of_minor_agents[
+                agent
+            ]
+            daily_water_usage = np.array(daily_water_usage, dtype=np.float32)
+            usages_at_start_of_day = daily_water_usage[new_indices].copy()
+            for i in range(len(new_indices) - 1):
+                start_idx = new_indices[i]
+                end_idx = new_indices[i + 1]
+                daily_water_usage[start_idx:end_idx] -= usages_at_start_of_day[i]
+            daily_water_usage[new_indices[-1] :] -= usages_at_start_of_day[-1]
+            color = next(colors)
+            ax.plot(
+                self.wn_env.recorder.hours_timestamps,
+                daily_water_usage,
+                label=agent,
+                c=color,
+                drawstyle="steps-pre",
+            )
+        ax.set_xticks(
+            range(
+                0,
+                int(self.wn_env.recorder.hours_timestamps[-1]) + 1,
+                self.config.xticks_step_size,
+            )
+        )
+        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel("WATER USAGE in $m^3$")
+        ax.legend()
+        if save_dir is not None and not _combined:
+            fig.savefig(save_dir / "daily_water_usage_agents.png")
             return self
         if not _combined:
             plt.show()
@@ -822,3 +971,12 @@ class ResultPlotter:
             if pipe_names is None
             else [pipe for pipe in pipes if pipe.name in pipe_names]
         )
+
+
+def _get_new_day_indices(timestamps: list[int]) -> npt.NDArray[np.int32]:
+    new_day_indices = []
+    full_day = 24 * 3600
+    for i, timestamp in enumerate(timestamps):
+        if timestamp % full_day == 0:
+            new_day_indices.append(i)
+    return np.array(new_day_indices, dtype=np.int32)
