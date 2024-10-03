@@ -623,6 +623,7 @@ class ResultPlotter:
         )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("AGGREGATE DEMAND in $m^3/s$")
+        ax.set_ylim(0)
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "aggregate_demand.png")
             return self
