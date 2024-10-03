@@ -7,7 +7,7 @@ import major_minor_wds.common as co
 import major_minor_wds.config as _config
 from major_minor_wds.agents.major_agent import MajorAgent, MajorStates
 from major_minor_wds.agents.minor_agent import MinorActions, MinorAgents, MinorStates
-from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
+from major_minor_wds.environment.wn_env import WaterNetworkEnv
 from major_minor_wds.reward import Reward
 
 

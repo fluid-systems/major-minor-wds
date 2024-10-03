@@ -2,7 +2,7 @@ import time
 
 import major_minor_wds.common as co
 import major_minor_wds.config as _config
-import major_minor_wds.plotter_v2 as plotter
+import major_minor_wds.plotter as plotter
 from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
 
 env_config = _config.EnvConfig.from_json_path(

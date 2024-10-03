@@ -7,7 +7,7 @@ from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
 from major_minor_wds.environment.cooperative_scenario_env_v2 import (
     CooperativeScenarioEnv,
 )
-from major_minor_wds.plotter_v2 import ResultPlotter
+from major_minor_wds.plotter import ResultPlotter
 
 
 @click.command(help="Evaluate the best policy of a given experiment.")

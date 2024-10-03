@@ -17,3 +17,18 @@ MINOR_AGENT_ID_PREFIX = "minor_agent_"
 class TimePeriod(enum.StrEnum):
     DAILY = "daily"
     WEEKLY = "weekly"
+
+
+ENERGY_UNIT_TO_FACTOR: dict[str, float] = {
+    "J": 1,
+    "kJ": 1 / 1e3,
+    "MJ": 1 / 1e6,
+    "kWh": 1 / 3.6e6,
+    "MWh": 1 / 3.6e9,
+    "GWh": 1 / 3.6e12,
+}
+
+WATER_UNIT_TO_FACTOR: dict[str, float] = {
+    "l": 1e3,
+    "m3": 1,
+}

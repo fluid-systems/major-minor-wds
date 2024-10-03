@@ -5,7 +5,7 @@ import major_minor_wds.config as _config
 from major_minor_wds.environment.cooperative_scenario_env_v2 import (
     CooperativeScenarioEnv,
 )
-from major_minor_wds.plotter_v2 import ResultPlotter
+from major_minor_wds.plotter import ResultPlotter
 
 env_config = _config.EnvConfig.from_json_path(
     co.CONFIG_DIR / "coop_scenario_outage_net1.json"

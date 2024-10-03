@@ -1,7 +1,7 @@
 import major_minor_wds.common as co
 import major_minor_wds.config as _config
 from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
-from major_minor_wds.plotter_v2 import ResultPlotter
+from major_minor_wds.plotter import ResultPlotter
 
 env_config = _config.EnvConfig.from_json_path(co.CONFIG_DIR / "base_scenario_net1.json")
 

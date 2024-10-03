@@ -102,10 +102,10 @@ class CooperativeScenarioEnv(MultiAgentEnv, BaseEnv):
     def get_observations(
         self, log_step: int | None = None, init: bool = False
     ) -> ObsType:
-        minor_obs = self.minor_agents.get_aggregated_states(
+        minor_obs = self.minor_agents.get_observations(
             self.wn_env, log_step=log_step, init=init
         )
-        major_obs = self.major_agent.get_states(
+        major_obs = self.major_agent.get_observations(
             self.wn_env, log_step=log_step, init=init
         )
         return minor_obs, major_obs

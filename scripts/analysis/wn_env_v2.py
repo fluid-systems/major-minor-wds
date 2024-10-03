@@ -5,8 +5,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import wntr
 
-import major_minor_wds.plotter_v2
-from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
+import major_minor_wds.plotter
+from major_minor_wds.environment.wn_env import WaterNetworkEnv
 
 ROOT_DIR = pl.Path(__file__).parents[1]
 DATA_DIR = ROOT_DIR / "data"
@@ -60,6 +60,6 @@ if __name__ == "__main__":
         print(wn_env.time)
         wn_env.step(np.full((388,), demand), (curve, tank_status), 3600)
 
-    plotter = major_minor_wds.plotter_v2.ResultPlotter(wn_env)
+    plotter = major_minor_wds.plotter.ResultPlotter(wn_env)
     plotter.plot_tank_filled_ratio()
     plotter.plot_tank_level()

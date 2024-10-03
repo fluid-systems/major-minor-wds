@@ -11,7 +11,7 @@ import numpy as np
 import numpy.typing as npt
 import wntr
 
-import major_minor_wds.environment.wn_env_v2 as wn_env
+import major_minor_wds.environment.wn_env as wn_env
 import major_minor_wds.pump as _pump
 
 

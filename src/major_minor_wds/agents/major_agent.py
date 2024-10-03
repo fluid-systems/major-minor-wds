@@ -9,7 +9,7 @@ from gymnasium.spaces import Box, Discrete, Tuple
 import major_minor_wds.config as _config
 import major_minor_wds.pump as _pump
 from major_minor_wds import utils
-from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
+from major_minor_wds.environment.wn_env import WaterNetworkEnv
 
 PumpState: TypeAlias = tuple[npt.NDArray[np.float32], int]
 TankState: TypeAlias = tuple[npt.NDArray[np.float32], int]
