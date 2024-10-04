@@ -320,6 +320,7 @@ class WaterNetworkEnv:
         actions_minor: npt.NDArray[np.float32],
         demand_of_junctions: npt.NDArray[np.float32],
     ) -> None:
+        # TODO dont have to check for active agents, just compute the proportions
         actual_demand_minor_agents = np.zeros_like(actions_minor)
         for i, junction in enumerate(self.junctions):
             start_idx, end_idx = self.junction_agent_slice_mapping[junction.name]
