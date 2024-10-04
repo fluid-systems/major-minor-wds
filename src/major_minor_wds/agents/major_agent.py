@@ -9,7 +9,7 @@ from gymnasium.spaces import Box, Discrete, Tuple
 import major_minor_wds.config as _config
 import major_minor_wds.pump as _pump
 from major_minor_wds import utils
-from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
+from major_minor_wds.environment.wn_env import WaterNetworkEnv
 
 PumpState: TypeAlias = tuple[npt.NDArray[np.float32], int]
 TankState: TypeAlias = tuple[npt.NDArray[np.float32], int]
@@ -175,53 +175,3 @@ class MajorAgent:
             )
         tank_status = wn_env.get_tank_status(tank, log_step)
         return np.array([tank_filled_ratio], dtype=np.float32), tank_status
-
-    # TODO remove the following methods. flatten can be done with gymnasiums flatten
-    def flatten_obs(self, obs: MajorStates) -> npt.NDArray[np.float32]:
-        pump_states, tank_states = obs
-        pump_state_space, tank_state_space = self.state_space
-        pump_states_flattened = self._flatten_pump_states(pump_states, pump_state_space)
-        tank_states_flattened = self._flatten_tank_states(tank_states, tank_state_space)
-        return np.concatenate([pump_states_flattened, tank_states_flattened])
-
-    def _flatten_pump_states(
-        self, pump_states: tuple[PumpState, ...], pump_state_spaces: Tuple
-    ) -> npt.NDArray[np.float32]:
-        pump_states_flattened: list[npt.NDArray[np.float32]] = []
-        for pump_state, pump_state_space in zip(
-            pump_states, pump_state_spaces, strict=True
-        ):
-            pump_state = self._flatten_pump_state(pump_state, pump_state_space)
-            pump_states_flattened.append(pump_state)
-        return np.concatenate(pump_states_flattened)
-
-    def _flatten_pump_state(
-        self, pump_state: PumpState, pump_state_space: Tuple
-    ) -> npt.NDArray[np.float32]:
-        pump_state_values, pump_curve = pump_state
-        _, pump_curve_space = pump_state_space
-        pump_curve_one_hot = np.zeros((pump_curve_space.n,), dtype=np.float32)
-        pump_curve_one_hot[pump_curve] = 1
-        return np.concatenate([pump_state_values, pump_curve_one_hot])
-
-    def _flatten_tank_states(
-        self, tank_states: tuple[TankState, ...], tank_state_spaces: Tuple
-    ) -> npt.NDArray[np.float32]:
-        tank_states_flattened: list[npt.NDArray[np.float32]] = []
-        for tank_state, tank_state_space in zip(
-            tank_states, tank_state_spaces, strict=True
-        ):
-            tank_state = self._flatten_tank_state(tank_state, tank_state_space)
-            tank_states_flattened.append(tank_state)
-        return np.concatenate(tank_states_flattened)
-
-    def _flatten_tank_state(
-        self, tank_state: TankState, tank_state_space: Tuple
-    ) -> npt.NDArray[np.float32]:
-        tank_filled_ratio, tank_status = tank_state
-        _, tank_status_space = tank_state_space
-        tank_status_one_hot = np.zeros((tank_status_space.n,), dtype=np.float32)
-        tank_status_one_hot[tank_status] = 1
-        return np.concatenate(
-            [tank_filled_ratio, tank_status_one_hot], dtype=np.float32
-        )

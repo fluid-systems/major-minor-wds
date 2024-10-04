@@ -9,7 +9,7 @@ import major_minor_wds.common as co
 import major_minor_wds.config as _config
 from major_minor_wds import utils
 from major_minor_wds.demand import DemandPattern
-from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
+from major_minor_wds.environment.wn_env import WaterNetworkEnv
 
 MinorStates: TypeAlias = tuple[npt.NDArray[np.float32 | np.int32], ...]
 MinorObs: TypeAlias = tuple[npt.NDArray[np.float32], ...]

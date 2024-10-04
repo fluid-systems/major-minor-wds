@@ -570,6 +570,32 @@ class WaterNetworkEnv:
             return False
         return time_.hour == 0 and time_.minute == 0
 
+    def is_new_week(self) -> bool:
+        _datetime = self.get_datetime()
+        return _datetime.day == 7 and _datetime.hour == 0 and _datetime.minute == 0
+
+    def is_new_time_period(
+        self, time_period: co.TimePeriod, ignore_first_day: bool = True
+    ) -> bool:
+        if time_period == co.TimePeriod.DAILY:
+            return self.is_new_day(ignore_first_day)
+        return self.is_new_week(ignore_first_day)
+
+    def percentage_passed(
+        self, time: int | None = None, time_period: co.TimePeriod = co.TimePeriod.DAILY
+    ) -> float:
+        if time is None:
+            time = self.time
+        if time_period == co.TimePeriod.DAILY:
+            return self.percentage_of_day_passed(time)
+        total_hours = 24 * 7
+        return self.get_total_hours(time) / total_hours
+
+    def percentage_of_day_passed(self, time: int | None = None) -> float:
+        if time is None:
+            time = self.time
+        return self.get_day_time(time).hour / 24
+
     ### methods for junctions ###
     def set_expected_demand(
         self, junction: wntr.network.Junction, expected_demand: np.float32

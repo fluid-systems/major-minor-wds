@@ -11,7 +11,7 @@ import numpy as np
 import numpy.typing as npt
 import wntr
 
-import major_minor_wds.environment.wn_env_v2 as wn_env
+import major_minor_wds.environment.wn_env as wn_env
 import major_minor_wds.pump as _pump
 
 
@@ -623,6 +623,7 @@ class ResultPlotter:
         )
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("AGGREGATE DEMAND in $m^3/s$")
+        ax.set_ylim(0)
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "aggregate_demand.png")
             return self

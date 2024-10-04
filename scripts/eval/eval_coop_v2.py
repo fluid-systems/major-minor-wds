@@ -6,7 +6,7 @@ import major_minor_wds.utils as utils
 from major_minor_wds.environment.cooperative_scenario_env_v2 import (
     CooperativeScenarioEnv,
 )
-from major_minor_wds.plotter_v2 import ResultPlotter
+from major_minor_wds.plotter import ResultPlotter
 
 restored_policy = utils.restore_policy("PPO_2024-09-07_18-49-18")
 checkpoint_dir = co.RESULT_DIR / "PPO_2024-09-07_13-18-44"

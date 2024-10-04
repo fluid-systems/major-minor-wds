@@ -19,7 +19,7 @@ from syrupy.types import (
 import major_minor_wds.common as co
 import major_minor_wds.config as _config
 from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
-from major_minor_wds.environment.wn_env_v2 import WaterNetworkEnv
+from major_minor_wds.environment.wn_env import WaterNetworkEnv
 
 
 class CustomSnapshotExtension(SingleFileSnapshotExtension):

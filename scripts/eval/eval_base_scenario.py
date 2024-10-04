@@ -6,7 +6,7 @@ from ray.tune.analysis import ExperimentAnalysis
 
 import major_minor_wds.common as co
 from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
-from major_minor_wds.plotter_v2 import ResultPlotter
+from major_minor_wds.plotter import ResultPlotter
 
 checkpoint_dir = co.RESULT_DIR / "PPO_2024-09-01_17-47-36"
 

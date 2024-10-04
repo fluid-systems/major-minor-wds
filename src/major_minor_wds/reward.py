@@ -113,9 +113,9 @@ class Reward:
     def compute_usage_cost(
         self,
         water_usage: npt.NDArray[np.float32] | None,
-        new_day: bool,
+        new_time_period: bool,
     ) -> Self:
-        if not new_day:
+        if not new_time_period:
             return self
         if water_usage is None:
             return self
@@ -127,9 +127,9 @@ class Reward:
     def compute_unfair_usage_cost(
         self,
         water_usage: npt.NDArray[np.float32],
-        new_day: bool,
+        new_time_period: bool,
     ) -> Self:
-        if not new_day:
+        if not new_time_period:
             return self
         max_usage = water_usage.max()
         min_usage = water_usage.min()

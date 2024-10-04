@@ -2,7 +2,7 @@ import enum
 import functools
 import json
 import pathlib as pl
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 
 import numpy as np
 import numpy.typing as npt
@@ -526,6 +526,8 @@ class AgentConfig(BaseConfig):
     major_agent: MajorAgentConfig
     multi_agent: bool | None = None
 
+    time_state: bool = False
+
     """Continuous observations will be normalized if set to true."""
     normalize_observations: bool = False
     normalization_lower_bound: float = -1.0
@@ -583,10 +585,7 @@ class TrainConfig(BaseConfig):
     checkpoint_frequency: int
     training_iterations: int
 
-    @property
-    def log_dir(self) -> pl.Path | None:
-        match self.log_dir_type:
-            case LogDirType.LOCAL:
-                return None
-            case LogDirType.HPC:
-                return co.HPC_RAY_TEMP_DIR
+
+class EvalConfig(BaseConfig):
+    energy_unit: str = "kWh"
+    water_unit: str = "m3"
