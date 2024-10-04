@@ -526,6 +526,8 @@ class AgentConfig(BaseConfig):
     major_agent: MajorAgentConfig
     multi_agent: bool | None = None
 
+    time_state: bool = False
+
     """Continuous observations will be normalized if set to true."""
     normalize_observations: bool = False
     normalization_lower_bound: float = -1.0

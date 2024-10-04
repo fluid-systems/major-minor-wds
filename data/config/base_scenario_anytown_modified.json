@@ -248,7 +248,6 @@
         "major_agent": {
             "time_step": 3600
         },
-        "multi_agent": false,
         "normalize_observations": false,
         "normalization_lower_bound": -1.0,
         "normalization_upper_bound": 1.0

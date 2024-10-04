@@ -8,7 +8,6 @@ import wntr
 
 import major_minor_wds.common as co
 import major_minor_wds.plotter
-from major_minor_wds.wn_env import WaterNetworkEnv
 
 NETWORK_PATH = co.NETWORK_DIR / "water_sensor_network_1.inp"
 NETWORK_PATH = co.NETWORK_DIR / "ctown.inp"

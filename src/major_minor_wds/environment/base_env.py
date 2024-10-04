@@ -29,6 +29,23 @@ class BaseEnv:
     def step_size(self) -> int:
         return min(self.major_agent.step_size, self.minor_agents.step_size)
 
+    @property
+    def use_time_state(self) -> bool:
+        return self.config.agents.time_state
+
+    @property
+    def time_period(self) -> co.TimePeriod | None:
+        water_usage_sate = self.minor_agents.config.states.water_usage
+        if water_usage_sate is None:
+            return None
+        return water_usage_sate.time_period
+
+    def _get_time_state(self) -> npt.NDArray[np.float32] | None:
+        if not self.use_time_state:
+            return None
+        percentage_passed = self.wn_env.percentage_passed(time_period=self.time_period)
+        return np.array([percentage_passed], dtype=np.float32)
+
     def _update_init_tank_levels(
         self, init_tank_levels: npt.NDArray[np.float32] | None
     ) -> None:
