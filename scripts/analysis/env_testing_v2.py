@@ -11,19 +11,21 @@ env_config = _config.EnvConfig.from_json_path(
 env_config.simulation.stop_time = 24 * 3600 * 7
 env = BaseScenarioEnv(env_config.model_dump())
 obs, _ = env.reset(options={"init_tank_level_ratios": [0] * 2})
+print("Active: ", env.wn_env.outage_config.active)
+# print("Outage start: ", env.wn_env.outage_config.pump_outages[0].start_time)
 env.flatten_obs(obs)
 assert env.observation_space.contains(obs)
 done = False
 cumulative_reward = 0
 while not done:
-    print("Time passed: ", env.wn_env.percentage_passed())
+    # print("Time passed: ", env.wn_env.percentage_passed())
     # start_time = time.time()
     assert env.observation_space.contains(obs)
     action = env.action_space.sample()
     # print("Action:", action)
     action = (action[0], (1, 1))
     obs, reward, done, _, info = env.step(action)
-    print("Observation:", obs)
+    # print("Observation:", obs)
     # print("Observation:", obs)
     # print("Reward:", reward)
     cumulative_reward += reward

@@ -610,12 +610,13 @@ class ActionsBaseScenario:
         deterministic = self.config.deterministic
         demand = np.zeros((self.num_agents,), dtype=np.float32)
         if isinstance(self.demand_pattern, DemandPattern):
-            for i in range(self.num_agents):
-                demand[i] = (
-                    self.demand_pattern.get_demand(hour)
-                    if deterministic
-                    else self.demand_pattern.sample(hour, std=std, seed=seed)
-                )
+            demand += self.demand_pattern.get_demand(hour)
+            if deterministic:
+                return demand
+            if std is None:
+                std = self.demand_pattern.get_demand(hour) * 0.1
+            demand += np.random.normal(0, std, size=self.num_agents)
+            demand = demand.clip(0, self.demand_pattern.max_demand)
             return demand
         for i, demand_pattern in enumerate(self.demand_pattern):
             demand[i] = (

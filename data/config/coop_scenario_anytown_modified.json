@@ -32,50 +32,49 @@
     "agents": {
         "minor_agent": {
             "junction_agent_mapping": {
-                "20": 100,
-                "30": 100,
-                "40": 100,
-                "50": 100,
-                "60": 100,
-                "70": 100,
-                "80": 100,
-                "90": 100,
-                "100": 100,
-                "110": 100,
-                "120": 100,
-                "130": 100,
-                "140": 100,
-                "150": 100,
-                "160": 100,
-                "170": 100
+                "20": 5263,
+                "30": 5263,
+                "40": 5263,
+                "50": 5263,
+                "60": 5263,
+                "70": 5263,
+                "80": 5263,
+                "90": 5263,
+                "100": 5263,
+                "110": 5263,
+                "120": 5263,
+                "130": 5263,
+                "140": 5263,
+                "150": 5263,
+                "160": 5263,
+                "170": 5263,
+                "55": 5263,
+                "75": 5263,
+                "115": 5263
             },
             "states": {
                 "demand": {
                     "min": 0.0,
-                    "max": 0.0005,
-                    "n_bins": 6,
+                    "max": 8e-6,
+                    "n_bins": 5,
                     "overflow_bin": false,
                     "aggregation_method": "mean_field"
                 },
                 "water_usage": {
                     "min": 0.0,
-                    "max": 1.66,
+                    "max": 2,
                     "max_bin": 1.0,
-                    "n_bins": 5,
+                    "n_bins": 11,
                     "overflow_bin": true,
                     "aggregation_method": "mean_field",
-                    "usage": 26.15
+                    "usage": 0.35
                 }
             },
             "actions": {
-                "n_desired_demand_bins": 6,
-                "max_demand": 0.0005
+                "n_desired_demand_bins": 5,
+                "max_demand": 8e-6
             },
-            "junctions_to_exclude": [
-                "55",
-                "75",
-                "115"
-            ],
+            "junctions_to_exclude": [],
             "time_step": 3600,
             "track": [
                 1,

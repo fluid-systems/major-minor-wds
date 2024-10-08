@@ -2,7 +2,7 @@ import enum
 import functools
 import json
 import pathlib as pl
-from typing import Any, ClassVar, Self
+from typing import Any, Self
 
 import numpy as np
 import numpy.typing as npt
@@ -62,13 +62,21 @@ class Outage(BaseConfig):
 
     """Time in seconds a outages should happen.
     If the event time is daily a time under 24*60*60 seconds must be specified."""
-    start_time: int  # in seconds
+    start_time: int | None = None  # in seconds
+    random_start_time: bool = False
 
     def is_active(self, daily_hours: int, total_hours: int) -> bool:
         start_time_in_hours = int(self.start_time / 3600)
         if self.event_type == OutageEventType.ONCE:
             return start_time_in_hours <= total_hours
         return start_time_in_hours <= daily_hours
+
+    def reset(self, stop_time: int | None = None) -> None:
+        if self.random_start_time:
+            if stop_time is None:
+                assert self.event_type == OutageEventType.DAILY
+                self.start_time = np.random.randint(0, 24 * 3600)
+            self.start_time = np.random.randint(0, stop_time)
 
 
 class PumpOutageConfig(Outage):
@@ -98,9 +106,23 @@ class OutageConfig(BaseConfig):
     """Whether outages are active. If false the outages will not be activated even if defined."""
     active: bool = False
 
+    randomize_active: bool = False
+    outage_probability: float = 0.3
+
     """List of pump outages and pipe outages. A outage can be a one time event or happen daily."""
     pump_outages: list[PumpOutageConfig] = []
     pipe_outages: list[PipeOutageConfig] = []
+
+    def reset(self, stop_time: int | None = 24 * 7 * 3600) -> None:
+        if not self.active and not self.randomize_active:
+            return
+        if not self.randomize_active:
+            return
+        self.active = False
+        if np.random.random() <= self.outage_probability:
+            self.active = True
+        for pump_outage in self.pump_outages + self.pipe_outages:
+            pump_outage.reset(stop_time)
 
 
 class Scenario(BaseConfig):

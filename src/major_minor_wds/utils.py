@@ -180,7 +180,8 @@ def generate_demand_pattern_from_model(
     interp_func = interp1d(range(len(pattern)), pattern, kind="cubic")
     new_x = np.linspace(0, len(pattern) - 1, 24)
     new_pattern = interp_func(new_x)
-    demand = base_demand * new_pattern
+    mean = np.mean(new_pattern)
+    demand = base_demand * new_pattern * (1 / mean)
     return list(demand) * n_days
 
 
@@ -189,10 +190,10 @@ if __name__ == "__main__":
 
     NETWORK_PATH = co.NETWORK_DIR / "anytown_modified.inp"
     wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
-    demand_pattern = generate_demand_pattern_from_model(wn, "1", 7, 0.0003)
+    demand_pattern = generate_demand_pattern_from_model(wn, "1", 7, 0.000004)
     print("Max demand: ", max(demand_pattern))
     print("Min demand: ", min(demand_pattern))
-    print("Daily usage: ", sum(demand_pattern) * 3600)
+    print("Daily usage: ", sum(demand_pattern[:24]) * 3600)
     print(demand_pattern)
     # groups = extract_groups_from_network(wn, to_json=True)
     # exclude = extract_junctions_to_exclude_from_network(wn, to_json=False)

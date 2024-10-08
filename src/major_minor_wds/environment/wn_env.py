@@ -144,7 +144,7 @@ class WaterNetworkEnv:
         pump_configs: dict[str, _config.PumpConfig],
         pump_config_mappings: dict[str, str],
         junction_agent_mapping: dict[str, int],
-        outage_config: _config.OutageConfig | None = None,
+        outage_config: _config.OutageConfig,
         junctions_to_exclude: set[str] | None = None,
         track_agent: list[int] | None = None,
     ) -> Self:
@@ -251,6 +251,7 @@ class WaterNetworkEnv:
         self.time = 0
         self.recorder = Recorder()
         self.simulator = wntr.sim.WNTRSimulator(self.wn)
+        self.outage_config.reset()
 
     def step(
         self,

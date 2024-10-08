@@ -1,0 +1,119 @@
+{
+    "scenario": {
+        "minor_policy": "cooperative",
+        "outage": {
+            "active": true,
+            "randomize_active": true,
+            "outage_probability": 0.2,
+            "pump_outages": [
+                {
+                    "event_type": "once",
+                    "random_start_time": true,
+                    "pump_name": "82",
+                    "max_curve": 1
+                }
+            ]
+        }
+    },
+    "simulation": {
+        "stop_time": 604800
+    },
+    "wn_env": {
+        "network_file": "anytown_modified.inp",
+        "pump_configs": {
+            "1": {
+                "name": "1",
+                "base_curve_points": [
+                    [
+                        0.6,
+                        300
+                    ]
+                ],
+                "q_bep": 0.65,
+                "n_bep": 0.8,
+                "n_0": 0.1,
+                "n_lower_curves": 4,
+                "n_higher_curves": 4,
+                "increment": 0.1
+            }
+        },
+        "pump_config_mapping": {
+            "82": "1"
+        },
+        "n_tanks": 2
+    },
+    "agents": {
+        "minor_agent": {
+            "junction_agent_mapping": {
+                "20": 5263,
+                "30": 5263,
+                "40": 5263,
+                "50": 5263,
+                "60": 5263,
+                "70": 5263,
+                "80": 5263,
+                "90": 5263,
+                "100": 5263,
+                "110": 5263,
+                "120": 5263,
+                "130": 5263,
+                "140": 5263,
+                "150": 5263,
+                "160": 5263,
+                "170": 5263,
+                "55": 5263,
+                "75": 5263,
+                "115": 5263
+            },
+            "states": {
+                "demand": {
+                    "min": 0.0,
+                    "max": 8e-6,
+                    "n_bins": 5,
+                    "overflow_bin": false,
+                    "aggregation_method": "mean_field"
+                },
+                "water_usage": {
+                    "min": 0.0,
+                    "max": 2,
+                    "max_bin": 1.0,
+                    "n_bins": 11,
+                    "overflow_bin": true,
+                    "aggregation_method": "mean_field",
+                    "usage": 0.35
+                }
+            },
+            "actions": {
+                "n_desired_demand_bins": 5,
+                "max_demand": 8e-6
+            },
+            "junctions_to_exclude": [],
+            "time_step": 3600,
+            "track": [
+                1,
+                200
+            ]
+        },
+        "major_agent": {
+            "time_step": 3600
+        },
+        "time_state": true,
+        "normalize_observations": false,
+        "normalization_lower_bound": -1.0,
+        "normalization_upper_bound": 1.0
+    },
+    "reward": {
+        "simulation_did_not_converge_cost_factor": 1000.0,
+        "demand_cost_factor": 2.0,
+        "usage_cost_factor": 24.0,
+        "unfair_usage": 24.0,
+        "unfeasible_simulation_cost_factor": 1.0,
+        "efficiency_cost_factor": 1.0,
+        "better_efficiency_available_cost_factor": 0.0,
+        "negative_pump_flow_rate_cost_factor": 1.0,
+        "tank_filled_ratio_too_low_cost_factor": 1.0,
+        "power_consumption_cost_factor": 1.0,
+        "pump_switching_speed_cost_factor": 0.2,
+        "tank_switching_cost_factor": 0.2
+    }
+}
