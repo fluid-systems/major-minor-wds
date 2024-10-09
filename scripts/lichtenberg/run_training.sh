@@ -49,7 +49,7 @@ sleep 20
 ray status
 
 if [ -z "$3" ]; then
-    python ./scripts/training/train.py "$1" "$2"
+    python ./scripts/training/train.py "$1" "$2" --hpc
 else
     python ./scripts/training/train.py "$1" "$2" --hpc "$3"
 fi
