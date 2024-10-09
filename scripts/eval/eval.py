@@ -27,7 +27,7 @@ def main(
         else BaseScenarioEnv(env_config)
     )
     options = {"init_tank_level_ratios": init_tank_levels or None}
-    obs, _ = env.reset(options=options, seed=42)
+    obs, _ = env.reset(options=options, seed=None)
     done = False
     cumulative_reward = 0
     while not done:
