@@ -55,24 +55,24 @@
             "states": {
                 "demand": {
                     "min": 0.0,
-                    "max": 8e-6,
+                    "max": 1e-5,
                     "n_bins": 5,
                     "overflow_bin": false,
                     "aggregation_method": "mean_field"
                 },
                 "water_usage": {
                     "min": 0.0,
-                    "max": 2,
+                    "max": 2.067,
                     "max_bin": 1.0,
                     "n_bins": 11,
                     "overflow_bin": true,
                     "aggregation_method": "mean_field",
-                    "usage": 0.35
+                    "usage": 0.418
                 }
             },
             "actions": {
                 "n_desired_demand_bins": 5,
-                "max_demand": 8e-6
+                "max_demand": 1e-5
             },
             "junctions_to_exclude": [],
             "time_step": 3600,

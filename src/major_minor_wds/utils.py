@@ -190,7 +190,7 @@ if __name__ == "__main__":
 
     NETWORK_PATH = co.NETWORK_DIR / "anytown_modified.inp"
     wn = wntr.network.WaterNetworkModel(NETWORK_PATH)
-    demand_pattern = generate_demand_pattern_from_model(wn, "1", 7, 0.000004)
+    demand_pattern = generate_demand_pattern_from_model(wn, "1", 7, 0.00000484)
     print("Max demand: ", max(demand_pattern))
     print("Min demand: ", min(demand_pattern))
     print("Daily usage: ", sum(demand_pattern[:24]) * 3600)
