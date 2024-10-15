@@ -10,7 +10,7 @@ from major_minor_wds.plotter import ResultPlotter
 env_config = _config.EnvConfig.from_json_path(
     co.CONFIG_DIR / "coop_scenario_anytown_modified.json"
 )
-
+env_config.simulation.stop_time = 24 * 3600
 
 env = CooperativeScenarioEnv(env_config.model_dump())
 obs, _ = env.reset(options={"init_tank_level_ratios": [0] * 2})

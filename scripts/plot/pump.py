@@ -17,7 +17,7 @@ matplotlib.rcParams.update(
 import matplotlib.lines as mlines
 from matplotlib import pyplot as plt
 
-plt.style.use(co.DATA_DIR / "FST.mplstyle")
+plt.style.use(co.DATA_DIR / "plot.mplstyle")
 base_pump_curves = [[0.6, 300]]
 
 pump_config = _config.PumpConfig(
@@ -53,8 +53,8 @@ bep_label = mlines.Line2D(
     label="BEP",
 )
 plt.legend(handles=[bep_label])
-ax.set_xlabel("FLOW RATE in $m^3/s$")
-ax.set_ylabel("HEAD in $m$")
+ax.set_xlabel(r"Flow Rate in $\unit{\cubic\meter\per\second}$")
+ax.set_ylabel(r"Head in $\unit{\meter}$")
 plt.tight_layout()
 plt.savefig(co.PLOT_DIR / "pump_curve.pgf")
 # plt.show()
@@ -67,7 +67,8 @@ fig = plt.figure(figsize=(3.3, 2))
 ax = fig.add_subplot(111)
 for curve in pump.pump_curves.values():
     curve.plot_efficiency_curve(ax, color="black", linewidth=0.5)
-ax.set_ylabel("EFFICIENCY")
-ax.set_xlabel("FLOW RATE in $m^3/s$")
+ax.set_ylabel("Efficiency")
+ax.set_xlabel(r"Flow Rate in $\unit{\cubic\meter\per\second}$")
+ax.set_ylim(0, 1)
 plt.tight_layout()
 plt.savefig(co.PLOT_DIR / "efficiency_curve.pgf")

@@ -17,7 +17,7 @@ matplotlib.rcParams.update(
 import matplotlib.lines as mlines
 from matplotlib import pyplot as plt
 
-plt.style.use(co.DATA_DIR / "FST.mplstyle")
+plt.style.use(co.DATA_DIR / "plot.mplstyle")
 fig = plt.figure(figsize=(3.3, 2))
 ax = fig.add_subplot(111)
 
@@ -51,7 +51,7 @@ ax.plot(np.arange(0, 24, 1), pattern, color="black", linewidth=0.5)
 ax.set_xlim(0, 24)
 ax.set_ylim(0)
 ax.set_xticks(np.arange(0, 25, 6))
-ax.set_xlabel("TIME in $h$")
-ax.set_ylabel("DEMAND in $m^3/s$")
+ax.set_xlabel(r"Time in $\unit{\hour}$")
+ax.set_ylabel(r"Demand in $\unit{\cubic\meter\per\second}$")
 plt.tight_layout()
 plt.savefig(co.PLOT_DIR / "demand.pgf")
