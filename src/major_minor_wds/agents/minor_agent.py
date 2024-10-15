@@ -463,9 +463,9 @@ class States:
         discretized_states = self._discretize_states(
             state, state_config.bins, overflow_bin=state_config.overflow_bin
         )
-        mean_field = np.zeros(state_config.n_states, dtype=np.float32)
-        for discretized_state in discretized_states:
-            mean_field[discretized_state] += 1
+        mean_field = np.bincount(
+            discretized_states, minlength=state_config.n_states
+        ).astype(np.float32)
         mean_field /= len(state)
         return mean_field
 
