@@ -105,7 +105,7 @@
     "reward": {
         "simulation_did_not_converge_cost_factor": 1000.0,
         "demand_cost_factor": 2.0,
-        "usage_cost_factor": 24.0,
+        "usage_cost_factor": 48.0,
         "unfair_usage_cost_factor": 24.0,
         "unfeasible_simulation_cost_factor": 1.0,
         "efficiency_cost_factor": 1.0,
