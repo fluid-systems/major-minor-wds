@@ -7,6 +7,7 @@ from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
 from major_minor_wds.environment.cooperative_scenario_env_v2 import (
     CooperativeScenarioEnv,
 )
+from major_minor_wds.eval import Evaluator
 from major_minor_wds.plotter import ResultPlotter
 
 
@@ -44,6 +45,7 @@ def main(
     plotter = ResultPlotter(env.wn_env)
 
     plotter.plot_all(combined=False, save_dir=co.PLOT_DIR if store else None)
+    Evaluator(env.wn_env).evaluate_all().display()
 
 
 if __name__ == "__main__":

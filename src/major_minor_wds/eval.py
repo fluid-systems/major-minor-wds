@@ -73,7 +73,17 @@ class Evaluator:
         )
         return self
 
-    def _compute_total_energy_consumption(self) -> npt.NDArray[np.float32]:
+    def evaluate_daily_mean_water_consumption(self) -> Self:
+        self._metrics.append(
+            Metric(
+                "Daily water consumption",
+                self._compute_daily_mean_water_consumption(),
+                self.config.water_unit,
+            )
+        )
+        return self
+
+    def _compute_total_energy_consumption(self) -> np.float32:
         power_consumptions = np.array(
             [self.wn_env.get_pump_power_consumptions(i) for i in self.range]
         )
@@ -85,7 +95,7 @@ class Evaluator:
             total_energy_consumption * co.ENERGY_UNIT_TO_FACTOR[self.config.energy_unit]
         )
 
-    def _compute_total_water_consumption(self) -> npt.NDArray[np.float32]:
+    def _compute_total_water_consumption(self) -> np.float32:
         total_consumption = np.array(
             [
                 consumption[-1]
@@ -94,6 +104,10 @@ class Evaluator:
             dtype=np.float32,
         ).sum()
         return total_consumption * co.WATER_UNIT_TO_FACTOR[self.config.water_unit]
+
+    def _compute_daily_mean_water_consumption(self) -> np.float32:
+        days = self.wn_env.get_total_hours() // 24
+        return self._compute_total_water_consumption() / days
 
 
 if __name__ == "__main__":
