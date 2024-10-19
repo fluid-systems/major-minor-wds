@@ -155,7 +155,7 @@ def eval_scenario(
         model_name = "anytown_modified"
         env_config = _config.EnvConfig.from_json_path(
             co.CONFIG_DIR / f"base_scenario_{model_name}.json"
-        )
+        ).model_dump()
     else:
         restored_policy = utils.restore_policy(run_name)
         env_config = restored_policy.config["env_config"]
