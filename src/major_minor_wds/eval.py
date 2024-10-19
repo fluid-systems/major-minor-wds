@@ -1,17 +1,33 @@
 import dataclasses
-from typing import Self
+from enum import StrEnum
+from typing import Literal, Self
 
 import numpy as np
 import numpy.typing as npt
+from ray.rllib.utils.spaces.space_utils import clip_action
 
 import major_minor_wds.common as co
 import major_minor_wds.config as _config
+import major_minor_wds.utils as utils
+from major_minor_wds.environment.base_env import BaseEnv
+from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
+from major_minor_wds.environment.cooperative_scenario_env_v2 import (
+    CooperativeScenarioEnv,
+)
 from major_minor_wds.environment.wn_env import WaterNetworkEnv
+from major_minor_wds.plotter import ResultPlotter
+
+
+class MetricName(StrEnum):
+    TOTAL_ENERGY_CONSUMPTION = "Total energy consumption"
+    TOTAL_WATER_CONSUMPTION = "Total water consumption"
+    DAILY_WATER_CONSUMPTION = "Daily water consumption"
+    MEAN_EFFICIENCY = "Mean efficiency"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Metric:
-    name: str
+    name: MetricName
     value: float
     unit: str | None = None
 
@@ -26,7 +42,7 @@ class Evaluator:
     config: _config.EvalConfig = dataclasses.field(
         default_factory=lambda: _config.EvalConfig()
     )
-    _metrics: list[Metric] = dataclasses.field(default_factory=list)
+    _metrics: dict[MetricName, Metric] = dataclasses.field(default_factory=dict)
 
     @property
     def range(self) -> range:
@@ -35,6 +51,9 @@ class Evaluator:
     @property
     def time_steps(self) -> npt.NDArray[np.int32]:
         return np.array(self.wn_env.recorder.time_step, dtype=np.int32)
+
+    def get_metric(self, metric_name: MetricName) -> float:
+        return self._metrics[metric_name].value
 
     def evaluate_all(self) -> Self:
         self._metrics.clear()
@@ -49,37 +68,40 @@ class Evaluator:
         return self
 
     def display(self) -> Self:
-        for metric in self._metrics:
+        for metric in self._metrics.values():
             metric.display()
         return self
 
     def evaluate_total_energy_consumption(self) -> Self:
-        self._metrics.append(
-            Metric(
-                "Total energy consumption",
-                self._compute_total_energy_consumption(),
-                self.config.energy_unit,
-            )
+        self._metrics[MetricName.TOTAL_ENERGY_CONSUMPTION] = Metric(
+            "Total energy consumption",
+            self._compute_total_energy_consumption(),
+            self.config.energy_unit,
         )
+
         return self
 
     def evaluate_total_water_consumption(self) -> Self:
-        self._metrics.append(
-            Metric(
-                "Total water consumption",
-                self._compute_total_water_consumption(),
-                self.config.water_unit,
-            )
+        self._metrics[MetricName.TOTAL_WATER_CONSUMPTION] = Metric(
+            "Total water consumption",
+            self._compute_total_water_consumption(),
+            self.config.water_unit,
         )
         return self
 
     def evaluate_daily_mean_water_consumption(self) -> Self:
-        self._metrics.append(
-            Metric(
-                "Daily water consumption",
-                self._compute_daily_mean_water_consumption(),
-                self.config.water_unit,
-            )
+        self._metrics[MetricName.DAILY_WATER_CONSUMPTION] = Metric(
+            "Daily water consumption",
+            self._compute_daily_mean_water_consumption(),
+            self.config.water_unit,
+        )
+        return self
+
+    def evaluate_mean_efficiency(self) -> Self:
+        self._metrics[MetricName.MEAN_EFFICIENCY] = Metric(
+            "Mean efficiency",
+            self._compute_mean_efficiency(),
+            None,
         )
         return self
 
@@ -109,21 +131,63 @@ class Evaluator:
         days = self.wn_env.get_total_hours() // 24
         return self._compute_total_water_consumption() / days
 
+    def _compute_mean_efficiency(self) -> np.float32:
+        efficiencies = np.array(
+            [self.wn_env.get_pump_efficiencies(i) for i in self.range]
+        )
+        return efficiencies.mean()
 
-if __name__ == "__main__":
-    import major_minor_wds.common as co
-    import major_minor_wds.config as _config
-    from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
 
-    env_config = _config.EnvConfig.from_json_path(
-        co.CONFIG_DIR / "base_scenario_anytown_modified.json"
+def eval_scenario(
+    run_name: str | None,
+    scenario: Literal["coop", "base"] | None = None,
+    init_tank_levels: list[float] | None = None,
+    store: bool = True,
+    model_name: str | None = None,
+    pump_curve: int | None = None,
+    tank_status: tuple[int, ...] | None = None,
+    display: bool = True,
+    print_reward: bool = True,
+    plot: bool = True,
+) -> tuple[BaseEnv, Evaluator]:
+    if not run_name:
+        # to eval at fixed pump speed
+        model_name = "anytown_modified"
+        env_config = _config.EnvConfig.from_json_path(
+            co.CONFIG_DIR / f"base_scenario_{model_name}.json"
+        )
+    else:
+        restored_policy = utils.restore_policy(run_name)
+        env_config = restored_policy.config["env_config"]
+    env_config.reward.print_reward = print_reward
+    env = (
+        CooperativeScenarioEnv(env_config)
+        if scenario == "coop"
+        else BaseScenarioEnv(env_config)
     )
-    env_config.simulation.stop_time = 24 * 3600
-    env = BaseScenarioEnv(env_config.model_dump())
-    obs, _ = env.reset(options={"init_tank_level_ratios": [0] * 2})
+    options = {"init_tank_level_ratios": init_tank_levels or None}
+    obs, _ = env.reset(options=options, seed=None)
     done = False
+    cumulative_reward = 0
     while not done:
-        action = env.action_space.sample()
-        obs, reward, done, _, info = env.step(action)
-    evaluator = Evaluator(env.wn_env)
-    evaluator.evaluate_all().display()
+        obs = env.flatten_obs(obs)
+        action = restored_policy.compute_single_action(obs, explore=True)
+        minor_action, major_action = action[0]
+        if scenario == "coop":
+            minor_action = clip_action(minor_action, env.action_space[0])
+        action = (minor_action, major_action)
+        if run_name is None:
+            assert pump_curve is not None
+            tank_status = tank_status or (1,) * 2
+            action = ((pump_curve,), tank_status)
+        obs, reward, terminated, truncated, _ = env.step(action)
+        cumulative_reward += reward
+        done = terminated or truncated
+    print(f"Cumulative reward: {cumulative_reward}")
+    if plot:
+        plotter = ResultPlotter(env.wn_env)
+        plotter.plot_all(combined=False, save_dir=co.PLOT_DIR if store else None)
+    evaluator = Evaluator(env.wn_env).evaluate_all()
+    if display:
+        evaluator.display()
+    return env, evaluator

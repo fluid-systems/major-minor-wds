@@ -6,6 +6,7 @@ DATA_DIR = ROOT_DIR / "data"
 NETWORK_DIR = DATA_DIR / "networks"
 CONFIG_DIR = DATA_DIR / "config"
 RESULT_DIR = ROOT_DIR / ".results"
+RESULT_EVAL_DIR = RESULT_DIR / "eval"
 PLOT_DIR = ROOT_DIR / "plots"
 HPC_SCRATCH_DIR = pl.Path("/work/scratch/di91cure")
 HPC_RAY_TEMP_DIR = HPC_SCRATCH_DIR / "ray"

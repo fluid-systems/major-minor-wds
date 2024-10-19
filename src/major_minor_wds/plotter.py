@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import dataclasses
 import datetime
 import math
@@ -19,6 +21,17 @@ import major_minor_wds.pump as _pump
 class PlotConfig:
     style_sheet_path: pl.Path | None = None
     xticks_step_size: int = 24
+
+
+@dataclasses.dataclass
+class ComparePlotter:
+    results_plotter: list[ResultPlotter]
+
+    def plot(self, save_dir: pl.Path | None = None) -> Self:
+        n_rows = 1
+        n_cols = len(self.results_plotter)
+        fig, axs = plt.subplots(n_rows, n_cols, figsize=(5 * n_cols, 4 * n_rows))
+        axs = axs.flatten()
 
 
 @dataclasses.dataclass
