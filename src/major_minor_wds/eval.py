@@ -159,12 +159,12 @@ def eval_scenario(
     else:
         restored_policy = utils.restore_policy(run_name)
         env_config = restored_policy.config["env_config"]
-    env_config.reward.print_reward = print_reward
     env = (
         CooperativeScenarioEnv(env_config)
         if scenario == "coop"
         else BaseScenarioEnv(env_config)
     )
+    env.config.reward.print_reward = print_reward
     options = {"init_tank_level_ratios": init_tank_levels or None}
     obs, _ = env.reset(options=options, seed=None)
     done = False
