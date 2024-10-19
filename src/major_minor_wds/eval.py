@@ -171,12 +171,13 @@ def eval_scenario(
     cumulative_reward = 0
     while not done:
         obs = env.flatten_obs(obs)
-        action = restored_policy.compute_single_action(obs, explore=True)
-        minor_action, major_action = action[0]
-        if scenario == "coop":
-            minor_action = clip_action(minor_action, env.action_space[0])
-        action = (minor_action, major_action)
-        if run_name is None:
+        if run_name:
+            action = restored_policy.compute_single_action(obs, explore=True)[0]
+            if scenario == "coop":
+                minor_action, major_action = action
+                minor_action = clip_action(minor_action, env.action_space[0])
+                action = (minor_action, major_action)
+        else:
             assert pump_curve is not None
             tank_status = tank_status or (1,) * 2
             action = ((pump_curve,), tank_status)
