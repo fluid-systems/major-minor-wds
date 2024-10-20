@@ -913,7 +913,7 @@ class ResultPlotter:
         ax.set_ylabel("STATUS")
         ax.legend()
         if save_dir is not None and not _combined:
-            fig.savefig(save_dir / "tank_filled_ratio.png")
+            fig.savefig(save_dir / "pipe_status.png")
             return self
         if not _combined:
             plt.show()

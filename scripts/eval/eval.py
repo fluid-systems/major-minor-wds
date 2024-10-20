@@ -16,14 +16,26 @@ from major_minor_wds.plotter import ResultPlotter
 @click.argument("scenario", type=click.Choice(["base", "coop"]))
 @click.argument("init_tank_levels", nargs=-1, type=click.FLOAT, required=False)
 @click.option("--store", is_flag=True, help="Store the results in the plot directory.")
+@click.option(
+    "--pickle",
+    type=click.STRING,
+    required=False,
+    default=None,
+    help="Store the raw results in the result eval directory with the specified file name.",
+)
 def main(
-    run_name: str, scenario: str, init_tank_levels: list[float], store: bool
+    run_name: str,
+    scenario: str,
+    init_tank_levels: list[float],
+    store: bool,
+    pickle: str | None,
 ) -> None:
     eval_scenario(
         run_name=run_name,
         scenario=scenario,
         init_tank_levels=init_tank_levels,
         store=store,
+        store_wn_env_file_name=pickle,
     )
 
 
