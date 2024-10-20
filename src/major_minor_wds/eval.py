@@ -42,9 +42,7 @@ class Metric:
 @dataclasses.dataclass(frozen=True, slots=True)
 class Evaluator:
     wn_env: WaterNetworkEnv
-    config: _config.EvalConfig = dataclasses.field(
-        default_factory=lambda: _config.EvalConfig()
-    )
+    config: _config.EvalConfig
     _metrics: dict[MetricName, Metric] = dataclasses.field(default_factory=dict)
 
     @property
@@ -188,6 +186,7 @@ def eval_scenario(
     if isinstance(env, BaseScenarioEnv):
         env.config.agents.minor_agent.actions.deterministic = deterministic_demand
     env.config.reward.print_reward = print_reward
+    env.config.simulation.stop_time = 3600
     options = {"init_tank_level_ratios": init_tank_levels or None}
     obs, _ = env.reset(options=options, seed=None)
     done = False
@@ -212,11 +211,22 @@ def eval_scenario(
     if plot:
         plotter = ResultPlotter(env.wn_env)
         plotter.plot_all(combined=False, save_dir=co.PLOT_DIR if store else None)
-    evaluator = Evaluator(env.wn_env).evaluate_all()
+    evaluator = Evaluator(env.wn_env, _config.EvalConfig()).evaluate_all()
     if display:
         evaluator.display()
     if store_wn_env_file_name is not None:
         store_wn_env_path = co.RESULT_EVAL_DIR / store_wn_env_file_name
         with store_wn_env_path.open("wb") as f:
+            # the simulator object cannot be pickled so we set it to None
+            env.wn_env.simulator = None
             pickle.dump(env.wn_env, f)
     return env, evaluator
+
+
+if __name__ == "__main__":
+    eval_scenario(
+        run_name=None,
+        pump_curve=(2,),
+        tank_status=(1, 1),
+        store_wn_env_file_name="foo.pkl",
+    )

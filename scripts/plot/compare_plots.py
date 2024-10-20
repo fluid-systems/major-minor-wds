@@ -21,8 +21,8 @@ def compare_plot(name: str):
     for i, path in enumerate(PATHS):
         wn_env: WaterNetworkEnv = pickle.load(path.open("rb"))
         getattr(ResultPlotter(wn_env), f"plot_{name}")(ax=axs[i])
-
-    fig.savefig(co.PLOT_DIR / f"{name}_compare.png")
+    plt.show()
+    # fig.savefig(co.PLOT_DIR / f"{name}_compare.png")
 
 
 compare_plot("pump_curves_with_op")
