@@ -18,6 +18,7 @@ for i, init_levels in enumerate(tqdm.tqdm(init_levels_combinations)):
     _, metric = eval_scenario(
         run_name=None,
         init_tank_levels=init_levels,
+        pump_curve=3,
         store=False,
         plot=False,
         print_reward=False,
