@@ -186,7 +186,6 @@ def eval_scenario(
     if isinstance(env, BaseScenarioEnv):
         env.config.agents.minor_agent.actions.deterministic = deterministic_demand
     env.config.reward.print_reward = print_reward
-    env.config.simulation.stop_time = 3600
     options = {"init_tank_level_ratios": init_tank_levels or None}
     obs, _ = env.reset(options=options, seed=None)
     done = False
