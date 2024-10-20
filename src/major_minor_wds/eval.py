@@ -1,4 +1,6 @@
 import dataclasses
+import pickle
+import pathlib as pl
 from enum import StrEnum
 from typing import Literal, Self
 
@@ -23,6 +25,7 @@ class MetricName(StrEnum):
     TOTAL_WATER_CONSUMPTION = "Total water consumption"
     DAILY_WATER_CONSUMPTION = "Daily water consumption"
     MEAN_EFFICIENCY = "Mean efficiency"
+    MEAN_POWER_CONSUMPTION = "Mean power consumption"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -105,6 +108,22 @@ class Evaluator:
         )
         return self
 
+    def evaluate_mean_power_consumption(self) -> Self:
+        self._metrics[MetricName.MEAN_POWER_CONSUMPTION] = Metric(
+            "Mean power consumption",
+            self._compute_mean_power_consumption(),
+            self.config.power_unit,
+        )
+        return self
+
+    def _compute_mean_power_consumption(self) -> np.float32:
+        power_consumptions = np.array(
+            [self.wn_env.get_pump_power_consumptions(i) for i in self.range]
+        )
+        return (
+            power_consumptions.mean() * co.POWER_UNIT_TO_FACTOR[self.config.power_unit]
+        )
+
     def _compute_total_energy_consumption(self) -> np.float32:
         power_consumptions = np.array(
             [self.wn_env.get_pump_power_consumptions(i) for i in self.range]
@@ -144,11 +163,13 @@ def eval_scenario(
     init_tank_levels: list[float] | None = None,
     store: bool = True,
     model_name: str | None = None,
-    pump_curve: int | None = None,
+    pump_curve: tuple[int, ...] | None = None,
     tank_status: tuple[int, ...] | None = None,
     display: bool = True,
     print_reward: bool = True,
     plot: bool = True,
+    store_wn_env_file_name: str | None = None,
+    deterministic_demand: bool = True,
 ) -> tuple[BaseEnv, Evaluator]:
     if not run_name:
         # to eval at fixed pump speed
@@ -164,6 +185,8 @@ def eval_scenario(
         if scenario == "coop"
         else BaseScenarioEnv(env_config)
     )
+    if isinstance(env, BaseScenarioEnv):
+        env.config.agents.minor_agent.actions.deterministic = deterministic_demand
     env.config.reward.print_reward = print_reward
     options = {"init_tank_level_ratios": init_tank_levels or None}
     obs, _ = env.reset(options=options, seed=None)
@@ -179,8 +202,9 @@ def eval_scenario(
                 action = (minor_action, major_action)
         else:
             assert pump_curve is not None
-            tank_status = tank_status or (1,) * 2
-            action = ((pump_curve,), tank_status)
+            n_tank = len(env.wn_env.tanks)
+            tank_status = tank_status or (1,) * n_tank
+            action = (pump_curve, tank_status)
         obs, reward, terminated, truncated, _ = env.step(action)
         cumulative_reward += reward
         done = terminated or truncated
@@ -191,4 +215,8 @@ def eval_scenario(
     evaluator = Evaluator(env.wn_env).evaluate_all()
     if display:
         evaluator.display()
+    if store_wn_env_file_name is not None:
+        store_wn_env_path = co.RESULT_EVAL_DIR / store_wn_env_file_name
+        with store_wn_env_path.open("wb") as f:
+            pickle.dump(env.wn_env, f)
     return env, evaluator

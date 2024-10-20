@@ -33,3 +33,10 @@ WATER_UNIT_TO_FACTOR: dict[str, float] = {
     "l": 1e3,
     "m3": 1,
 }
+
+POWER_UNIT_TO_FACTOR: dict[str, float] = {
+    "W": 1,
+    "kW": 1 / 1e3,
+    "MW": 1 / 1e6,
+    "GW": 1 / 1e9,
+}

@@ -13,6 +13,7 @@ size_2 = len(tank_2_init_levels)
 init_levels_combinations = itertools.product(tank_1_init_levels, tank_2_init_levels)
 
 efficiencies = np.zeros((size_1 * size_2, 1))
+power = np.zeros((size_1 * size_2, 1))
 for i, init_levels in enumerate(tqdm.tqdm(init_levels_combinations)):
     _, metric = eval_scenario(
         run_name=None,
@@ -23,9 +24,18 @@ for i, init_levels in enumerate(tqdm.tqdm(init_levels_combinations)):
         print_reward=False,
     )
     efficiencies[i] = metric.get_metric(MetricName.MEAN_EFFICIENCY)
+    power[i] = metric.get_metric(MetricName.MEAN_POWER_CONSUMPTION)
 efficiencies = efficiencies.reshape(size_1, size_2)
+power = power.reshape(size_1, size_2)
+
 np.savetxt(
     co.RESULT_EVAL_DIR / "eff_diff_init_tank_levels_fixed_speed.csv",
     efficiencies,
+    delimiter=",",
+)
+
+np.savetxt(
+    co.RESULT_EVAL_DIR / "power_diff_init_tank_levels_fixed_speed.csv",
+    power,
     delimiter=",",
 )

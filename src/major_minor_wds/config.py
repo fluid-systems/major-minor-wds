@@ -611,3 +611,4 @@ class TrainConfig(BaseConfig):
 class EvalConfig(BaseConfig):
     energy_unit: str = "kWh"
     water_unit: str = "m3"
+    power_unit: str = "kW"
