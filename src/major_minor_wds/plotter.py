@@ -76,6 +76,7 @@ class ResultPlotter:
         tank_names: list[str] | None = None,
         ax: plt.Axes | None = None,
         save_dir: pl.Path | None = None,
+        **kwargs,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -120,6 +121,7 @@ class ResultPlotter:
         tank_names: list[str] | None = None,
         ax: plt.Axes | None = None,
         save_dir: pl.Path | None = None,
+        **kwargs,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -160,6 +162,7 @@ class ResultPlotter:
         pump_name: list[str] | None = None,
         ax: plt.Axes | None = None,
         save_dir: pl.Path | None = None,
+        **kwargs,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -204,6 +207,7 @@ class ResultPlotter:
         ax: plt.Axes | None = None,
         save_dir: pl.Path | None = None,
         title: str | None = None,
+        **kwargs,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -265,6 +269,7 @@ class ResultPlotter:
         ax: plt.Axes | None = None,
         save_dir: pl.Path | None = None,
         title: str | None = None,
+        **kwargs,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -312,6 +317,7 @@ class ResultPlotter:
         pump_names: list[str] | None = None,
         ax: plt.Axes | None = None,
         save_dir: pl.Path | None = None,
+        **kwargs,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -354,6 +360,7 @@ class ResultPlotter:
         pump_names: list[str] | None = None,
         ax: plt.Axes | None = None,
         save_dir: pl.Path | None = None,
+        **kwargs,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -397,6 +404,7 @@ class ResultPlotter:
         ax: plt.Axes | None = None,
         save_dir: pl.Path | None = None,
         title: str | None = None,
+        **kwargs,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -433,6 +441,7 @@ class ResultPlotter:
         pump_names: list[str] | None = None,
         ax: plt.Axes | None = None,
         save_dir: pl.Path | None = None,
+        **kwargs,
     ) -> Self:
         _combined = ax is not None
         if ax is None:
@@ -441,9 +450,9 @@ class ResultPlotter:
             fig = ax.figure
 
         pumps = self._get_pumps(pump_names)
-        colors = self._get_colors(len(pumps))
+        # colors = self._get_colors(len(pumps))
         for pump in pumps:
-            color = next(colors)
+            # color = next(colors)
             power_consumption = [
                 self.wn_env.get_pump_power_consumption(pump, i) / 1000
                 for i in range(self.len_results)
@@ -452,7 +461,7 @@ class ResultPlotter:
                 self.wn_env.recorder.hours_timestamps,
                 power_consumption,
                 drawstyle="steps-pre",
-                c=color,
+                **kwargs,
             )
         ax.set_xticks(
             range(
@@ -605,7 +614,10 @@ class ResultPlotter:
         return self
 
     def plot_aggregate_demand(
-        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+        self,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+        **kwargs,
     ) -> Self:
         _combined = ax is not None
         if ax is None:

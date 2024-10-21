@@ -1,26 +1,35 @@
 import pickle
 
 import matplotlib.pyplot as plt
-import numpy as np
 
 import major_minor_wds.common as co
 from major_minor_wds.environment.wn_env import WaterNetworkEnv
 from major_minor_wds.plotter import ResultPlotter
 
 PATHS = [
-    co.RESULT_EVAL_DIR / "results_fixed_speed.pkl",
-    co.RESULT_EVAL_DIR / "results_base_scenario.pkl",
-    co.RESULT_EVAL_DIR / "results_coop_scenario.pkl",
+    co.RESULT_EVAL_DIR / "fixed.pkl",
+    co.RESULT_EVAL_DIR / "base.pkl",
+    co.RESULT_EVAL_DIR / "coop.pkl",
 ]
 N_PLOTS = len(PATHS)
+MARKERS = ["-.", "--", ":"]
+GREYS = ["0.2", "0.5", "0.8"]
 
 
-def compare_plot(name: str):
-    fig, axs = plt.subplots(ncols=N_PLOTS, figsize=(10, 4))
+def compare_plot(name: str, single_plot: bool = False):
+    n_plots = 1 if single_plot else N_PLOTS
+    fig, axs = plt.subplots(ncols=n_plots)
 
     for i, path in enumerate(PATHS):
         wn_env: WaterNetworkEnv = pickle.load(path.open("rb"))
-        getattr(ResultPlotter(wn_env), f"plot_{name}")(ax=axs[i])
+        getattr(
+            ResultPlotter(wn_env, style_sheet_path=co.DATA_DIR / "plot.mplstyle"),
+            f"plot_{name}",
+        )(
+            ax=axs if single_plot else axs[i],
+            linestyle=MARKERS[i] if single_plot else None,
+            c=GREYS[i] if single_plot else None,
+        )
     plt.show()
     # fig.savefig(co.PLOT_DIR / f"{name}_compare.png")
 
@@ -28,3 +37,5 @@ def compare_plot(name: str):
 compare_plot("pump_curves_with_op")
 compare_plot("power_consumption")
 compare_plot("tank_filled_ratio")
+compare_plot("pump_efficiency")
+compare_plot("aggregate_demand")
