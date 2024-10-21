@@ -115,8 +115,9 @@ class Evaluator:
         return self
 
     def _compute_mean_power_consumption(self) -> np.float32:
+        # first element is only the initial value, therefore we skip it
         power_consumptions = np.array(
-            [self.wn_env.get_pump_power_consumptions(i) for i in self.range]
+            [self.wn_env.get_pump_power_consumptions(i) for i in self.range][1:]
         )
         return (
             power_consumptions.mean() * co.POWER_UNIT_TO_FACTOR[self.config.power_unit]
@@ -150,7 +151,7 @@ class Evaluator:
 
     def _compute_mean_efficiency(self) -> np.float32:
         efficiencies = np.array(
-            [self.wn_env.get_pump_efficiencies(i) for i in self.range]
+            [self.wn_env.get_pump_efficiencies(i) for i in self.range][1:]
         )
         return efficiencies.mean()
 
@@ -226,6 +227,8 @@ if __name__ == "__main__":
     eval_scenario(
         run_name=None,
         pump_curve=(2,),
+        init_tank_levels=[1.0, 1.0],
         tank_status=(1, 1),
-        store_wn_env_file_name="foo.pkl",
+        store_wn_env_file_name="fixed.pkl",
+        plot=False,
     )
