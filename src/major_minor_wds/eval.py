@@ -13,6 +13,7 @@ import major_minor_wds.config as _config
 import major_minor_wds.utils as utils
 from major_minor_wds.environment.base_env import BaseEnv
 from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
+from major_minor_wds.environment.simple_control_env import SimpleControlEnv
 from major_minor_wds.environment.cooperative_scenario_env_v2 import (
     CooperativeScenarioEnv,
 )
@@ -157,33 +158,32 @@ class Evaluator:
 
 
 def eval_scenario(
-    run_name: str | None,
-    scenario: Literal["coop", "base"] | None = None,
+    scenario: Literal["coop", "base", "simple"],
+    run_name: str | None = None,
     init_tank_levels: list[float] | None = None,
-    store: bool = True,
+    store: bool = False,
     model_name: str | None = None,
-    pump_curve: tuple[int, ...] | None = None,
-    tank_status: tuple[int, ...] | None = None,
     display: bool = True,
     print_reward: bool = True,
     plot: bool = True,
     store_wn_env_file_name: str | None = None,
     deterministic_demand: bool = True,
 ) -> tuple[BaseEnv, Evaluator]:
-    if not run_name:
-        # to eval at fixed pump speed
-        model_name = "anytown_modified"
-        env_config = _config.EnvConfig.from_json_path(
-            co.CONFIG_DIR / f"base_scenario_{model_name}.json"
-        ).model_dump()
-    else:
-        restored_policy = utils.restore_policy(run_name)
-        env_config = restored_policy.config["env_config"]
-    env = (
-        CooperativeScenarioEnv(env_config)
-        if scenario == "coop"
-        else BaseScenarioEnv(env_config)
-    )
+    match scenario:
+        case "coop" | "base":
+            restored_policy = utils.restore_policy(run_name)
+            env_config = restored_policy.config["env_config"]
+            env = (
+                CooperativeScenarioEnv(env_config)
+                if scenario == "coop"
+                else BaseScenarioEnv(env_config)
+            )
+        case "simple":
+            model_name = "anytown_modified"
+            env_config = _config.EnvConfig.from_json_path(
+                co.CONFIG_DIR / f"base_scenario_{model_name}.json"
+            ).model_dump()
+            env = SimpleControlEnv(env_config, high_curve=3, low_curve=1)
     if isinstance(env, BaseScenarioEnv):
         env.config.agents.minor_agent.actions.deterministic = deterministic_demand
     env.config.reward.print_reward = print_reward
@@ -192,23 +192,19 @@ def eval_scenario(
     done = False
     cumulative_reward = 0
     while not done:
-        obs = env.flatten_obs(obs)
-        if run_name:
+        action = None
+        if scenario in ("coop", "base"):
+            obs = env.flatten_obs(obs)
             action = restored_policy.compute_single_action(obs, explore=True)[0]
-            if scenario == "coop":
-                minor_action, major_action = action
-                minor_action = clip_action(minor_action, env.action_space[0])
-                action = (minor_action, major_action)
-        else:
-            assert pump_curve is not None
-            n_tank = len(env.wn_env.tanks)
-            tank_status = tank_status or (1,) * n_tank
-            action = (pump_curve, tank_status)
+        if scenario == "coop":
+            minor_action, major_action = action
+            minor_action = clip_action(minor_action, env.action_space[0])
+            action = (minor_action, major_action)
         obs, reward, terminated, truncated, _ = env.step(action)
         cumulative_reward += reward
         done = terminated or truncated
     print(f"Cumulative reward: {cumulative_reward}")
-    if plot:
+    if plot or store:
         plotter = ResultPlotter(env.wn_env)
         plotter.plot_all(combined=False, save_dir=co.PLOT_DIR if store else None)
     evaluator = Evaluator(env.wn_env, _config.EvalConfig()).evaluate_all()
@@ -225,10 +221,8 @@ def eval_scenario(
 
 if __name__ == "__main__":
     eval_scenario(
-        run_name=None,
-        pump_curve=(2,),
+        scenario="simple",
         init_tank_levels=[1.0, 1.0],
-        tank_status=(1, 1),
-        store_wn_env_file_name="fixed.pkl",
-        plot=False,
+        store_wn_env_file_name="simple.pkl",
+        plot=True,
     )

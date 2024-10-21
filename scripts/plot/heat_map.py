@@ -20,11 +20,18 @@ from matplotlib.gridspec import GridSpec
 from matplotlib import pyplot as plt
 
 
-plt.style.use(co.DATA_DIR / "plot.mplstyle")
+# plt.style.use(co.DATA_DIR / "plot.mplstyle")
 
-arr1 = np.random.rand(11, 11)
-arr2 = np.random.rand(11, 11)
-arr3 = np.random.rand(11, 11)
+
+arr1 = np.loadtxt(
+    co.RESULT_EVAL_DIR / "eff_diff_init_tank_levels_coop.csv", delimiter=","
+)
+arr2 = np.loadtxt(
+    co.RESULT_EVAL_DIR / "eff_diff_init_tank_levels_coop.csv", delimiter=","
+)
+arr3 = np.loadtxt(
+    co.RESULT_EVAL_DIR / "eff_diff_init_tank_levels_coop.csv", delimiter=","
+)
 
 
 fig = plt.figure(figsize=(10, 4))
@@ -47,9 +54,6 @@ im3 = ax3.imshow(arr3, cmap="Greys", origin="lower", vmin=vmin, vmax=vmax)
 
 cbar_ax = fig.add_subplot(gs[3])
 cbar = fig.colorbar(im3, cax=cbar_ax)
-
-
-cbar.ax.set_aspect(20)
 
 
 plt.tight_layout()

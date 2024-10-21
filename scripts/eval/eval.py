@@ -1,14 +1,6 @@
 import click
-from ray.rllib.utils.spaces.space_utils import clip_action
 
-import major_minor_wds.common as co
-import major_minor_wds.utils as utils
-from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
-from major_minor_wds.environment.cooperative_scenario_env_v2 import (
-    CooperativeScenarioEnv,
-)
 from major_minor_wds.eval import eval_scenario
-from major_minor_wds.plotter import ResultPlotter
 
 
 @click.command(help="Evaluate the best policy of a given experiment.")
