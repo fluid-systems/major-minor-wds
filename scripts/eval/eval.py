@@ -13,12 +13,14 @@ from major_minor_wds.eval import eval_scenario
     is_flag=True,
     help="Store the raw results in the result eval directory.",
 )
+@click.option("--outage", default=None, type=int, help="Outage config.")
 def main(
     run_name: str,
     scenario: str,
     init_tank_levels: list[float],
     store: bool,
     pickle: bool,
+    outage: int | None,
 ) -> None:
     store_wn_env_file_name = f"{scenario}.pkl" if pickle else None
     eval_scenario(
@@ -27,6 +29,8 @@ def main(
         init_tank_levels=init_tank_levels,
         store=store,
         store_wn_env_file_name=store_wn_env_file_name,
+        outage=outage is not None,
+        start_time=outage,
     )
 
 

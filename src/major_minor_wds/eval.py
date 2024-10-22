@@ -168,6 +168,8 @@ def eval_scenario(
     plot: bool = True,
     store_wn_env_file_name: str | None = None,
     deterministic_demand: bool = True,
+    outage: bool = False,
+    start_time: int | None = None,
     seed: int | None = None,
 ) -> tuple[BaseEnv, Evaluator]:
     match scenario:
@@ -188,6 +190,19 @@ def eval_scenario(
     if isinstance(env, BaseScenarioEnv):
         env.config.agents.minor_agent.actions.deterministic = deterministic_demand
     env.config.reward.print_reward = print_reward
+    if outage:
+        outage_config = _config.OutageConfig(
+            active=True,
+            pump_outages=[
+                _config.PumpOutageConfig(
+                    event_type=_config.OutageEventType.ONCE,
+                    start_time=start_time,
+                    pump_name="82",
+                    max_curve=1,
+                )
+            ],
+        )
+        env.wn_env.outage_config = outage_config
     options = {"init_tank_level_ratios": init_tank_levels or None}
     obs, _ = env.reset(options=options, seed=None)
     done = False
