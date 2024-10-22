@@ -24,6 +24,7 @@ from matplotlib import pyplot as plt
 # plt.style.use(co.DATA_DIR / "plot.mplstyle")
 
 
+SCENARIOS = ["simple", "coop"]
 SCENARIOS = ["simple", "base", "coop"]
 
 
@@ -50,7 +51,7 @@ def plot_heat_map(metric: MetricName) -> None:
 
     cbar_ax = fig.add_subplot(gs[3])
     cbar = fig.colorbar(im, cax=cbar_ax)
-
+    plt.title(metric)
     plt.tight_layout()
     plt.show()
 

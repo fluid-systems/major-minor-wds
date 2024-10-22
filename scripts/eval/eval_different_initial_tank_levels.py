@@ -15,7 +15,7 @@ def compute_heat_map(exp_name: str, scenario: str) -> None:
     init_levels_combinations = itertools.product(tank_1_init_levels, tank_2_init_levels)
 
     n_metric = len(MetricName)
-    metrics = [np.zeros((size_1, size_2)) for _ in range(n_metric)]
+    metrics = [np.zeros((size_1 * size_2,)) for _ in range(n_metric)]
     np.random.seed(41)
     for i, init_levels in enumerate(
         tqdm.tqdm(init_levels_combinations, total=size_1 * size_2)

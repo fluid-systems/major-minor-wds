@@ -1,6 +1,6 @@
 import dataclasses
-import pickle
 import pathlib as pl
+import pickle
 from enum import StrEnum
 from typing import Literal, Self
 
@@ -13,10 +13,10 @@ import major_minor_wds.config as _config
 import major_minor_wds.utils as utils
 from major_minor_wds.environment.base_env import BaseEnv
 from major_minor_wds.environment.base_scenario_env import BaseScenarioEnv
-from major_minor_wds.environment.simple_control_env import SimpleControlEnv
 from major_minor_wds.environment.cooperative_scenario_env_v2 import (
     CooperativeScenarioEnv,
 )
+from major_minor_wds.environment.simple_control_env import SimpleControlEnv
 from major_minor_wds.environment.wn_env import WaterNetworkEnv
 from major_minor_wds.plotter import ResultPlotter
 
@@ -82,13 +82,13 @@ class Evaluator:
 
     def evaluate_cumulative_reward(self) -> Self:
         self._metrics[MetricName.CUMULATIVE_REWARD] = Metric(
-            "Cumulative reward", self.cumulative_reward, None
+            MetricName.CUMULATIVE_REWARD, self.cumulative_reward, None
         )
         return self
 
     def evaluate_total_energy_consumption(self) -> Self:
         self._metrics[MetricName.TOTAL_ENERGY_CONSUMPTION] = Metric(
-            "Total energy consumption",
+            MetricName.TOTAL_ENERGY_CONSUMPTION,
             self._compute_total_energy_consumption(),
             self.config.energy_unit,
         )
@@ -97,7 +97,7 @@ class Evaluator:
 
     def evaluate_total_water_consumption(self) -> Self:
         self._metrics[MetricName.TOTAL_WATER_CONSUMPTION] = Metric(
-            "Total water consumption",
+            MetricName.TOTAL_WATER_CONSUMPTION,
             self._compute_total_water_consumption(),
             self.config.water_unit,
         )
@@ -105,7 +105,7 @@ class Evaluator:
 
     def evaluate_daily_mean_water_consumption(self) -> Self:
         self._metrics[MetricName.DAILY_WATER_CONSUMPTION] = Metric(
-            "Daily water consumption",
+            MetricName.DAILY_WATER_CONSUMPTION,
             self._compute_daily_mean_water_consumption(),
             self.config.water_unit,
         )
@@ -113,7 +113,7 @@ class Evaluator:
 
     def evaluate_mean_efficiency(self) -> Self:
         self._metrics[MetricName.MEAN_EFFICIENCY] = Metric(
-            "Mean efficiency",
+            MetricName.MEAN_EFFICIENCY,
             self._compute_mean_efficiency(),
             None,
         )
@@ -121,7 +121,7 @@ class Evaluator:
 
     def evaluate_mean_power_consumption(self) -> Self:
         self._metrics[MetricName.MEAN_POWER_CONSUMPTION] = Metric(
-            "Mean power consumption",
+            MetricName.MEAN_POWER_CONSUMPTION,
             self._compute_mean_power_consumption(),
             self.config.power_unit,
         )

@@ -5,7 +5,7 @@ from major_minor_wds.eval import eval_scenario
 
 @click.command(help="Evaluate the best policy of a given experiment.")
 @click.argument("run_name", type=click.STRING)
-@click.argument("scenario", type=click.Choice(["base", "coop"]))
+@click.argument("scenario", type=click.Choice(["base", "coop", "simple"]))
 @click.argument("init_tank_levels", nargs=-1, type=click.FLOAT, required=False)
 @click.option("--store", is_flag=True, help="Store the results in the plot directory.")
 @click.option(
