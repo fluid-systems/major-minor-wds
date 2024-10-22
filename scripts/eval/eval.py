@@ -31,6 +31,7 @@ def main(
         store_wn_env_file_name=store_wn_env_file_name,
         outage=outage is not None,
         start_time=outage,
+        exclude_water_deviation_cost=True,
     )
 
 

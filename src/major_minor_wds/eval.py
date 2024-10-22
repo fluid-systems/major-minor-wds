@@ -22,15 +22,16 @@ from major_minor_wds.plotter import ResultPlotter
 
 
 class MetricName(StrEnum):
-    TOTAL_ENERGY_CONSUMPTION = "Total energy consumption"
-    TOTAL_WATER_CONSUMPTION = "Total water consumption"
-    DAILY_WATER_CONSUMPTION = "Daily water consumption"
-    MEAN_EFFICIENCY = "Mean efficiency"
-    MEAN_POWER_CONSUMPTION = "Mean power consumption"
-    PUMP_SWITCHES = "Pump switches"
-    TANK_SWITCHES = "Tank switches"
-    DEMAND_MET = "Demand met"
-    FAIRNESS = "Fairness"
+    TOTAL_ENERGY_CONSUMPTION = "total_energy_consumption"
+    TOTAL_WATER_CONSUMPTION = "total_water_consumption"
+    DAILY_WATER_CONSUMPTION = "daily_water_consumption"
+    MEAN_EFFICIENCY = "mean_efficiency"
+    MEAN_POWER_CONSUMPTION = "mean_power_consumption"
+    # PUMP_SWITCHES = "pump_switches"
+    # TANK_SWITCHES = "tank_switches"
+    # DEMAND_MET = "demand_met"
+    # FAIRNESS = "fairness"
+    CUMULATIVE_REWARD = "cumulative_reward"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -48,6 +49,7 @@ class Metric:
 class Evaluator:
     wn_env: WaterNetworkEnv
     config: _config.EvalConfig
+    cumulative_reward: float
     _metrics: dict[MetricName, Metric] = dataclasses.field(default_factory=dict)
 
     @property
@@ -76,6 +78,12 @@ class Evaluator:
     def display(self) -> Self:
         for metric in self._metrics.values():
             metric.display()
+        return self
+
+    def evaluate_cumulative_reward(self) -> Self:
+        self._metrics[MetricName.CUMULATIVE_REWARD] = Metric(
+            "Cumulative reward", self.cumulative_reward, None
+        )
         return self
 
     def evaluate_total_energy_consumption(self) -> Self:
@@ -175,6 +183,7 @@ def eval_scenario(
     outage: bool = False,
     start_time: int | None = None,
     seed: int | None = None,
+    exclude_water_deviation_cost: bool = False,
 ) -> tuple[BaseEnv, Evaluator]:
     match scenario:
         case "coop" | "base":
@@ -207,6 +216,8 @@ def eval_scenario(
             ],
         )
         env.wn_env.outage_config = outage_config
+    if exclude_water_deviation_cost:
+        env.config.reward.usage_cost_factor = 0
     options = {"init_tank_level_ratios": init_tank_levels or None}
     obs, _ = env.reset(options=options, seed=None)
     done = False
@@ -227,7 +238,9 @@ def eval_scenario(
     if plot or store:
         plotter = ResultPlotter(env.wn_env)
         plotter.plot_all(combined=False, save_dir=co.PLOT_DIR if store else None)
-    evaluator = Evaluator(env.wn_env, _config.EvalConfig()).evaluate_all()
+    evaluator = Evaluator(
+        env.wn_env, _config.EvalConfig(), cumulative_reward=cumulative_reward
+    ).evaluate_all()
     if display:
         evaluator.display()
     if store_wn_env_file_name is not None:

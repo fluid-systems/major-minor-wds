@@ -6,6 +6,7 @@ import major_minor_wds.config as _config
 from major_minor_wds.pump import Pump
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from matplotlib.gridspec import GridSpec
+from major_minor_wds.eval import MetricName
 
 # matplotlib.use("pgf")
 # matplotlib.rcParams.update(
@@ -23,23 +24,21 @@ from matplotlib import pyplot as plt
 # plt.style.use(co.DATA_DIR / "plot.mplstyle")
 
 
-TYPE = ["eff", "power", "water_consumption"]
-
 SCENARIOS = ["simple", "base", "coop"]
 
 
-def plot_heat_map(typ: str) -> None:
+def plot_heat_map(metric: MetricName) -> None:
     v_min = np.inf
     v_max = -np.inf
     data = []
     for scenario in SCENARIOS:
         arr = np.loadtxt(
-            co.RESULT_EVAL_DIR / f"{typ}_diff_init_tank_levels_{scenario}.csv",
+            co.RESULT_EVAL_DIR / f"{metric}_diff_init_tank_levels_{scenario}.csv",
             delimiter=",",
         )
         v_min = min(arr.min(), v_min)
         v_max = max(arr.max(), v_max)
-        print(f"Mean {typ} {scenario}: {arr.mean()}")
+        print(f"Mean {metric} {scenario}: {arr.mean()}")
         data.append(arr)
 
     fig = plt.figure(figsize=(10, 4))
@@ -56,5 +55,5 @@ def plot_heat_map(typ: str) -> None:
     plt.show()
 
 
-for typ in TYPE:
-    plot_heat_map(typ)
+for metric in MetricName:
+    plot_heat_map(metric)

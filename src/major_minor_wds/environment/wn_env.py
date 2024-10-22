@@ -124,18 +124,22 @@ class Recorder:
 
 @dataclasses.dataclass
 class WaterNetworkEnv:
-    wn: wntr.network.WaterNetworkModel
-    simulator: wntr.sim.WNTRSimulator
-    pumps: dict[str, _pump.Pump]
-    tank_pipes: list[wntr.network.elements.Pipe]
-    tanks: list[wntr.network.elements.Tank]
-    junctions: list[wntr.network.Junction]
-    junction_agent_slice_mapping: dict[str, tuple[int, int]]
-    recorder: Recorder
+    wn: wntr.network.WaterNetworkModel = dataclasses.field(repr=False)
+    simulator: wntr.sim.WNTRSimulator = dataclasses.field(repr=False)
+    pumps: dict[str, _pump.Pump] = dataclasses.field(repr=False)
+    tank_pipes: list[wntr.network.elements.Pipe] = dataclasses.field(repr=False)
+    tanks: list[wntr.network.elements.Tank] = dataclasses.field(repr=False)
+    junctions: list[wntr.network.Junction] = dataclasses.field(repr=False)
+    junction_agent_slice_mapping: dict[str, tuple[int, int]] = dataclasses.field(
+        repr=False
+    )
+    recorder: Recorder = dataclasses.field(repr=False)
     time: int = 0
     log_step: int = 0
-    outage_config: _config.OutageConfig | None = None
-    track_agent: list[int] | None = None
+    outage_config: _config.OutageConfig | None = dataclasses.field(
+        repr=False, default=None
+    )
+    track_agent: list[int] | None = dataclasses.field(repr=False, default=None)
 
     @classmethod
     def from_file(
