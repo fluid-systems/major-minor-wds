@@ -168,6 +168,7 @@ def eval_scenario(
     plot: bool = True,
     store_wn_env_file_name: str | None = None,
     deterministic_demand: bool = True,
+    seed: int | None = None,
 ) -> tuple[BaseEnv, Evaluator]:
     match scenario:
         case "coop" | "base":
@@ -195,7 +196,7 @@ def eval_scenario(
         action = None
         if scenario in ("coop", "base"):
             obs = env.flatten_obs(obs)
-            action = restored_policy.compute_single_action(obs, explore=True)[0]
+            action = restored_policy.compute_single_action(obs, explore=False)[0]
         if scenario == "coop":
             minor_action, major_action = action
             minor_action = clip_action(minor_action, env.action_space[0])
