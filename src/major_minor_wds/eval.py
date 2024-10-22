@@ -27,12 +27,16 @@ class MetricName(StrEnum):
     DAILY_WATER_CONSUMPTION = "Daily water consumption"
     MEAN_EFFICIENCY = "Mean efficiency"
     MEAN_POWER_CONSUMPTION = "Mean power consumption"
+    PUMP_SWITCHES = "Pump switches"
+    TANK_SWITCHES = "Tank switches"
+    DEMAND_MET = "Demand met"
+    FAIRNESS = "Fairness"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Metric:
     name: MetricName
-    value: float
+    value: float | bool
     unit: str | None = None
 
     def display(self) -> Self:

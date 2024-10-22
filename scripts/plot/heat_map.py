@@ -23,38 +23,38 @@ from matplotlib import pyplot as plt
 # plt.style.use(co.DATA_DIR / "plot.mplstyle")
 
 
-arr1 = np.loadtxt(
-    co.RESULT_EVAL_DIR / "eff_diff_init_tank_levels_coop.csv", delimiter=","
-)
-arr2 = np.loadtxt(
-    co.RESULT_EVAL_DIR / "eff_diff_init_tank_levels_coop.csv", delimiter=","
-)
-arr3 = np.loadtxt(
-    co.RESULT_EVAL_DIR / "eff_diff_init_tank_levels_coop.csv", delimiter=","
-)
+TYPE = ["eff", "power", "water_consumption"]
+
+SCENARIOS = ["simple", "base", "coop"]
 
 
-fig = plt.figure(figsize=(10, 4))
-gs = GridSpec(1, 4, width_ratios=[1, 1, 1, 0.05], wspace=0.3)
+def plot_heat_map(typ: str) -> None:
+    v_min = np.inf
+    v_max = -np.inf
+    data = []
+    for scenario in SCENARIOS:
+        arr = np.loadtxt(
+            co.RESULT_EVAL_DIR / f"{typ}_diff_init_tank_levels_{scenario}.csv",
+            delimiter=",",
+        )
+        v_min = min(arr.min(), v_min)
+        v_max = max(arr.max(), v_max)
+        print(f"Mean {typ} {scenario}: {arr.mean()}")
+        data.append(arr)
+
+    fig = plt.figure(figsize=(10, 4))
+    gs = GridSpec(1, 4, width_ratios=[1, 1, 1, 0.05], wspace=0.3)
+    for i, scenario in enumerate(SCENARIOS):
+        ax = fig.add_subplot(gs[i])
+        im = ax.imshow(data[i], cmap="Greys", origin="lower", vmin=v_min, vmax=v_max)
+        ax.set_title(scenario)
+
+    cbar_ax = fig.add_subplot(gs[3])
+    cbar = fig.colorbar(im, cax=cbar_ax)
+
+    plt.tight_layout()
+    plt.show()
 
 
-ax1 = fig.add_subplot(gs[0])
-ax2 = fig.add_subplot(gs[1])
-ax3 = fig.add_subplot(gs[2])
-
-
-vmin = min(arr1.min(), arr2.min(), arr3.min())
-vmax = max(arr1.max(), arr2.max(), arr3.max())
-
-
-im1 = ax1.imshow(arr1, cmap="Greys", origin="lower", vmin=vmin, vmax=vmax)
-im2 = ax2.imshow(arr2, cmap="Greys", origin="lower", vmin=vmin, vmax=vmax)
-im3 = ax3.imshow(arr3, cmap="Greys", origin="lower", vmin=vmin, vmax=vmax)
-
-
-cbar_ax = fig.add_subplot(gs[3])
-cbar = fig.colorbar(im3, cax=cbar_ax)
-
-
-plt.tight_layout()
-plt.show()
+for typ in TYPE:
+    plot_heat_map(typ)

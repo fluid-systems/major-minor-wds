@@ -45,7 +45,10 @@ class Reward:
         actual_demand: npt.NDArray[np.float32],
         desired_demand: npt.NDArray[np.float32],
     ) -> Self:
-        cost = -(desired_demand.sum() - actual_demand.sum()) / desired_demand.sum()
+        if desired_demand.sum() <= 1e-10:
+            cost = 0
+        else:
+            cost = -(desired_demand.sum() - actual_demand.sum()) / desired_demand.sum()
         self._log.append(f"Aggregated demand cost: {cost:.3f}")
         self._add_cost(cost, self.config.demand_cost_factor)
         return self
