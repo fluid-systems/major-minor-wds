@@ -30,7 +30,11 @@ class DemandPattern:
     def get_demand(self, hours: int) -> float:
         if self.multiplier is None:
             return self.base
-        return self._clip(self.base * self.multiplier[hours])
+        return self._clip(
+            self.base
+            * self.multiplier[hours % len(self.multiplier)]
+            * (1 - 0.019274918691409987)
+        )
 
     def _clip(self, demand: float) -> float:
         return min(max(self.min_demand, demand), self.max_demand)

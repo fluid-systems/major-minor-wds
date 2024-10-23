@@ -1,5 +1,4 @@
 import dataclasses
-import pathlib as pl
 import pickle
 from enum import StrEnum
 from typing import Literal, Self
@@ -27,21 +26,20 @@ class MetricName(StrEnum):
     DAILY_WATER_CONSUMPTION = "daily_water_consumption"
     MEAN_EFFICIENCY = "mean_efficiency"
     MEAN_POWER_CONSUMPTION = "mean_power_consumption"
-    # PUMP_SWITCHES = "pump_switches"
-    # TANK_SWITCHES = "tank_switches"
-    # DEMAND_MET = "demand_met"
-    # FAIRNESS = "fairness"
+    PUMP_SWITCHES = "pump_switches"
+    TANK_SWITCHES = "tank_switches"
     CUMULATIVE_REWARD = "cumulative_reward"
+    DISCOUNTED_REWARD = "discounted_reward"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Metric:
     name: MetricName
-    value: float | bool
+    value: float | bool | int
     unit: str | None = None
 
     def display(self) -> Self:
-        print(f"{self.name}: {self.value} {self.unit if self.unit else ''}")
+        print(f"{self.name}: {self.value:.3f} {self.unit if self.unit else ''}")
         return self
 
 
@@ -49,7 +47,8 @@ class Metric:
 class Evaluator:
     wn_env: WaterNetworkEnv
     config: _config.EvalConfig
-    cumulative_reward: float
+    reward: list[float]
+    gamma: float
     _metrics: dict[MetricName, Metric] = dataclasses.field(default_factory=dict)
 
     @property
@@ -82,7 +81,13 @@ class Evaluator:
 
     def evaluate_cumulative_reward(self) -> Self:
         self._metrics[MetricName.CUMULATIVE_REWARD] = Metric(
-            MetricName.CUMULATIVE_REWARD, self.cumulative_reward, None
+            MetricName.CUMULATIVE_REWARD, self._compute_cumulative_reward(), None
+        )
+        return self
+
+    def evaluate_cost(self) -> Self:
+        self._metrics[MetricName.DISCOUNTED_REWARD] = Metric(
+            MetricName.DISCOUNTED_REWARD, self._compute_discounted_reward(), None
         )
         return self
 
@@ -115,7 +120,7 @@ class Evaluator:
         self._metrics[MetricName.MEAN_EFFICIENCY] = Metric(
             MetricName.MEAN_EFFICIENCY,
             self._compute_mean_efficiency(),
-            None,
+            "%",
         )
         return self
 
@@ -126,6 +131,50 @@ class Evaluator:
             self.config.power_unit,
         )
         return self
+
+    def evaluate_pump_switches(self) -> Self:
+        self._metrics[MetricName.PUMP_SWITCHES] = Metric(
+            MetricName.PUMP_SWITCHES,
+            self._compute_number_of_pump_switches(),
+            None,
+        )
+        return self
+
+    def evaluate_tank_switches(self) -> Self:
+        self._metrics[MetricName.TANK_SWITCHES] = Metric(
+            MetricName.TANK_SWITCHES,
+            self._compute_number_of_tank_switches(),
+            None,
+        )
+
+    def _compute_cumulative_reward(self) -> float:
+        return np.sum(self.reward)
+
+    def _compute_discounted_reward(self) -> float:
+        discounts = np.array([self.gamma**i for i in range(len(self.reward))])
+
+        discounted_rewards = np.array(self.reward) * discounts
+        return np.sum(discounted_rewards)
+
+    def _compute_number_of_tank_switches(self) -> int:
+        total_tank_switches = 0
+        for i, _ in enumerate(self.wn_env.tanks):
+            tank_status = np.array(
+                [self.wn_env.recorder.tank_status[j][i] for j in self.range],
+                dtype=np.int32,
+            )
+            total_tank_switches += (tank_status[1:] != tank_status[:-1]).sum()
+        return int(total_tank_switches)
+
+    def _compute_number_of_pump_switches(self) -> int:
+        total_pump_switches = 0
+        for i, _ in enumerate(self.wn_env.pumps):
+            pump_curves = np.array(
+                [int(self.wn_env.recorder.pump_curve[j][i]) for j in self.range],
+                dtype=np.int32,
+            )
+            total_pump_switches += (pump_curves[1:] != pump_curves[:-1]).sum()
+        return int(total_pump_switches)
 
     def _compute_mean_power_consumption(self) -> np.float32:
         # first element is only the initial value, therefore we skip it
@@ -166,7 +215,7 @@ class Evaluator:
         efficiencies = np.array(
             [self.wn_env.get_pump_efficiencies(i) for i in self.range][1:]
         )
-        return efficiencies.mean()
+        return efficiencies.mean() * 100
 
 
 def eval_scenario(
@@ -183,7 +232,7 @@ def eval_scenario(
     outage: bool = False,
     start_time: int | None = None,
     seed: int | None = None,
-    exclude_water_deviation_cost: bool = False,
+    exclude_water_deviation_cost: bool = True,
 ) -> tuple[BaseEnv, Evaluator]:
     match scenario:
         case "coop" | "base":
@@ -203,6 +252,7 @@ def eval_scenario(
     if isinstance(env, BaseScenarioEnv):
         env.config.agents.minor_agent.actions.deterministic = deterministic_demand
     env.config.reward.print_reward = print_reward
+    env.config.simulation.stop_time = 3600 * 24 * 7
     if outage:
         outage_config = _config.OutageConfig(
             active=True,
@@ -221,7 +271,7 @@ def eval_scenario(
     options = {"init_tank_level_ratios": init_tank_levels or None}
     obs, _ = env.reset(options=options, seed=None)
     done = False
-    cumulative_reward = 0
+    rewards = []
     while not done:
         action = None
         if scenario in ("coop", "base"):
@@ -232,14 +282,17 @@ def eval_scenario(
             minor_action = clip_action(minor_action, env.action_space[0])
             action = (minor_action, major_action)
         obs, reward, terminated, truncated, _ = env.step(action)
-        cumulative_reward += reward
+        rewards.append(reward)
         done = terminated or truncated
-    print(f"Cumulative reward: {cumulative_reward}")
     if plot or store:
-        plotter = ResultPlotter(env.wn_env)
+        plotter = ResultPlotter(env.wn_env, rewards=rewards)
         plotter.plot_all(combined=False, save_dir=co.PLOT_DIR if store else None)
+    gamma = 0.99
     evaluator = Evaluator(
-        env.wn_env, _config.EvalConfig(), cumulative_reward=cumulative_reward
+        env.wn_env,
+        _config.EvalConfig(),
+        reward=rewards,
+        gamma=gamma,
     ).evaluate_all()
     if display:
         evaluator.display()
@@ -253,9 +306,27 @@ def eval_scenario(
 
 
 if __name__ == "__main__":
+    tank_levels = [1.0, 1.0]
     eval_scenario(
         scenario="simple",
-        init_tank_levels=[1.0, 1.0],
+        init_tank_levels=tank_levels,
+        print_reward=False,
+        plot=False,
         store_wn_env_file_name="simple.pkl",
-        plot=True,
+    )
+    eval_scenario(
+        run_name="PPO_2024-10-09_12-17-04",
+        scenario="base",
+        init_tank_levels=tank_levels,
+        print_reward=False,
+        plot=False,
+        store_wn_env_file_name="base.pkl",
+    )
+    eval_scenario(
+        run_name="PPO_2024-10-15_12-00-32",
+        scenario="coop",
+        init_tank_levels=tank_levels,
+        print_reward=False,
+        plot=False,
+        store_wn_env_file_name="coop.pkl",
     )

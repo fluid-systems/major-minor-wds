@@ -7,7 +7,7 @@ from major_minor_wds.environment.wn_env import WaterNetworkEnv
 from major_minor_wds.plotter import ResultPlotter
 
 PATHS = [
-    co.RESULT_EVAL_DIR / "fixed.pkl",
+    co.RESULT_EVAL_DIR / "simple.pkl",
     co.RESULT_EVAL_DIR / "base.pkl",
     co.RESULT_EVAL_DIR / "coop.pkl",
 ]

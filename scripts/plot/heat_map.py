@@ -1,12 +1,7 @@
+import pathlib as pl
+
 import matplotlib
 import numpy as np
-
-import major_minor_wds.common as co
-import major_minor_wds.config as _config
-from major_minor_wds.pump import Pump
-from mpl_toolkits.axes_grid1 import make_axes_locatable
-from matplotlib.gridspec import GridSpec
-from major_minor_wds.eval import MetricName
 
 # matplotlib.use("pgf")
 # matplotlib.rcParams.update(
@@ -19,7 +14,10 @@ from major_minor_wds.eval import MetricName
 # )
 # import matplotlib.lines as mlines
 from matplotlib import pyplot as plt
+from matplotlib.gridspec import GridSpec
 
+import major_minor_wds.common as co
+from major_minor_wds.eval import MetricName
 
 # plt.style.use(co.DATA_DIR / "plot.mplstyle")
 
@@ -28,7 +26,7 @@ SCENARIOS = ["simple", "coop"]
 SCENARIOS = ["simple", "base", "coop"]
 
 
-def plot_heat_map(metric: MetricName) -> None:
+def plot_heat_map(metric: MetricName, save_dir: pl.Path | None = None) -> None:
     v_min = np.inf
     v_max = -np.inf
     data = []
@@ -53,8 +51,11 @@ def plot_heat_map(metric: MetricName) -> None:
     cbar = fig.colorbar(im, cax=cbar_ax)
     plt.title(metric)
     plt.tight_layout()
-    plt.show()
+    if save_dir is not None:
+        plt.savefig(save_dir / f"heat_map_{metric}.png")
+    else:
+        plt.show()
 
 
 for metric in MetricName:
-    plot_heat_map(metric)
+    plot_heat_map(metric, save_dir=None)

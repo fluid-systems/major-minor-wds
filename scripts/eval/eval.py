@@ -13,7 +13,7 @@ from major_minor_wds.eval import eval_scenario
     is_flag=True,
     help="Store the raw results in the result eval directory.",
 )
-@click.option("--outage", default=None, type=int, help="Outage config.")
+@click.option("--outage", default=None, type=int, help="Start time for outage.")
 def main(
     run_name: str,
     scenario: str,
@@ -32,6 +32,7 @@ def main(
         outage=outage is not None,
         start_time=outage,
         exclude_water_deviation_cost=True,
+        deterministic_demand=True,
     )
 
 

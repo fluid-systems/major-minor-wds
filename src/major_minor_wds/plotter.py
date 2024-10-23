@@ -39,6 +39,7 @@ class ResultPlotter:
     wn_env: wn_env.WaterNetworkEnv
     style_sheet_path: pl.Path | None = None
     config: PlotConfig = dataclasses.field(default_factory=PlotConfig)
+    rewards: list[float] | None = None
 
     @property
     def len_results(self) -> int:
@@ -470,6 +471,7 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
+        ax.set_ylim(0, max(power_consumption) * 1.1)
         ax.set_xlabel("TIME in $h$")
         ax.set_ylabel("POWER CONSUMPTION in $kW$")
         if save_dir is not None and not _combined:
@@ -931,31 +933,27 @@ class ResultPlotter:
             plt.show()
         return self
 
-    # def animate_network(self, save_dir: pl.Path | None = None) -> Self:
-    #     head = pd.concat(self.wn_env.recorder.head)
-    #     status = pd.concat(self.wn_env.recorder.status)
-    #     anim = wntr.graphics.network_animation(
-    #         self.wn_env.wn,
-    #         node_attribute=head,
-    #         link_attribute=status,
-    #         add_colorbar=False,
-    #     )
-    #     return anim
-    #     if save_dir is not None:
-    #         anim.save(save_dir / "network_animation.gif")
-    #     return self
+    def plot_rewards(
+        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+    ) -> Self:
+        if self.rewards is None:
+            return self
+        _combined = ax is not None
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+        ax.plot(self.rewards)
+        if save_dir is not None and not _combined:
+            fig.savefig(save_dir / "rewards.png")
+            return self
+        if not _combined:
+            plt.show()
+        return self
 
     def _get_colors(self, num_colors: int) -> Iterator[tuple[float, float, float]]:
         cmap = plt.get_cmap("tab10", num_colors)  # You can use 'tab20', 'viridis', etc.
         yield from [cmap(i) for i in range(num_colors)]
-
-    def _plot_rewards(self, reward: list[float]) -> Self:
-        fig = plt.figure()
-        plt.plot(self.wn_env.recorder.hours_timestamps[:-1], reward)
-        plt.xlabel("TIME in $h$")
-        plt.ylabel("REWARD")
-        plt.show()
-        return self
 
     def _get_pumps(self, pump_name: list[str] | None = None) -> list[_pump.Pump]:
         return (

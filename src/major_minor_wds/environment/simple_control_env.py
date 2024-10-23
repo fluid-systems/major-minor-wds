@@ -47,7 +47,7 @@ class SimpleControlEnv(BaseScenarioEnv):
             [self.wn_env.get_tank_filled_ratio(tank) for tank in self.wn_env.tanks],
             dtype=np.float32,
         )
-        if (tank_levels < 0.25).any():
+        if (tank_levels < 0.3).any():
             self.current_curve = self.high_curve
         if (tank_levels > 0.85).all():
             self.current_curve = self.low_curve
