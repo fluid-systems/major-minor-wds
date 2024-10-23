@@ -934,7 +934,7 @@ class ResultPlotter:
         return self
 
     def plot_rewards(
-        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None
+        self, ax: plt.Axes | None = None, save_dir: pl.Path | None = None, **kwargs
     ) -> Self:
         if self.rewards is None:
             return self
@@ -943,7 +943,7 @@ class ResultPlotter:
             fig, ax = plt.subplots()
         else:
             fig = ax.figure
-        ax.plot(self.rewards)
+        ax.plot(self.rewards, **kwargs)
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "rewards.png")
             return self

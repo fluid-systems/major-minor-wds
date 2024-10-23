@@ -31,9 +31,8 @@ class DemandPattern:
         if self.multiplier is None:
             return self.base
         return self._clip(
-            self.base
-            * self.multiplier[hours % len(self.multiplier)]
-            * (1 - 0.019274918691409987)
+            self.base * self.multiplier[hours % len(self.multiplier)]
+            # * (1 - 0.019274918691409987)
         )
 
     def _clip(self, demand: float) -> float:

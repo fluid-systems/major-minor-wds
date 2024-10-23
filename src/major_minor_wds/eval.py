@@ -300,13 +300,13 @@ def eval_scenario(
         store_wn_env_path = co.RESULT_EVAL_DIR / store_wn_env_file_name
         with store_wn_env_path.open("wb") as f:
             # the simulator object cannot be pickled so we set it to None
-            env.wn_env.simulator = None
-            pickle.dump(env.wn_env, f)
+            evaluator.wn_env.simulator = None
+            pickle.dump(evaluator, f)
     return env, evaluator
 
 
 if __name__ == "__main__":
-    tank_levels = [1.0, 1.0]
+    tank_levels = [0.5, 0.4]
     eval_scenario(
         scenario="simple",
         init_tank_levels=tank_levels,
