@@ -6,7 +6,6 @@ import numpy as np
 import wntr
 
 import major_minor_wds.plotter
-from major_minor_wds.wn_env import WaterNetworkEnv
 import major_minor_wds.common as co
 
 
@@ -63,6 +62,7 @@ ax = wntr.graphics.plot_network(
     # link_attribute=pump_names,
     # node_attribute=tank_names,
     title=wn.name,
+    node_attribute="elevation",
 )
 plt.show()
 # fig = plt.figure()

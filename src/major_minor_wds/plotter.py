@@ -896,6 +896,30 @@ class ResultPlotter:
             plt.show()
         return self
 
+    def plot_total_water_usage_of_agents(
+        self,
+        ax: plt.Axes | None = None,
+        save_dir: pl.Path | None = None,
+    ) -> Self:
+        _combined = ax is not None
+        if ax is None:
+            fig, ax = plt.subplots()
+        else:
+            fig = ax.figure
+        total_water_usage = (
+            self.wn_env.recorder.current_water_consumption_of_minor_agents
+        )
+        plt.hist(total_water_usage, bins=15, color="green", edgecolor="black")
+        ax.set_xlim(0, 3.5)
+        ax.set_xlabel("Water Usage in $m^3$")
+        ax.set_ylabel("Agents")
+        if save_dir is not None and not _combined:
+            fig.savefig(save_dir / "total_water_usage_agents.png")
+            return self
+        if not _combined:
+            plt.show()
+        return self
+
     def plot_pipe_status(
         self,
         pipe_names: list[str] | None = None,

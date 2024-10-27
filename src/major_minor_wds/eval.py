@@ -5,6 +5,7 @@ from typing import Literal, Self
 
 import numpy as np
 import numpy.typing as npt
+import pandas as pd
 from ray.rllib.utils.spaces.space_utils import clip_action
 
 import major_minor_wds.common as co
@@ -30,6 +31,10 @@ class MetricName(StrEnum):
     TANK_SWITCHES = "tank_switches"
     CUMULATIVE_REWARD = "cumulative_reward"
     DISCOUNTED_REWARD = "discounted_reward"
+    VARIANCE_TOTAL_WATER_CONSUMPTION = "variance_total_water_consumption"
+    GINI_COEFFICIENT = "gini_coefficient"
+    DEMAND_MET = "demand_met"
+    PERCENTAGE_DEMAND_NOT_MET = "percentage_demand_not_met"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -39,7 +44,8 @@ class Metric:
     unit: str | None = None
 
     def display(self) -> Self:
-        print(f"{self.name}: {self.value:.3f} {self.unit if self.unit else ''}")
+        value = f"{self.value:.3f}" if isinstance(self.value, float) else self.value
+        print(f"{self.name}: {value} {self.unit if self.unit else ''}")
         return self
 
 
@@ -75,8 +81,10 @@ class Evaluator:
         return self
 
     def display(self) -> Self:
+        print("Evaluation Results:")
         for metric in self._metrics.values():
             metric.display()
+        print("-" * 20)
         return self
 
     def evaluate_cumulative_reward(self) -> Self:
@@ -147,6 +155,57 @@ class Evaluator:
             None,
         )
 
+    def evaluate_variance_total_water_consumption(self) -> Self:
+        self._metrics[MetricName.VARIANCE_TOTAL_WATER_CONSUMPTION] = Metric(
+            MetricName.VARIANCE_TOTAL_WATER_CONSUMPTION,
+            self._compute_variance_total_water_consumption(),
+            self.config.water_unit,
+        )
+
+    def evaluate_gini_coefficient_of_total_water_consumption(self) -> Self:
+        self._metrics[MetricName.GINI_COEFFICIENT] = Metric(
+            MetricName.GINI_COEFFICIENT,
+            self._compute_gini_coefficient_of_total_water_consumption(),
+            None,
+        )
+
+    def evaluate_demand_met(self) -> Self:
+        self._metrics[MetricName.DEMAND_MET] = Metric(
+            MetricName.DEMAND_MET,
+            self._compute_demand_met(),
+            None,
+        )
+
+    def evaluate_percentage_demand_not_met(self) -> Self:
+        self._metrics[MetricName.PERCENTAGE_DEMAND_NOT_MET] = Metric(
+            MetricName.PERCENTAGE_DEMAND_NOT_MET,
+            self._compute_percentage_demand_not_met(),
+            "%",
+        )
+
+    def _compute_percentage_demand_not_met(self) -> float:
+        expected_demand = pd.concat(self.wn_env.recorder.expected_demand)
+        actual_demand = pd.concat(self.wn_env.recorder.demand)[expected_demand.columns]
+        diff = (actual_demand.to_numpy() - expected_demand.to_numpy()).sum()
+        return np.abs(diff) / expected_demand.to_numpy().sum() * 100
+
+    def _compute_demand_met(self) -> bool:
+        return self._compute_percentage_demand_not_met() / 100 < 0.001
+
+    def _compute_gini_coefficient_of_total_water_consumption(self) -> float:
+        x = self.wn_env.recorder.current_water_consumption_of_minor_agents
+        x = np.sort(x)
+        n = len(x)
+        cumulative_sum = np.cumsum(x)
+        gini = (n + 1 - 2 * np.sum(cumulative_sum) / cumulative_sum[-1]) / n
+        return gini
+
+    def _compute_variance_total_water_consumption(self) -> float:
+        return (
+            np.var(self.wn_env.recorder.current_water_consumption_of_minor_agents)
+            * co.WATER_UNIT_TO_FACTOR[self.config.water_unit]
+        )
+
     def _compute_cumulative_reward(self) -> float:
         return np.sum(self.reward)
 
@@ -213,7 +272,11 @@ class Evaluator:
 
     def _compute_mean_efficiency(self) -> np.float32:
         efficiencies = np.array(
-            [self.wn_env.get_pump_efficiencies(i) for i in self.range][1:]
+            [
+                self.wn_env.get_pump_efficiencies(i)
+                for i in self.range
+                if self.wn_env.get_pump_efficiencies(i) != 1
+            ][1:]
         )
         return efficiencies.mean() * 100
 
@@ -306,13 +369,18 @@ def eval_scenario(
 
 
 if __name__ == "__main__":
-    tank_levels = [0.5, 0.4]
+    tank_levels = [0.3, 0.3]
+    tank_levels_str = "_".join([f"{int(i*10)}" for i in tank_levels])
+    outage = 3600 * 24 * 1
     eval_scenario(
-        scenario="simple",
+        scenario="coop",
+        run_name="PPO_2024-10-15_12-00-37",
         init_tank_levels=tank_levels,
         print_reward=False,
         plot=False,
-        store_wn_env_file_name="simple.pkl",
+        outage=True,
+        start_time=outage,
+        store_wn_env_file_name=f"coop_outage_{tank_levels_str}_{outage}.pkl",
     )
     eval_scenario(
         run_name="PPO_2024-10-09_12-17-04",
@@ -320,7 +388,19 @@ if __name__ == "__main__":
         init_tank_levels=tank_levels,
         print_reward=False,
         plot=False,
-        store_wn_env_file_name="base.pkl",
+        outage=True,
+        start_time=outage,
+        store_wn_env_file_name=f"base_{tank_levels_str}_{outage}.pkl",
+    )
+    eval_scenario(
+        run_name="PPO_2024-10-09_12-24-05",
+        scenario="base",
+        init_tank_levels=tank_levels,
+        print_reward=False,
+        plot=False,
+        outage=True,
+        start_time=outage,
+        store_wn_env_file_name=f"base_outage_{tank_levels_str}_{outage}.pkl",
     )
     eval_scenario(
         run_name="PPO_2024-10-15_12-00-32",
@@ -328,5 +408,7 @@ if __name__ == "__main__":
         init_tank_levels=tank_levels,
         print_reward=False,
         plot=False,
-        store_wn_env_file_name="coop.pkl",
+        outage=True,
+        start_time=outage,
+        store_wn_env_file_name=f"coop_{tank_levels_str}_{outage}.pkl",
     )
