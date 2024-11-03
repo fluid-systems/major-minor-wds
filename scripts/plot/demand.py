@@ -1,12 +1,12 @@
-import matplotlib
+import matplotlib as mpl
 import numpy as np
+from matplotlib import pyplot as plt
 
 import major_minor_wds.common as co
-import major_minor_wds.config as _config
-from major_minor_wds.pump import Pump
+from major_minor_wds.plotter import Labels
 
-matplotlib.use("pgf")
-matplotlib.rcParams.update(
+# matplotlib.use("pgf")
+mpl.rcParams.update(
     {
         "pgf.texsystem": "pdflatex",
         "font.family": "serif",
@@ -14,8 +14,6 @@ matplotlib.rcParams.update(
         "pgf.rcfonts": False,
     }
 )
-import matplotlib.lines as mlines
-from matplotlib import pyplot as plt
 
 plt.style.use(co.DATA_DIR / "plot.mplstyle")
 fig = plt.figure(figsize=(3.3, 2))
@@ -51,7 +49,8 @@ ax.plot(np.arange(0, 24, 1), pattern, color="black", linewidth=0.5)
 ax.set_xlim(0, 24)
 ax.set_ylim(0)
 ax.set_xticks(np.arange(0, 25, 6))
-ax.set_xlabel(r"Time in $\unit{\hour}$")
-ax.set_ylabel(r"Demand in $\unit{\cubic\meter\per\second}$")
+ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+ax.set_ylabel(Labels.DEMAND(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
 plt.tight_layout()
-plt.savefig(co.PLOT_DIR / "demand.pgf")
+plt.show()
+# plt.savefig(co.PLOT_DIR / "demand.pgf")

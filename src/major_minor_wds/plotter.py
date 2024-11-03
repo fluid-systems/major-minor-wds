@@ -5,7 +5,8 @@ import datetime
 import math
 import pathlib as pl
 from collections.abc import Iterator
-from typing import Self
+from enum import Enum
+from typing import Literal, Self
 
 import matplotlib.lines as mlines
 import matplotlib.pyplot as plt
@@ -13,6 +14,7 @@ import numpy as np
 import numpy.typing as npt
 import wntr
 
+import major_minor_wds.common as co
 import major_minor_wds.environment.wn_env as wn_env
 import major_minor_wds.pump as _pump
 
@@ -24,14 +26,46 @@ class PlotConfig:
 
 
 @dataclasses.dataclass
-class ComparePlotter:
-    results_plotter: list[ResultPlotter]
+class Label:
+    name: str
+    unit: str | None = None
+    german: str | None = None
 
-    def plot(self, save_dir: pl.Path | None = None) -> Self:
-        n_rows = 1
-        n_cols = len(self.results_plotter)
-        fig, axs = plt.subplots(n_rows, n_cols, figsize=(5 * n_cols, 4 * n_rows))
-        axs = axs.flatten()
+    def __call__(
+        self,
+        language: co.PlotLanguage = co.PlotLanguage.ENGLISH,
+        case: co.PlotCase = co.PlotCase.LOW,
+    ) -> str:
+        label = self.name
+        if language is co.PlotLanguage.GERMAN:
+            label = self.german
+        if case is co.PlotCase.UP:
+            label = label.upper()
+        if not self.unit:
+            return label
+        return rf"{label} in {self.unit}"
+
+
+class Labels:
+    FLOW_RATE: Label = Label(
+        "Flow Rate", r"$\si{\cubic\meter\per\second}$", "Volumenstrom"
+    )
+    DEMAND: Label = Label("Demand", r"$\si{\cubic\meter\per\second}$", "Volumenstrom")
+    WATER_USAGE: Label = Label("Water Usage", r"$\si{\cubic\meter}$", "Wasserverbrauch")
+    HEAD: Label = Label("Head", r"$\si{\meter}$", "Förderhöhe")
+    TANK_LEVEL: Label = Label("Tank Level", r"$\si{\meter}$", "Tankstand")
+    TANK_FILLED_RATIO: Label = Label("Tank Filled Ratio", None, "Relativer Tankstand")
+    POWER: Label = Label("Power", r"$\si{\kilo\watt}$", "Leistung")
+    TIME: Label = Label("Time", r"$\si{\hour}$", "Zeit")
+    EFFICIENCY: Label = Label("Efficiency", None, "Effizienz")
+    PUMP_CURVE: Label = Label("Pump Curve", None, "Pumpen Kurve")
+    AGENTS: Label = Label("Agents", None, "Agenten")
+
+
+@dataclasses.dataclass
+class PlotLabel:
+    name: str
+    unit: str | None = None
 
 
 @dataclasses.dataclass
@@ -106,8 +140,8 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_ylabel("TANK LEVEL in $m$")
-        ax.set_xlabel("TIME in $h$")
+        ax.set_ylabel(Labels.TANK_LEVEL(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.set_xlim(0, self.wn_env.time / 3600 + 1)
         ax.legend()
         if save_dir is not None and not _combined:
@@ -148,9 +182,9 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.set_ylim(0, 1)
-        ax.set_ylabel("TANK FILLED RATIO")
+        ax.set_ylabel(Labels.TANK_FILLED_RATIO(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "tank_filled_ratio.png")
             return self
@@ -192,9 +226,9 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.set_ylim(0, 1)
-        ax.set_ylabel("PUMP EFFICIENCY")
+        ax.set_ylabel(Labels.EFFICIENCY(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_efficiency.png")
             return self
@@ -254,8 +288,8 @@ class ResultPlotter:
                 label="Betriebspunkt",
             )
             plt.legend(handles=[bep_label, op_label])
-        ax.set_xlabel("FLOW RATE in $m^3/s$")
-        ax.set_ylabel("HEAD in $m$")
+        ax.set_xlabel(Labels.FLOW_RATE(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.HEAD(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.set_title(title)
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_curves_with_op.png")
@@ -303,8 +337,8 @@ class ResultPlotter:
                 linestyle="--",
                 c=color,
             )
-        ax.set_xlabel("TIME in $h$")
-        ax.set_ylabel("PUMP CURVE")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.PUMP_CURVE(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.set_title(title)
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_curves_actual_desired.png")
@@ -347,8 +381,8 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
-        ax.set_ylabel("FLOW RATE in $m^3/s$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.FLOW_RATE(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_flow_rate.png")
             return self
@@ -390,8 +424,8 @@ class ResultPlotter:
                     self.config.xticks_step_size,
                 )
             )
-        ax.set_xlabel("TIME in $h$")
-        ax.set_ylabel("HEAD in $m$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.HEAD(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "pump_head.png")
             return self
@@ -426,8 +460,8 @@ class ResultPlotter:
             ax.scatter(flow_rates, pump_efficiency)
             for pump_curve in pump.pump_curves.values():
                 pump_curve.plot_efficiency_curve(ax)
-        ax.set_xlabel("FLOW RATE in $m^3/s$")
-        ax.set_ylabel("PUMP EFFICIENCY")
+        ax.set_xlabel(Labels.FLOW_RATE(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.EFFICIENCY(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         if title is not None:
             ax.set_title(title)
         if save_dir is not None and not _combined:
@@ -472,8 +506,8 @@ class ResultPlotter:
             )
         )
         ax.set_ylim(0, max(power_consumption) * 1.1)
-        ax.set_xlabel("TIME in $h$")
-        ax.set_ylabel("POWER CONSUMPTION in $kW$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.POWER(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "power_consumption.png")
             return self
@@ -510,7 +544,7 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.set_ylabel("STATUS")
         ax.legend()
         if save_dir is not None and not _combined:
@@ -549,7 +583,7 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.set_ylabel("STATUS")
         ax.legend()
         if save_dir is not None and not _combined:
@@ -605,8 +639,8 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
-        ax.set_ylabel("DEMAND in $m^3/s$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.DEMAND(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.legend()
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "expected_demand.png")
@@ -648,8 +682,8 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
-        ax.set_ylabel("AGGREGATE DEMAND in $m^3/s$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.DEMAND(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.set_ylim(0)
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "aggregate_demand.png")
@@ -701,8 +735,8 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
-        ax.set_ylabel("DEMAND in $m^3/s$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.DEMAND(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "expected_demand_agents.png")
             return self
@@ -741,8 +775,8 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
-        ax.set_ylabel("WATER USAGE in $m^3$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.WATER_USAGE(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.legend()
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "water_usage.png")
@@ -783,8 +817,8 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
-        ax.set_ylabel("WATER USAGE in $m^3$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.WATER_USAGE(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.legend()
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "water_usage_agents.png")
@@ -832,8 +866,8 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
-        ax.set_ylabel("WATER USAGE in $m^3$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.WATER_USAGE(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.legend()
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "daily_water_usage.png")
@@ -886,8 +920,8 @@ class ResultPlotter:
                 self.config.xticks_step_size,
             )
         )
-        ax.set_xlabel("TIME in $h$")
-        ax.set_ylabel("WATER USAGE in $m^3$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.WATER_USAGE(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.legend()
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "daily_water_usage_agents.png")
@@ -911,8 +945,8 @@ class ResultPlotter:
         )
         plt.hist(total_water_usage, bins=15, color="green", edgecolor="black")
         ax.set_xlim(0, 3.5)
-        ax.set_xlabel("Water Usage in $m^3$")
-        ax.set_ylabel("Agents")
+        ax.set_xlabel(Labels.WATER_USAGE(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+        ax.set_ylabel(Labels.AGENTS(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         if save_dir is not None and not _combined:
             fig.savefig(save_dir / "total_water_usage_agents.png")
             return self
@@ -947,7 +981,7 @@ class ResultPlotter:
                 label=pipe_name,
                 c=next(colors),
             )
-        ax.set_xlabel("TIME in $h$")
+        ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
         ax.set_ylabel("STATUS")
         ax.legend()
         if save_dir is not None and not _combined:
