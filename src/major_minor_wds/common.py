@@ -15,6 +15,22 @@ MAJOR_AGENT_ID_PREFIX = "major_agent_"
 MINOR_AGENT_ID_PREFIX = "minor_agent_"
 
 
+class PlotLanguage(enum.Enum):
+    ENGLISH = "english"
+    GERMAN = "german"
+
+
+SET_PLOT_LANGUAGE = PlotLanguage.ENGLISH
+
+
+class PlotCase(enum.Enum):
+    UP = "up"
+    LOW = "low"
+
+
+SET_PLOT_CASE = PlotCase.LOW
+
+
 class TimePeriod(enum.StrEnum):
     DAILY = "daily"
     WEEKLY = "weekly"
