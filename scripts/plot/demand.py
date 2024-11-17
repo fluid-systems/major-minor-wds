@@ -1,11 +1,12 @@
 import matplotlib as mpl
+import matplotlib.ticker
 import numpy as np
 from matplotlib import pyplot as plt
 
 import major_minor_wds.common as co
 from major_minor_wds.plotter import Labels
 
-# matplotlib.use("pgf")
+plt.switch_backend("pgf")
 mpl.rcParams.update(
     {
         "pgf.texsystem": "pdflatex",
@@ -14,8 +15,7 @@ mpl.rcParams.update(
         "pgf.rcfonts": False,
     }
 )
-
-plt.style.use(co.DATA_DIR / "plot.mplstyle")
+plt.style.use(co.DATA_DIR / f"{co.STYLE}.mplstyle")
 fig = plt.figure(figsize=(3.3, 2))
 ax = fig.add_subplot(111)
 
@@ -45,12 +45,12 @@ pattern = [
     4.457823985692448e-06,
     4.313467252693638e-06,
 ]
-ax.plot(np.arange(0, 24, 1), pattern, color="black", linewidth=0.5)
+ax.plot(np.arange(0, 24, 1), pattern, color="black")
 ax.set_xlim(0, 24)
 ax.set_ylim(0)
 ax.set_xticks(np.arange(0, 25, 6))
-ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
-ax.set_ylabel(Labels.DEMAND(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE))
+ax.set_xlabel(Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE), fontsize=10)
+ax.set_ylabel(Labels.DEMAND(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE), fontsize=10)
+ax.yaxis.set_major_locator(matplotlib.ticker.MultipleLocator(2e-6))
 plt.tight_layout()
-plt.show()
-# plt.savefig(co.PLOT_DIR / "demand.pgf")
+plt.savefig(co.PLOT_DIR / f"demand.{co.PLOT_FILE_TYPE}")

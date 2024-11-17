@@ -50,16 +50,26 @@ class Labels:
     FLOW_RATE: Label = Label(
         "Flow Rate", r"$\si{\cubic\meter\per\second}$", "Volumenstrom"
     )
-    DEMAND: Label = Label("Demand", r"$\si{\cubic\meter\per\second}$", "Volumenstrom")
+    DEMAND: Label = Label("Demand", r"$\si{\cubic\meter\per\second}$", "Bedarf")
     WATER_USAGE: Label = Label("Water Usage", r"$\si{\cubic\meter}$", "Wasserverbrauch")
     HEAD: Label = Label("Head", r"$\si{\meter}$", "Förderhöhe")
-    TANK_LEVEL: Label = Label("Tank Level", r"$\si{\meter}$", "Tankstand")
-    TANK_FILLED_RATIO: Label = Label("Tank Filled Ratio", None, "Relativer Tankstand")
+    TANK_LEVEL: Label = Label("Tank Level", r"$\si{\meter}$", "Füllstand")
+    TANK_FILLED_RATIO: Label = Label("Tank Filled Ratio", None, "Relativer Füllstand")
     POWER: Label = Label("Power", r"$\si{\kilo\watt}$", "Leistung")
     TIME: Label = Label("Time", r"$\si{\hour}$", "Zeit")
     EFFICIENCY: Label = Label("Efficiency", None, "Effizienz")
     PUMP_CURVE: Label = Label("Pump Curve", None, "Pumpen Kurve")
     AGENTS: Label = Label("Agents", None, "Agenten")
+    DESIRED: Label = Label("desired", None, "gefordert")
+    ACTUAL: Label = Label("actual", None, "tatächlich")
+    CONSUMERS: Label = Label("Consumers", r"\num{e3}", "Verbraucher")
+    BASE_SCENARIO: Label = Label("Base Scenario", None, "Basis-Szenario")
+    COOPERATIVE_SCENARIO: Label = Label(
+        "Cooperative Scenario", None, "kooperatives Szenario"
+    )
+    SIMPLE_CONTROL_STRATEGY: Label = Label(
+        "Simple Control Strategy", None, "einfache Regelung"
+    )
 
 
 @dataclasses.dataclass

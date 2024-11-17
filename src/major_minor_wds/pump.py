@@ -115,6 +115,8 @@ def get_efficiency_at_different_speed(
     v: float = 0.5,
     a: float = 0.1,
 ) -> float:
+    if n_1 == 0:
+        return 0
     n_2 = float(1 - (1 - n_1) * v * (1 + (1 / speed_2_to_speed_1) ** a))
     return min(max(n_2, 0), 1)
 

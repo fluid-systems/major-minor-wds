@@ -222,7 +222,7 @@ text.color: black
 ## ***************************************************************************
 ## For more information on LaTex properties, see
 ## https://matplotlib.org/tutorials/text/usetex.html
-text.usetex: False  # use latex for all text handling. The following fonts
+text.usetex: True  # use latex for all text handling. The following fonts
                      # are supported through the usual rc parameter settings:
                      # new century schoolbook, bookman, times, palatino,
                      # zapf chancery, charter, serif, sans-serif, helvetica,
@@ -231,7 +231,8 @@ text.usetex: False  # use latex for all text handling. The following fonts
                      # If another font is desired which can loaded using the
                      # LaTeX \usepackage command, please inquire at the
                      # matplotlib mailing list
-text.latex.preamble:   # IMPROPER USE OF THIS FEATURE WILL LEAD TO LATEX FAILURES
+text.latex.preamble: \usepackage{amsmath} \usepackage{amssymb} \usepackage{siunitx}
+                        # IMPROPER USE OF THIS FEATURE WILL LEAD TO LATEX FAILURES
                         # AND IS THEREFORE UNSUPPORTED. PLEASE DO NOT ASK FOR HELP
                         # IF THIS FEATURE DOES NOT DO WHAT YOU EXPECT IT TO.
                         # text.latex.preamble is a single line of LaTeX code that
@@ -312,7 +313,7 @@ axes.titlecolor:    auto    # color of the axes title, auto falls back to
 axes.titley:        None    # position title (axes relative units).  None implies auto
 axes.titlepad:      6.0     # pad between axes and title in points
 axes.labelsize:     medium  # fontsize of the x any y labels
-axes.labelpad:      0.5     # space between label and axis
+axes.labelpad:      4     # space between label and axis
 axes.labelweight:   normal  # weight of the x and y labels
 axes.labelcolor:    black
 axes.axisbelow:     line    # draw axis gridlines and ticks:
@@ -636,8 +637,8 @@ svg.hashsalt: None      # If not None, use this string as hash salt instead of u
 
 ### pgf parameter
 ## See https://matplotlib.org/tutorials/text/pgf.html for more information.
-pgf.rcfonts: True
-pgf.preamble:  # See text.latex.preamble for documentation
+pgf.rcfonts: False
+pgf.preamble: \usepackage{siunitx} \usepackage{amsmath}  # See text.latex.preamble for documentation
 pgf.texsystem: xelatex
 
 ## ***************************************************************************

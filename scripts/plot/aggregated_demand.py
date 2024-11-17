@@ -6,7 +6,7 @@ import numpy as np
 
 import major_minor_wds.common as co
 from major_minor_wds.eval import Evaluator, Metric, MetricName
-from major_minor_wds.plotter import ResultPlotter
+from major_minor_wds.plotter import ResultPlotter, Labels
 
 plt.switch_backend("pgf")
 matplotlib.rcParams.update(
@@ -17,18 +17,21 @@ matplotlib.rcParams.update(
         "pgf.rcfonts": False,
     }
 )
-plt.style.use(co.DATA_DIR / "plot.mplstyle")
+plt.style.use(co.DATA_DIR / f"{co.STYLE}.mplstyle")
 
 PATHS = [
     co.RESULT_EVAL_DIR / "base_10_10.pkl",
     co.RESULT_EVAL_DIR / "coop_10_10.pkl",
 ]
 
-fig = plt.figure(figsize=(3.3, 2))
+fig = plt.figure(figsize=(7, 3.8))
 ax = fig.add_subplot(111)
 
 linestyles = [":", "--"]
-labels = [r"Base Scenario", "Cooperative Scenario"]
+labels = [
+    Labels.BASE_SCENARIO(co.SET_PLOT_LANGUAGE, co.PlotCase.LOW),
+    Labels.COOPERATIVE_SCENARIO(co.SET_PLOT_LANGUAGE, co.PlotCase.LOW),
+]
 
 for i, path in enumerate(PATHS):
     evaluator: Evaluator = pickle.load(path.open("rb"))
@@ -49,9 +52,14 @@ for i, path in enumerate(PATHS):
 ax.set_xlim(0, len(aggregate_demand) + 1)
 ax.set_ylim(0)
 ax.set_xticks(np.arange(0, len(aggregate_demand) + 1, 24))
-ax.set_xlabel(r"Time in $\si{\hour}$", fontsize=10)
-ax.set_ylabel(r"Demand in $\si{\cubic\meter\per\second}$", fontsize=10)
-ax.legend(loc="lower right", fontsize=10)
+ax.set_xlabel(
+    Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE), fontsize=co.PLOT_FONT_SIZE
+)
+ax.set_ylabel(
+    Labels.DEMAND(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE), fontsize=co.PLOT_FONT_SIZE
+)
+ax.yaxis.set_major_locator(matplotlib.ticker.MultipleLocator(0.2))
+ax.legend(loc="lower right", fontsize=co.PLOT_FONT_SIZE)
 plt.tight_layout()
 # plt.show()
-plt.savefig(co.PLOT_DIR / "demand_compare.pdf")
+plt.savefig(co.PLOT_DIR / f"demand_compare.{co.PLOT_FILE_TYPE}")
