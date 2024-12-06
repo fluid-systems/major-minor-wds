@@ -20,7 +20,13 @@ class OperatingPoint(Generic[ArrayOrFloat]):
     efficiency: ArrayOrFloat
 
     def compute_power_consumption(self) -> ArrayOrFloat:
-        return 1000.0 * 9.81 * self.head * self.flow_rate / self.efficiency
+        p = 1000.0 * 9.81 * self.head * self.flow_rate / self.efficiency
+        if not isinstance(p, np.ndarray):
+            return p
+        if not np.isnan(p).any():
+            return p
+        p[0] = p[1]
+        return p
 
 
 class CurveFunction(Protocol):
@@ -115,6 +121,8 @@ def get_efficiency_at_different_speed(
     v: float = 0.5,
     a: float = 0.1,
 ) -> float:
+    if n_1 == 0.0:
+        return 0.0
     n_2 = float(1 - (1 - n_1) * v * (1 + (1 / speed_2_to_speed_1) ** a))
     return min(max(n_2, 0), 1)
 
@@ -249,6 +257,8 @@ class PumpCurve:
         if not isinstance(q, np.ndarray) and q < 0:
             return self.get_max_power_consumption() * 0.1
         n = self.get_efficiency(q)
+        if isinstance(n, float) and n == 0.0:
+            n = 0.01
         return OperatingPoint(
             q, self.head_flow_rate_curve(q), n
         ).compute_power_consumption()
@@ -454,7 +464,7 @@ if __name__ == "__main__":
         base_curve_points=base_pump_curves,
         q_bep=0.65,
         n_bep=0.8,
-        n_0=0.1,
+        n_0=0.0,
         n_lower_curves=4,
         n_higher_curves=4,
         increment=0.1,
