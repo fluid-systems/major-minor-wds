@@ -58,9 +58,8 @@
             "states": {
                 "demand": {
                     "min": 0.0,
-                    "max": 6.31e-06,
-                    "max_bin": 6e-6,
-                    "n_bins": 7,
+                    "max": 1e-5,
+                    "n_bins": 5,
                     "overflow_bin": false,
                     "aggregation_method": "mean_field"
                 }
