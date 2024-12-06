@@ -50,7 +50,7 @@ class BaseEnv:
         self, init_tank_levels: npt.NDArray[np.float32] | None
     ) -> None:
         if init_tank_levels is None:
-            init_tank_levels = np.random.uniform(0.2, 1.0, len(self.wn_env.tanks))
+            init_tank_levels = np.random.uniform(0.0, 1.0, len(self.wn_env.tanks))
         self.wn_env.set_init_level_ratio_for_tanks(init_tank_levels)
 
     def _extract_flow_rate(self, major_states: MajorStates) -> npt.NDArray[np.float32]:
