@@ -1,13 +1,13 @@
 import pickle
 
 import matplotlib
+import matplotlib.lines as mlines
 import matplotlib.pyplot as plt
 import numpy as np
-import matplotlib.lines as mlines
 
 import major_minor_wds.common as co
 from major_minor_wds.eval import Evaluator, Metric, MetricName
-from major_minor_wds.plotter import ResultPlotter
+from major_minor_wds.plotter import Labels, ResultPlotter
 
 plt.switch_backend("pgf")
 matplotlib.rcParams.update(
@@ -18,7 +18,7 @@ matplotlib.rcParams.update(
         "pgf.rcfonts": False,
     }
 )
-plt.style.use(co.DATA_DIR / "plot.mplstyle")
+plt.style.use(co.DATA_DIR / f"{co.STYLE}.mplstyle")
 
 PATHS = [
     co.RESULT_EVAL_DIR / "simple_10_10.pkl",
@@ -26,10 +26,14 @@ PATHS = [
     co.RESULT_EVAL_DIR / "coop_10_10.pkl",
 ]
 linestyles = [":", "--"]
-titles = ["Simple Control Strategy", "Base Scenario", "Cooperative Scenario"]
+titles = [
+    Labels.SIMPLE_CONTROL_STRATEGY(co.SET_PLOT_LANGUAGE, co.PlotCase.LOW),
+    Labels.BASE_SCENARIO(co.SET_PLOT_LANGUAGE, co.PlotCase.LOW),
+    Labels.COOPERATIVE_SCENARIO(co.SET_PLOT_LANGUAGE, co.PlotCase.LOW),
+]
 tank_names = ["Tank 1", "Tank 2"]
 n_plots = len(PATHS)
-fig, axs = plt.subplots(ncols=n_plots, figsize=(6.5, 2.2))
+fig, axs = plt.subplots(ncols=n_plots, figsize=(10, 3.8))
 for i, path in enumerate(PATHS):
     evaluator: Evaluator = pickle.load(path.open("rb"))
     pump = next(iter(evaluator.wn_env.pumps.values()))
@@ -56,15 +60,21 @@ for i, path in enumerate(PATHS):
         head,
         color="black",
         marker="o",
-        facecolors="none",
+        facecolors="white",
         label="Operation Points",
         s=15,
     )
 
-    axs[i].set_title(titles[i], fontsize=10)
-    axs[i].set_xlabel(r"Flow Rate in $\si{\cubic\meter\per\second}$", fontsize=10)
+    axs[i].set_title(titles[i], fontsize=co.PLOT_FONT_SIZE)
+    axs[i].set_xlabel(
+        Labels.FLOW_RATE(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE),
+        fontsize=co.PLOT_FONT_SIZE,
+    )
     if i == 0:
-        axs[i].set_ylabel(r"Head in $\si{\meter}$", fontsize=10)
+        axs[i].set_ylabel(
+            Labels.HEAD(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE),
+            fontsize=co.PLOT_FONT_SIZE,
+        )
 bep_label = mlines.Line2D(
     [],
     [],
@@ -84,10 +94,12 @@ op_label = mlines.Line2D(
     markersize=6,
     label="OP",
 )
-plt.legend(handles=[bep_label, op_label], fontsize=10, handletextpad=-0.2)
+plt.legend(
+    handles=[bep_label, op_label], fontsize=co.PLOT_FONT_SIZE, handletextpad=-0.2
+)
 plt.tight_layout()
 # plt.show()
-plt.savefig(co.PLOT_DIR / "pump_curves_with_op_compare.pdf")
+plt.savefig(co.PLOT_DIR / f"pump_curves_with_op_compare.{co.PLOT_FILE_TYPE}")
 
 # plot zoomed in version
 

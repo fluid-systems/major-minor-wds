@@ -6,7 +6,7 @@ import numpy as np
 
 import major_minor_wds.common as co
 from major_minor_wds.eval import Evaluator, Metric, MetricName
-from major_minor_wds.plotter import ResultPlotter
+from major_minor_wds.plotter import ResultPlotter, Labels
 
 plt.switch_backend("pgf")
 matplotlib.rcParams.update(
@@ -17,7 +17,7 @@ matplotlib.rcParams.update(
         "pgf.rcfonts": False,
     }
 )
-plt.style.use(co.DATA_DIR / "plot.mplstyle")
+plt.style.use(co.DATA_DIR / f"{co.STYLE}.mplstyle")
 
 tank_levels = [0.3, 0.3]
 tank_levels_str = "_".join([f"{int(i*10)}" for i in tank_levels])
@@ -30,10 +30,16 @@ PATHS = [
 ]
 
 linestyles = [":", "--"]
-labels = ["desired", "actual"]
-titles = ["Base Scenario", "Cooperative Scenario"]
+labels = [
+    Labels.DESIRED(co.SET_PLOT_LANGUAGE, co.PlotCase.LOW),
+    Labels.ACTUAL(co.SET_PLOT_LANGUAGE, co.PlotCase.LOW),
+]
+titles = [
+    Labels.BASE_SCENARIO(co.SET_PLOT_LANGUAGE, co.PlotCase.LOW),
+    Labels.COOPERATIVE_SCENARIO(co.SET_PLOT_LANGUAGE, co.PlotCase.LOW),
+]
 n_plots = len(PATHS)
-fig, axs = plt.subplots(ncols=n_plots, figsize=(3.3, 2))
+fig, axs = plt.subplots(ncols=n_plots, figsize=(8, 3.8))
 for i, path in enumerate(PATHS):
     evaluator: Evaluator = pickle.load(path.open("rb"))
     aggregate_demand = [
@@ -63,18 +69,23 @@ for i, path in enumerate(PATHS):
     axs[i].set_xlim(0, len(aggregate_demand) + 1)
     axs[i].set_ylim(0, 0.7)
     axs[i].set_xticks(np.arange(0, len(aggregate_demand) + 1, 48))
-    axs[i].set_xlabel(r"Time in $\si{\hour}$", fontsize=10)
-    axs[i].set_title(titles[i], fontsize=10)
+    axs[i].set_xlabel(
+        Labels.TIME(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE), fontsize=co.PLOT_FONT_SIZE
+    )
+    axs[i].set_title(titles[i], fontsize=co.PLOT_FONT_SIZE)
     if i == 0:
-        axs[i].set_ylabel(r"Demand in $\si{\cubic\meter\per\second}$", fontsize=10)
+        axs[i].set_ylabel(
+            Labels.DEMAND(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE),
+            fontsize=co.PLOT_FONT_SIZE,
+        )
 
 plt.legend(
     loc="lower right",
-    fontsize=10,
+    fontsize=co.PLOT_FONT_SIZE,
     handletextpad=0.2,
     handlelength=1.5,
     bbox_to_anchor=(1.1, 0),
 )
 plt.tight_layout()
 # plt.show()
-plt.savefig(co.PLOT_DIR / "demand_outage.pdf")
+plt.savefig(co.PLOT_DIR / f"demand_outage.{co.PLOT_FILE_TYPE}")
