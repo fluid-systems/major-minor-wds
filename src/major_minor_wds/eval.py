@@ -289,8 +289,9 @@ def eval_scenario(
     model_name: str | None = None,
     display: bool = True,
     print_reward: bool = True,
-    plot: bool = True,
-    store_wn_env_file_name: str | None = None,
+    plot: bool = False,
+    to_pickle: bool = False,
+    pickle_file_name: str | None = None,
     deterministic_demand: bool = True,
     outage: bool = False,
     start_time: int | None = None,
@@ -359,8 +360,15 @@ def eval_scenario(
     ).evaluate_all()
     if display:
         evaluator.display()
-    if store_wn_env_file_name is not None:
-        store_wn_env_path = co.RESULT_EVAL_DIR / store_wn_env_file_name
+    if to_pickle:
+        if pickle_file_name is None:
+            init_tank_levels = init_tank_levels or [
+                t.init_level for t in env.wn_env.tanks
+            ]
+            pickle_file_name = build_default_pickle_file_name(
+                run_name, scenario, init_tank_levels, outage, start_time
+            )
+        store_wn_env_path = co.RESULT_EVAL_DIR / pickle_file_name
         with store_wn_env_path.open("wb") as f:
             # the simulator object cannot be pickled so we set it to None
             evaluator.wn_env.simulator = None
@@ -368,47 +376,70 @@ def eval_scenario(
     return env, evaluator
 
 
+def build_default_pickle_file_name(
+    run_name: str,
+    scenario: str,
+    init_tank_levels: list[float],
+    outage: bool,
+    start_time: int,
+) -> str:
+    tank_levels_str = "_".join([f"{int(i*100)}" for i in init_tank_levels])
+    pickle_file_name = f"{run_name}_{scenario}_{tank_levels_str}"
+    if outage:
+        pickle_file_name = f"{pickle_file_name}_outage_{start_time}"
+    return f"{pickle_file_name}.pkl"
+
+
 if __name__ == "__main__":
+    import itertools
+    import tqdm
+
+    tank_1_init_levels = np.linspace(0, 1, 11)
+    tank_2_init_levels = np.linspace(0, 1, 11)
     tank_levels = [0.3, 0.3]
-    tank_levels_str = "_".join([f"{int(i*10)}" for i in tank_levels])
     outage = 3600 * 24 * 1
-    eval_scenario(
-        scenario="coop",
-        run_name="PPO_2024-10-15_12-00-37",
-        init_tank_levels=tank_levels,
-        print_reward=False,
-        plot=False,
-        outage=True,
-        start_time=outage,
-        store_wn_env_file_name=f"coop_outage_{tank_levels_str}_{outage}.pkl",
-    )
-    eval_scenario(
-        run_name="PPO_2024-10-09_12-17-04",
-        scenario="base",
-        init_tank_levels=tank_levels,
-        print_reward=False,
-        plot=False,
-        outage=True,
-        start_time=outage,
-        store_wn_env_file_name=f"base_{tank_levels_str}_{outage}.pkl",
-    )
-    eval_scenario(
-        run_name="PPO_2024-10-09_12-24-05",
-        scenario="base",
-        init_tank_levels=tank_levels,
-        print_reward=False,
-        plot=False,
-        outage=True,
-        start_time=outage,
-        store_wn_env_file_name=f"base_outage_{tank_levels_str}_{outage}.pkl",
-    )
-    eval_scenario(
-        run_name="PPO_2024-10-15_12-00-32",
-        scenario="coop",
-        init_tank_levels=tank_levels,
-        print_reward=False,
-        plot=False,
-        outage=True,
-        start_time=outage,
-        store_wn_env_file_name=f"coop_{tank_levels_str}_{outage}.pkl",
-    )
+    for t1, t2 in tqdm.tqdm(
+        itertools.product(tank_1_init_levels, tank_2_init_levels), total=121
+    ):
+        eval_scenario(
+            run_name="PPO_2024-12-16_10-07-17",
+            scenario="coop",
+            init_tank_levels=[t1, t2],
+            print_reward=False,
+            plot=False,
+            outage=False,
+            start_time=outage,
+            to_pickle=True,
+        )
+        eval_scenario(
+            run_name="PPO_2024-12-06_19-58-49",
+            scenario="base",
+            init_tank_levels=[t1, t2],
+            print_reward=False,
+            plot=False,
+            outage=False,
+            start_time=outage,
+            to_pickle=True,
+        )
+
+    # eval_scenario(
+    #     scenario="coop",
+    #     run_name="PPO_2024-12-15_15-46-53",
+    #     init_tank_levels=tank_levels,
+    #     print_reward=False,
+    #     plot=False,
+    #     outage=False,
+    #     start_time=outage,
+    #     to_pickle=True,
+    # )
+
+    # eval_scenario(
+    #     run_name="PPO_2024-12-06_19-58-54",
+    #     scenario="base",
+    #     init_tank_levels=tank_levels,
+    #     print_reward=False,
+    #     plot=False,
+    #     outage=False,
+    #     start_time=outage,
+    #     to_pickle=True,
+    # )
