@@ -65,7 +65,7 @@ for i, path in enumerate(PATHS):
             linestyle=linestyles[j],
             label=labels[j],
         )
-    axs[i].axvline(x=24, color="black", linestyle=":", linewidth=1.0)
+    axs[i].axvline(x=24, color="black", linestyle="-.", linewidth=1.0)
     axs[i].set_xlim(0, len(aggregate_demand) + 1)
     axs[i].set_ylim(0, 0.7)
     axs[i].set_xticks(np.arange(0, len(aggregate_demand) + 1, 48))

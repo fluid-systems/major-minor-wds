@@ -57,7 +57,7 @@ def plot_heat_map(metric: MetricName, save_dir: pl.Path | None = None) -> None:
         ax.set_yticks(ticks=np.arange(data[i].shape[1])[::2], labels=TICKS[::2])
         ax.set_xlabel("Tank 1 Initial Fill Ratio", fontsize=10)
         if i == 0:
-            ax.set_ylabel("Tank 2 initial fill ratio", fontsize=10)
+            ax.set_ylabel("Tank 2 Initial Fill Ratio", fontsize=10)
     cbar_ax = fig.add_subplot(gs[-1])
     cbar = fig.colorbar(im, cax=cbar_ax)
     # plt.title(metric)

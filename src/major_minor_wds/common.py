@@ -20,7 +20,7 @@ class PlotLanguage(enum.Enum):
     GERMAN = "german"
 
 
-SET_PLOT_LANGUAGE = PlotLanguage.GERMAN
+SET_PLOT_LANGUAGE = PlotLanguage.ENGLISH
 
 
 class PlotCase(enum.Enum):
@@ -28,8 +28,8 @@ class PlotCase(enum.Enum):
     LOW = "low"
 
 
-SET_PLOT_CASE = PlotCase.UP
-STYLE = "fst"
+SET_PLOT_CASE = PlotCase.LOW
+STYLE = "plot"
 
 
 class TimePeriod(enum.StrEnum):
@@ -37,8 +37,8 @@ class TimePeriod(enum.StrEnum):
     WEEKLY = "weekly"
 
 
-PLOT_FILE_TYPE = "svg"
-PLOT_FONT_SIZE = 15
+PLOT_FILE_TYPE = "pdf"
+PLOT_FONT_SIZE = 10
 ENERGY_UNIT_TO_FACTOR: dict[str, float] = {
     "J": 1,
     "kJ": 1 / 1e3,

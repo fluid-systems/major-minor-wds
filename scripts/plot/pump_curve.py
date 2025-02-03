@@ -6,8 +6,13 @@ import matplotlib.ticker
 import numpy as np
 
 import major_minor_wds.common as co
-from major_minor_wds.eval import Evaluator, Metric, MetricName
-from major_minor_wds.plotter import ResultPlotter, Labels
+from major_minor_wds.eval import (
+    Evaluator,
+    Metric,
+    MetricName,
+    get_default_pickle_file_path,
+)
+from major_minor_wds.plotter import Labels, ResultPlotter
 
 plt.switch_backend("pgf")
 matplotlib.rcParams.update(
@@ -20,10 +25,11 @@ matplotlib.rcParams.update(
 )
 plt.style.use(co.DATA_DIR / "plot.mplstyle")
 
+init_tank_levels = [0.7, 0.7]
 PATHS = [
     co.RESULT_EVAL_DIR / "simple_10_10.pkl",
-    co.RESULT_EVAL_DIR / "base_10_10.pkl",
-    co.RESULT_EVAL_DIR / "coop_10_10.pkl",
+    get_default_pickle_file_path("PPO_2024-12-06_19-58-49", "base", init_tank_levels),
+    get_default_pickle_file_path("PPO_2024-12-16_10-07-17", "coop", init_tank_levels),
 ]
 
 fig = plt.figure(figsize=(3.3, 2))
@@ -62,4 +68,5 @@ ax.yaxis.set_minor_locator(matplotlib.ticker.MultipleLocator(1))
 ax.legend(loc="upper right", fontsize=co.PLOT_FONT_SIZE, bbox_to_anchor=(1.1, 1.1))
 plt.tight_layout()
 # plt.show()
-plt.savefig(co.PLOT_DIR / "speed_curve_compare.pdf")
+tank_levels_str = "_".join([f"{int(i*100)}" for i in init_tank_levels])
+plt.savefig(co.PLOT_DIR / f"speed_curve_compare_{tank_levels_str}.{co.PLOT_FILE_TYPE}")

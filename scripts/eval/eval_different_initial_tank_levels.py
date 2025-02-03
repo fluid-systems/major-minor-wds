@@ -4,10 +4,15 @@ import numpy as np
 import tqdm
 
 import major_minor_wds.common as co
-from major_minor_wds.eval import MetricName, eval_scenario
+from major_minor_wds.eval import (
+    Evaluator,
+    MetricName,
+    eval_scenario,
+    get_default_pickle_file_path,
+)
 
 
-def compute_heat_map(exp_name: str, scenario: str) -> None:
+def compute_heat_map(exp_name: str | None, scenario: str) -> None:
     tank_1_init_levels = np.linspace(0.2, 1, 9)
     tank_2_init_levels = np.linspace(0.2, 1, 9)
     size_1 = len(tank_1_init_levels)
@@ -20,18 +25,24 @@ def compute_heat_map(exp_name: str, scenario: str) -> None:
     for i, init_levels in enumerate(
         tqdm.tqdm(init_levels_combinations, total=size_1 * size_2)
     ):
-        _, metric = eval_scenario(
-            run_name=exp_name,
-            scenario=scenario,
-            init_tank_levels=init_levels,
-            store=False,
-            plot=False,
-            print_reward=False,
-            deterministic_demand=True,
-            exclude_water_deviation_cost=True,
+        path = get_default_pickle_file_path(
+            exp_name, scenario, init_tank_levels=init_levels
         )
+        if not path.exists():
+            _, evaluator = eval_scenario(
+                run_name=exp_name,
+                scenario=scenario,
+                init_tank_levels=init_levels,
+                store=False,
+                plot=False,
+                print_reward=False,
+                deterministic_demand=True,
+                exclude_water_deviation_cost=True,
+            )
+        else:
+            evaluator = Evaluator.from_pickle_file(path)
         for j, metric_name in enumerate(MetricName):
-            metrics[j][i] = metric.get_metric(metric_name)
+            metrics[j][i] = evaluator.get_metric(metric_name)
 
     for i, metric_name in enumerate(MetricName):
         _save_results(metrics[i].reshape(size_1, size_2), scenario, metric_name)
@@ -46,6 +57,6 @@ def _save_results(data: np.ndarray, scenario: str, metric: MetricName) -> None:
 
 
 if __name__ == "__main__":
-    compute_heat_map("PPO_2024-10-15_12-00-32", "coop")
+    compute_heat_map("PPO_2024-12-16_10-07-17", "coop")
     compute_heat_map(None, "simple")
-    compute_heat_map("PPO_2024-10-09_12-17-04", "base")
+    compute_heat_map("PPO_2024-12-06_19-58-49", "base")

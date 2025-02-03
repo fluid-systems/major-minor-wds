@@ -1,4 +1,5 @@
 import dataclasses
+import pathlib as pl
 import pickle
 from enum import StrEnum
 from typing import Literal, Self
@@ -56,6 +57,11 @@ class Evaluator:
     reward: list[float]
     gamma: float
     _metrics: dict[MetricName, Metric] = dataclasses.field(default_factory=dict)
+
+    @classmethod
+    def from_pickle_file(cls, path: pl.Path) -> Self:
+        with path.open("rb") as f:
+            return pickle.load(f)
 
     @property
     def range(self) -> range:
@@ -365,7 +371,7 @@ def eval_scenario(
             init_tank_levels = init_tank_levels or [
                 t.init_level for t in env.wn_env.tanks
             ]
-            pickle_file_name = build_default_pickle_file_name(
+            pickle_file_name = get_default_pickle_file_name(
                 run_name, scenario, init_tank_levels, outage, start_time
             )
         store_wn_env_path = co.RESULT_EVAL_DIR / pickle_file_name
@@ -376,18 +382,33 @@ def eval_scenario(
     return env, evaluator
 
 
-def build_default_pickle_file_name(
-    run_name: str,
+def get_default_pickle_file_name(
+    run_name: str | None,
     scenario: str,
     init_tank_levels: list[float],
-    outage: bool,
-    start_time: int,
+    outage: bool = False,
+    start_time: int | None = None,
 ) -> str:
     tank_levels_str = "_".join([f"{int(i*100)}" for i in init_tank_levels])
-    pickle_file_name = f"{run_name}_{scenario}_{tank_levels_str}"
+    pickle_file_name = f"{scenario}_{tank_levels_str}"
+    if run_name:
+        pickle_file_name = f"{run_name}_{pickle_file_name}"
     if outage:
+        assert start_time is not None
         pickle_file_name = f"{pickle_file_name}_outage_{start_time}"
     return f"{pickle_file_name}.pkl"
+
+
+def get_default_pickle_file_path(
+    run_name: str | None,
+    scenario: str,
+    init_tank_levels: list[float],
+    outage: bool = False,
+    start_time: int | None = None,
+) -> pl.Path:
+    return co.RESULT_EVAL_DIR / get_default_pickle_file_name(
+        run_name, scenario, init_tank_levels, outage, start_time
+    )
 
 
 if __name__ == "__main__":
@@ -402,8 +423,7 @@ if __name__ == "__main__":
         itertools.product(tank_1_init_levels, tank_2_init_levels), total=121
     ):
         eval_scenario(
-            run_name="PPO_2024-12-16_10-07-17",
-            scenario="coop",
+            scenario="simple",
             init_tank_levels=[t1, t2],
             print_reward=False,
             plot=False,
@@ -411,16 +431,26 @@ if __name__ == "__main__":
             start_time=outage,
             to_pickle=True,
         )
-        eval_scenario(
-            run_name="PPO_2024-12-06_19-58-49",
-            scenario="base",
-            init_tank_levels=[t1, t2],
-            print_reward=False,
-            plot=False,
-            outage=False,
-            start_time=outage,
-            to_pickle=True,
-        )
+        # eval_scenario(
+        #     run_name="PPO_2024-12-16_10-07-17",
+        #     scenario="coop",
+        #     init_tank_levels=[t1, t2],
+        #     print_reward=False,
+        #     plot=False,
+        #     outage=False,
+        #     start_time=outage,
+        #     to_pickle=True,
+        # )
+        # eval_scenario(
+        #     run_name="PPO_2024-12-06_19-58-49",
+        #     scenario="base",
+        #     init_tank_levels=[t1, t2],
+        #     print_reward=False,
+        #     plot=False,
+        #     outage=False,
+        #     start_time=outage,
+        #     to_pickle=True,
+        # )
 
     # eval_scenario(
     #     scenario="coop",
