@@ -406,6 +406,7 @@ def get_default_pickle_file_path(
     outage: bool = False,
     start_time: int | None = None,
 ) -> pl.Path:
+    co.RESULT_EVAL_DIR.mkdir(parents=True, exist_ok=True)
     return co.RESULT_EVAL_DIR / get_default_pickle_file_name(
         run_name, scenario, init_tank_levels, outage, start_time
     )
