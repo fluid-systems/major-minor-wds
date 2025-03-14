@@ -1,7 +1,7 @@
 [tool.poetry]
 name = "major-minor-wds"
 version = "0.1.0"
-description = "Application of the major-minor-mean-field-game framework for control of water distribution systems with active consumers."
+description = "Application of the major-minor-mean-field-control framework for control of water distribution systems with active consumers."
 authors = [
     "Daniele Inturri <daniele.inturri@stud.tu-darmstadt.de>",
     "Kevin Logan <kevin.logan@tu-darmstadt.de>",
@@ -12,7 +12,7 @@ keywords = [
     "FST",
     "water distribution systems",
     "multi-agent systems",
-    "mean-field games",
+    "mean-field control",
 ]
 repository = "https://git.rwth-aachen.de/fst-tuda/projects/emergencity/major-minor-wds.git"
 documentation = "https://git.rwth-aachen.de/fst-tuda/projects/emergencity/major-minor-wds.readthedocs.io/en/latest/"
