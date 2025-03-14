@@ -22,13 +22,12 @@ def main(
     pickle: bool,
     outage: int | None,
 ) -> None:
-    store_wn_env_file_name = f"{scenario}.pkl" if pickle else None
     eval_scenario(
         run_name=run_name,
         scenario=scenario,
         init_tank_levels=init_tank_levels,
         store=store,
-        store_wn_env_file_name=store_wn_env_file_name,
+        to_pickle=pickle,
         outage=outage is not None,
         start_time=outage,
         exclude_water_deviation_cost=True,
