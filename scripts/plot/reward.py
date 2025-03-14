@@ -5,24 +5,30 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import major_minor_wds.common as co
-from major_minor_wds.eval import Evaluator, Metric, MetricName
+from major_minor_wds.eval import (
+    Evaluator,
+    Metric,
+    MetricName,
+    get_default_pickle_file_path,
+)
 from major_minor_wds.plotter import ResultPlotter
 
-plt.switch_backend("pgf")
-matplotlib.rcParams.update(
-    {
-        "pgf.texsystem": "pdflatex",
-        "font.family": "serif",
-        "text.usetex": True,
-        "pgf.rcfonts": False,
-    }
-)
+# plt.switch_backend("pgf")
+# matplotlib.rcParams.update(
+#     {
+#         "pgf.texsystem": "pdflatex",
+#         "font.family": "serif",
+#         "text.usetex": True,
+#         "pgf.rcfonts": False,
+#     }
+# )
 plt.style.use(co.DATA_DIR / "plot.mplstyle")
 
+init_tank_levels = [0.9, 0.9]
 PATHS = [
-    co.RESULT_EVAL_DIR / "simple_10_10.pkl",
-    co.RESULT_EVAL_DIR / "base_10_10.pkl",
-    co.RESULT_EVAL_DIR / "coop_10_10.pkl",
+    get_default_pickle_file_path(None, "simple", init_tank_levels),
+    get_default_pickle_file_path("PPO_2024-12-06_19-58-49", "base", init_tank_levels),
+    get_default_pickle_file_path("PPO_2024-12-16_10-07-17", "coop", init_tank_levels),
 ]
 
 fig = plt.figure(figsize=(3.3, 2))
@@ -46,7 +52,9 @@ ax.set_xlim(0, len(reward) + 1)
 ax.set_xticks(np.arange(0, len(reward) + 1, 24))
 ax.set_xlabel(r"Time in $\si{\hour}$", fontsize=10)
 ax.set_ylabel(r"Reward", fontsize=10)
+ax.set_ylim(top=0.5)
 ax.legend(loc="upper right", fontsize=10, bbox_to_anchor=(1.1, 1.1))
 plt.tight_layout()
-# plt.show()
-plt.savefig(co.PLOT_DIR / "reward_compare.pdf")
+plt.show()
+tank_levels_str = "_".join([f"{int(i*100)}" for i in init_tank_levels])
+# plt.savefig(co.PLOT_DIR / f"reward_compare_{tank_levels_str}.{co.PLOT_FILE_TYPE}")

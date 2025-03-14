@@ -22,7 +22,7 @@ plt.style.use(co.DATA_DIR / f"{co.STYLE}.mplstyle")
 FIG_SIZE = (5, 3.8)
 MARK_BASE_LINE = False
 OUTAGE = False
-MARK_SIMPLE_STRATEGY = True
+MARK_SIMPLE_STRATEGY = False
 base_pump_curves = [[0.6, 300]]
 
 pump_config = _config.PumpConfig(
@@ -52,7 +52,7 @@ for curve in pump.pump_curves.values():
                 )
             ]
         )
-    if MARK_SIMPLE_STRATEGY and curve.name == "1" or curve.name == "3":
+    if MARK_SIMPLE_STRATEGY and (curve.name == "1" or curve.name == "3"):
         line = ax.get_lines()[-1]
         line.set_path_effects([pe.withStroke(linewidth=6, foreground="green")])
 
@@ -77,9 +77,12 @@ plt.legend(handles=[bep_label])
 ax.set_xlabel(
     Labels.FLOW_RATE(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE), fontsize=co.PLOT_FONT_SIZE
 )
+ax.set_xlim(0)
+ax.set_ylim(0)
 ax.set_ylabel(
     Labels.HEAD(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE), fontsize=co.PLOT_FONT_SIZE
 )
+ax.set_xticks([i * 0.5 for i in range(int(ax.get_xlim()[1] / 0.5) + 1)])
 plt.tight_layout()
 suffix = ""
 if OUTAGE:
@@ -111,6 +114,8 @@ ax.set_xlabel(
     Labels.FLOW_RATE(co.SET_PLOT_LANGUAGE, co.SET_PLOT_CASE), fontsize=co.PLOT_FONT_SIZE
 )
 ax.set_ylim(0, 1)
+ax.set_xticks([i * 0.5 for i in range(int(ax.get_xlim()[1] / 0.5) + 1)])
+ax.set_xlim(0)
 plt.tight_layout()
 plt.savefig(
     co.PLOT_DIR

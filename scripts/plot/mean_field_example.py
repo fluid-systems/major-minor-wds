@@ -6,17 +6,17 @@ from matplotlib import pyplot as plt
 import major_minor_wds.common as co
 from major_minor_wds.plotter import Labels
 
-plt.switch_backend("pgf")
-mpl.rcParams.update(
-    {
-        "pgf.texsystem": "pdflatex",
-        "font.family": "serif",
-        "text.usetex": True,
-        "pgf.rcfonts": False,
-    }
-)
+# plt.switch_backend("pgf")
+# mpl.rcParams.update(
+#     {
+#         "pgf.texsystem": "pdflatex",
+#         "font.family": "serif",
+#         "text.usetex": True,
+#         "pgf.rcfonts": False,
+#     }
+# )
 plt.style.use(co.DATA_DIR / f"{co.STYLE}.mplstyle")
-fig = plt.figure(figsize=(4, 3.8))
+fig = plt.figure(figsize=(5, 3.8))
 ax = fig.add_subplot(111)
 
 demand = [5, 3, 9, 3, 8, 16, 11, 20, 3, 1]
@@ -29,7 +29,7 @@ ax.set_xlabel("AGENT", fontsize=co.PLOT_FONT_SIZE)
 plt.tight_layout()
 plt.savefig(co.PLOT_DIR / f"demand_scatter.{co.PLOT_FILE_TYPE}")
 
-fig, ax = plt.subplots(figsize=(4, 3.8))
+fig, ax = plt.subplots(figsize=(5, 3.8))
 
 # Normalize the histogram so that it represents a probability density
 hist, bin_edges = np.histogram(demand, bins=[0, 5, 10, 15, 20], density=True)

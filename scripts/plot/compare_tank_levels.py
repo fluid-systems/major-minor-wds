@@ -39,7 +39,7 @@ titles = [
 ]
 tank_names = ["Tank 1", "Tank 2"]
 n_plots = len(PATHS)
-fig, axs = plt.subplots(ncols=n_plots, figsize=(12, 3.8))
+fig, axs = plt.subplots(ncols=n_plots, figsize=(6.5, 2.2))
 for i, path in enumerate(PATHS):
     evaluator: Evaluator = pickle.load(path.open("rb"))
     tanks_tank_levels = [

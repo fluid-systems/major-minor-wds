@@ -5,8 +5,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import major_minor_wds.common as co
-from major_minor_wds.eval import Evaluator, Metric, MetricName
-from major_minor_wds.plotter import ResultPlotter, Labels
+from major_minor_wds.eval import (
+    Evaluator,
+    Metric,
+    MetricName,
+    get_default_pickle_file_path,
+)
+from major_minor_wds.plotter import Labels, ResultPlotter
 
 plt.switch_backend("pgf")
 matplotlib.rcParams.update(
@@ -19,14 +24,31 @@ matplotlib.rcParams.update(
 )
 plt.style.use(co.DATA_DIR / f"{co.STYLE}.mplstyle")
 
+start_time = 3600 * 24
 tank_levels = [0.3, 0.3]
-tank_levels_str = "_".join([f"{int(i*10)}" for i in tank_levels])
 outage = 3600 * 24 * 1
 PATHS = [
-    # co.RESULT_EVAL_DIR / f"base_{tank_levels_str}_{outage}.pkl",
-    co.RESULT_EVAL_DIR / f"base_outage_{tank_levels_str}_{outage}.pkl",
-    # co.RESULT_EVAL_DIR / f"coop_{tank_levels_str}_{outage}.pkl",
-    co.RESULT_EVAL_DIR / f"coop_outage_{tank_levels_str}_{outage}.pkl",
+    get_default_pickle_file_path(
+        "PPO_2024-12-06_19-58-54",
+        "base",
+        tank_levels,
+        outage=True,
+        start_time=start_time,
+    ),
+    get_default_pickle_file_path(
+        "PPO_2024-12-15_15-46-53",
+        "coop",
+        tank_levels,
+        outage=True,
+        start_time=start_time,
+    ),
+    # get_default_pickle_file_path(
+    #     "PPO_2024-12-16_10-07-17",
+    #     "coop",
+    #     tank_levels,
+    #     outage=True,
+    #     start_time=start_time,
+    # ),
 ]
 
 linestyles = [":", "--"]
@@ -39,7 +61,7 @@ titles = [
     Labels.COOPERATIVE_SCENARIO(co.SET_PLOT_LANGUAGE, co.PlotCase.LOW),
 ]
 n_plots = len(PATHS)
-fig, axs = plt.subplots(ncols=n_plots, figsize=(8, 3.8))
+fig, axs = plt.subplots(ncols=n_plots, figsize=(3.2, 2))
 for i, path in enumerate(PATHS):
     evaluator: Evaluator = pickle.load(path.open("rb"))
     aggregate_demand = [
@@ -88,4 +110,8 @@ plt.legend(
 )
 plt.tight_layout()
 # plt.show()
-plt.savefig(co.PLOT_DIR / f"demand_outage.{co.PLOT_FILE_TYPE}")
+tank_levels_str = "_".join([f"{int(i*100)}" for i in tank_levels])
+plt.savefig(
+    co.PLOT_DIR
+    / f"demand_compare_{tank_levels_str}_outage_{start_time}.{co.PLOT_FILE_TYPE}"
+)

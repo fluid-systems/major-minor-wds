@@ -419,42 +419,8 @@ if __name__ == "__main__":
     tank_2_init_levels = np.linspace(0, 1, 11)
     tank_levels = [0.3, 0.3]
     outage = 3600 * 24 * 1
-    for t1, t2 in tqdm.tqdm(
-        itertools.product(tank_1_init_levels, tank_2_init_levels), total=121
-    ):
-        eval_scenario(
-            scenario="simple",
-            init_tank_levels=[t1, t2],
-            print_reward=False,
-            plot=False,
-            outage=False,
-            start_time=outage,
-            to_pickle=True,
-        )
-        # eval_scenario(
-        #     run_name="PPO_2024-12-16_10-07-17",
-        #     scenario="coop",
-        #     init_tank_levels=[t1, t2],
-        #     print_reward=False,
-        #     plot=False,
-        #     outage=False,
-        #     start_time=outage,
-        #     to_pickle=True,
-        # )
-        # eval_scenario(
-        #     run_name="PPO_2024-12-06_19-58-49",
-        #     scenario="base",
-        #     init_tank_levels=[t1, t2],
-        #     print_reward=False,
-        #     plot=False,
-        #     outage=False,
-        #     start_time=outage,
-        #     to_pickle=True,
-        # )
-
     # eval_scenario(
-    #     scenario="coop",
-    #     run_name="PPO_2024-12-15_15-46-53",
+    #     scenario="simple",
     #     init_tank_levels=tank_levels,
     #     print_reward=False,
     #     plot=False,
@@ -462,14 +428,45 @@ if __name__ == "__main__":
     #     start_time=outage,
     #     to_pickle=True,
     # )
+    eval_scenario(
+        run_name="PPO_2024-12-16_10-07-17",
+        scenario="coop",
+        init_tank_levels=tank_levels,
+        print_reward=False,
+        plot=False,
+        outage=False,
+        start_time=outage,
+        to_pickle=True,
+    )
+    eval_scenario(
+        run_name="PPO_2024-12-06_19-58-49",
+        scenario="base",
+        init_tank_levels=tank_levels,
+        print_reward=False,
+        plot=False,
+        outage=False,
+        start_time=outage,
+        to_pickle=True,
+    )
 
-    # eval_scenario(
-    #     run_name="PPO_2024-12-06_19-58-54",
-    #     scenario="base",
-    #     init_tank_levels=tank_levels,
-    #     print_reward=False,
-    #     plot=False,
-    #     outage=False,
-    #     start_time=outage,
-    #     to_pickle=True,
-    # )
+    eval_scenario(
+        scenario="coop",
+        run_name="PPO_2024-12-15_15-46-53",
+        init_tank_levels=tank_levels,
+        print_reward=False,
+        plot=False,
+        outage=True,
+        start_time=outage,
+        to_pickle=True,
+    )
+
+    eval_scenario(
+        run_name="PPO_2024-12-06_19-58-54",
+        scenario="base",
+        init_tank_levels=tank_levels,
+        print_reward=False,
+        plot=False,
+        outage=True,
+        start_time=outage,
+        to_pickle=True,
+    )

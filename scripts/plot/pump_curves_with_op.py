@@ -26,9 +26,9 @@ matplotlib.rcParams.update(
 plt.style.use(co.DATA_DIR / f"{co.STYLE}.mplstyle")
 init_tank_levels = [0.9, 0.9]
 PATHS = [
+    get_default_pickle_file_path(None, "simple", init_tank_levels),
     get_default_pickle_file_path("PPO_2024-12-06_19-58-49", "base", init_tank_levels),
     get_default_pickle_file_path("PPO_2024-12-16_10-07-17", "coop", init_tank_levels),
-    get_default_pickle_file_path(None, "simple", init_tank_levels),
 ]
 linestyles = [":", "--"]
 titles = [
@@ -38,7 +38,7 @@ titles = [
 ]
 tank_names = ["Tank 1", "Tank 2"]
 n_plots = len(PATHS)
-fig, axs = plt.subplots(ncols=n_plots, figsize=(12, 3.8))
+fig, axs = plt.subplots(ncols=n_plots, figsize=(6.5, 2.2))
 for i, path in enumerate(PATHS):
     evaluator: Evaluator = pickle.load(path.open("rb"))
     pump = next(iter(evaluator.wn_env.pumps.values()))

@@ -30,7 +30,7 @@ PATHS = [
     get_default_pickle_file_path("PPO_2024-12-16_10-07-17", "coop", init_tank_levels),
 ]
 
-fig = plt.figure(figsize=(7, 3.8))
+fig = plt.figure(figsize=(3.3, 2))
 ax = fig.add_subplot(111)
 
 linestyles = [":", "--"]

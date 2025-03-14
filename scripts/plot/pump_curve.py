@@ -25,9 +25,9 @@ matplotlib.rcParams.update(
 )
 plt.style.use(co.DATA_DIR / "plot.mplstyle")
 
-init_tank_levels = [0.7, 0.7]
+init_tank_levels = [0.9, 0.9]
 PATHS = [
-    co.RESULT_EVAL_DIR / "simple_10_10.pkl",
+    get_default_pickle_file_path(None, "simple", init_tank_levels),
     get_default_pickle_file_path("PPO_2024-12-06_19-58-49", "base", init_tank_levels),
     get_default_pickle_file_path("PPO_2024-12-16_10-07-17", "coop", init_tank_levels),
 ]

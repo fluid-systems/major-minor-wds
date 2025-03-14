@@ -22,17 +22,17 @@ matplotlib.rcParams.update(
 plt.style.use(co.DATA_DIR / "plot.mplstyle")
 
 RUNS = [
-    "PPO_2024-10-09_12-17-04",
-    "PPO_2024-10-09_12-24-05",
-    "PPO_2024-10-15_12-00-32",
-    "PPO_2024-10-15_12-00-37",
+    "PPO_2024-12-16_10-07-17",
+    "PPO_2024-12-06_19-58-49",
+    "PPO_2024-12-15_15-46-53",
+    "PPO_2024-12-06_19-58-54",
 ]
 
 for exp_name in RUNS:
     checkpoint_dir = co.RESULT_DIR / exp_name
     experiment = ExperimentAnalysis(checkpoint_dir)
     trial = experiment.trials[0]
-    progress = pd.read_csv(pl.Path(trial.path) / "progress.csv")
+    progress = pd.read_csv(pl.Path(trial.path) / "progress.csv", on_bad_lines="skip")
     reward_mean = progress["env_runners/episode_reward_mean"]
     total_timesteps = progress["agent_timesteps_total"]
     fig = plt.figure(figsize=(3.3, 2))
