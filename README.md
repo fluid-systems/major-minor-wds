@@ -2,6 +2,9 @@
 [![Python 3.11](https://img.shields.io/badge/python-3.11.6-blue.svg)](https://www.python.org/downloads/)
 [![Poetry](https://img.shields.io/endpoint?url=https://python-poetry.org/badge/v0.json)](https://python-poetry.org/)
 
+This repository contains the code and results associated with the research paper "Major-Minor-Mean-Field-Control for Adaptive Control of Urban Water Distribution Systems" submitted to the 
+Journal of Water Resources Planning and Management .
+
 ## Getting started
 
 Install python version 3.11.6.
